@@ -14,8 +14,8 @@ CODE_PREFIXES = (
 )
 LEAN_PREFIXES = ("lean/", "spec/")
 PINNED_REPLAY_PATHS = {
-    "machine/experiments/issue21_challenge_replay.py",
-    "machine/experiments/issue21_challenge_replay.json",
+    "machine/experiments/pinned_challenge_replay.py",
+    "machine/experiments/pinned_challenge_replay.json",
 }
 # Workflows that carry the pinned qLDPC challenge commit and the numpy pin.
 PINNED_WORKFLOW_PATHS = {
@@ -32,7 +32,10 @@ FORMAL_CERT_PATHS = {
     "machine/experiments/formal_cert_from_challenge.py",
     "scripts/check_formal_cert_pipeline.sh",
 }
-REQUIREMENTS_PATH = "machine/requirements.txt"
+REQUIREMENTS_PATHS = {
+    "machine/requirements.txt",
+    "machine/requirements-ci.txt",
+}
 
 
 def _is_pinned_replay_path(path: str) -> bool:
@@ -42,7 +45,7 @@ def _is_pinned_replay_path(path: str) -> bool:
         return True
     if path in PINNED_WORKFLOW_PATHS:
         return True
-    if path == REQUIREMENTS_PATH:
+    if path in REQUIREMENTS_PATHS:
         return True
     if not path.startswith("machine/") or not path.endswith(".py"):
         return False
@@ -61,6 +64,7 @@ def classify_changed_paths(paths: Iterable[str]) -> dict[str, bool]:
             for path in changed
         ),
         "pinned": any(_is_pinned_replay_path(path) for path in changed),
+        "workflows": any(path.startswith(".github/workflows/") for path in changed),
     }
 
 

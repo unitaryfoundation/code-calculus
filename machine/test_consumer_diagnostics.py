@@ -84,7 +84,7 @@ class ApplicabilityDiagnosticsTests(unittest.TestCase):
         self.assertTrue(diag["E-LOCAL-HADAMARD"]["enabled"])
         for family, counts in diag.items():
             accounted = sum(counts[reason] for reason in (
-                "apply_fail", "bare_qubit", "disconnected", "derive_fail",
+                "apply_fail", "bare_qubit", "k_zero", "disconnected", "derive_fail",
                 "min_upper", "deep_refuted", "screened", "dominated",
                 "over_budget", "survived"))
             self.assertEqual(accounted, counts["enumerated"], family)
@@ -112,7 +112,7 @@ class ApplicabilityDiagnosticsTests(unittest.TestCase):
 
 
 class RefusalReasonTests(unittest.TestCase):
-    """The failed premise behind an ``apply_fail`` (issue #592)."""
+    """The failed premise behind an ``apply_fail``."""
 
     def test_reason_groups_by_premise_not_by_row(self):
         self.assertEqual(
@@ -140,7 +140,7 @@ class RefusalReasonTests(unittest.TestCase):
 
 
 class MoveApplicabilityReportTests(unittest.TestCase):
-    """The parent-level report (issue #592)."""
+    """The parent-level report."""
 
     def assertPartitioned(self, report):
         self.assertEqual(tuple(report["families"]), REPORT_FAMILIES)
@@ -354,7 +354,7 @@ class ConstructorScreeningTests(unittest.TestCase):
 
 
 class BlockingTests(unittest.TestCase):
-    """``blocking`` in search and campaign records (issue #652)."""
+    """``blocking`` in search and campaign records."""
 
     @staticmethod
     def _record(**counts):

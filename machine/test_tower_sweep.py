@@ -1,4 +1,4 @@
-"""Tower price provider and sweep (issue #327; cost-table helper from #324).
+"""Tower price provider and sweep (issue #327; with a cost-table helper).
 
 The provider `tower_deletion_prices` prices the deletion of lifted outer
 checks of a concatenation tower from level data alone: the inner class

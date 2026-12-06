@@ -5,7 +5,7 @@ import CodeCalculus.Gate6Soundness
 # Candidate future-`Π` field sketches: construction record and logical frame
 
 Mechanizes the two sketch-refinement candidates cataloged in
-`design/FUTURE_PI_FIELDS.md` (§2.5 and §2.8, issue #544), strictly outside
+the project's design note on future state fields, strictly outside
 `CodeState` (`C = (Q, X, Z, pres, used)` is unchanged; neither field is read
 by state equality `≡`, minted, or admitted to `spec/STATE_MODEL.md` §1a by
 this module):
@@ -101,6 +101,8 @@ theorem constructionRecord_pureExpr?_valid {s : CodeState} {rec : ConstructionRe
           | rebase _ _ => exact nomatch hp
           | cnotSwap _ => exact nomatch hp
           | split _ _ => exact nomatch hp
+          | relabel _ => exact nomatch hp
+          | decouple _ _ _ _ _ _ => exact nomatch hp
           | seq _ _ => exact nomatch hp
 
 /-- Command transport (provenance-preserving): appends `m` to the recorded
@@ -136,6 +138,8 @@ theorem constructionRecord_transportCmd_valid {m : Command} {s s' : CodeState}
               | rebase _ _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
               | cnotSwap _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
               | split _ _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
+              | relabel _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
+              | decouple _ _ _ _ _ _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
               | seq _ _ => exact EvalTerm.eval hex (Eval.seq hm0 heval)
 
 /-- Strict pure-expression command transport: preserves the record on `skip`
@@ -162,6 +166,8 @@ theorem constructionRecord_transportCmdPure_valid {m : Command} {s s' : CodeStat
   | rebase _ _ => trivial
   | cnotSwap _ => trivial
   | split _ _ => trivial
+  | relabel _ => trivial
+  | decouple _ _ _ _ _ _ => trivial
   | seq _ _ => trivial
 
 /-- Lifting a binary state-expression constructor across two construction

@@ -86,7 +86,7 @@ class LeanTranslationTests(unittest.TestCase):
 
 
 class LeanTreeTranslationTests(unittest.TestCase):
-    """Pruning-tree instances (issue #574)."""
+    """Pruning-tree instances."""
 
     def test_tree_term_uses_positions_and_the_lean_constructors(self):
         tree = ["branch", 7, ["need_more", 2],

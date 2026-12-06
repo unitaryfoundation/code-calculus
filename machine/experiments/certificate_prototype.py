@@ -33,7 +33,7 @@ from machine.certificates import (  # noqa: E402
 from machine.priced_calculus import CodeState  # noqa: E402
 
 FIXTURE = ROOT / "machine" / "fixtures" / "qldpc_10_2_3_b.json"
-REPLAY_REPORT = ROOT / "machine" / "experiments" / "issue21_challenge_replay.json"
+REPLAY_REPORT = ROOT / "machine" / "experiments" / "pinned_challenge_replay.json"
 REPORT_PATH = ROOT / "machine" / "experiments" / "certificate_prototype.json"
 PINNED_COMMIT = "9d30c66a43bf7c275196267d369ddab171bfd72f"
 

@@ -1,6 +1,7 @@
 import CodeCalculus.AdmissibleSeamFamily
 import CodeCalculus.WitnessFields
 import CodeCalculus.Gate6Exact
+import CodeCalculus.PricedExact
 
 /-!
 # `E-GLUE`: extracted Theorem 4 / Claim 7.4 derivation and transition equivalence
@@ -38,9 +39,11 @@ geometric gap that stays outside it:
    directly from `AdmissibleSeam` without `HasMinLogical` or `LogField`;
    `admissible_carriesMin_glueField` and `admissible_family_glueField_exact`
    connect `AdmissibleSeam` to the §1a normalized transport `glueField`
-   (`WitnessFields.lean`); and `glue_expr_sound_exact_of_admissible` /
-   `glue_term_sound_exact_of_admissible` discharge the `hcert` equality premise
-   of `Gate6Exact.lean` from `AdmissibleSeam` for `σ = Sector.Z`.
+   (`WitnessFields.lean`); and the `E-GLUE` ledger takes its upper endpoints
+   only from witnesses validated in the child (`glue_expr_tighten_sound_exact`),
+   where a lifted minimum-weight factor `Z` logical closes the `Z` upper
+   endpoint at the exact child distance under `AdmissibleSeam`
+   (`glue_witness_closes_z_of_admissibleA`, `glue_witness_closes_z_of_admissibleB`).
 
 **Recorded gap (substrate boundary, not an unfinished algebra lemma).**
 The implication from the geometric §2e seam certificate (identical planar move
@@ -421,7 +424,7 @@ theorem glue_theorem4_lower_bound (a b : CodeState) (seams : List (Sector × Lis
       rw [h] at hge
       exact hge
 
-/-! ## 3. Remaining pieces of §4.33 Claim 2: Step 1 (`φ_t`), Consequence (iii), and #398 refutation -/
+/-! ## 3. Remaining pieces of §4.33 Claim 2: Step 1 (`φ_t`), Consequence (iii), and the seam-distance refutation -/
 
 /-- The `F₂`-valued seam functional `φ_t(v_A, v_B) = ⟨v_A, t_A⟩ + ⟨v_B, t_B⟩ mod 2`
     of §4.33 Claim 2 Step 1. -/
@@ -629,7 +632,7 @@ theorem glue_counterexample_distances :
         some 2 := by
   decide
 
-/-- Issue #398 settlement in Lean: the universal candidate seam-distance claim
+/-- Settlement in Lean of the universal candidate seam-distance claim
     `d_Z(glue) = min(d_Z(A), d_Z(B))` over all well-formed glues is `false`. -/
 theorem glue_universal_min_equality_false :
     ¬ (∀ a b seams,
@@ -817,44 +820,159 @@ theorem admissible_family_glueField_exact
       hQ hsupA hsupB hwfA hwfB hwf hA hB hCA hCB hTA hTB (hadm i hi) (hAmin i hi) (hBmin i hi),
     admissibleSeam_exactDistance?_eq_min i.a i.b i.seams σ hQ hsupA hsupB (hadm i hi)⟩
 
-/-- End-to-end discharge of `glue_expr_sound_exact` (`Gate6Exact.lean`) from
-    `AdmissibleSeam` for `σ = Sector.Z`: the `hcert` equality premise is proved
-    from `AdmissibleSeam`, so the certified `glueLedger` is sound for `exactDist`
-    with `AdmissibleSeam` as the single remaining boundary hypothesis. -/
-theorem glue_expr_sound_exact_of_admissible
+/-! ## The `E-GLUE` ledger: upper endpoints from witnesses validated in the child
+
+`glueLedger` (`Gate6Soundness.lean`) sets every upper endpoint to `+∞`; as in
+`DistanceLedger.glue` (`machine/intervals.py`), an upper endpoint comes only
+from a witness validated in the glued child, which is `tightenWitness`
+(`PricedExact.lean`) applied at the child. The seam certificate is an
+admission premise and sets no endpoint. The theorems below say that this
+pipeline is sound for every candidate vector, and that a minimum-weight
+factor `Z` logical lifted into the child closes the `Z` upper endpoint at the
+exact child distance exactly in the situation `AdmissibleSeam` describes. -/
+
+/-- A factor-`a` vector read in the glued child: zeros on `b`'s namespace. -/
+def liftWitnessA (b : CodeState) (u : List Bool) : List Bool :=
+  u ++ List.replicate b.Q.length false
+
+/-- A factor-`b` vector read in the glued child: zeros on `a`'s namespace. -/
+def liftWitnessB (a : CodeState) (u : List Bool) : List Bool :=
+  List.replicate a.Q.length false ++ u
+
+/-- The glued ledger, tightened by any vector validated in the child, is
+    sound for the exact distance: a vector that is not a logical of the child
+    leaves the ledger unchanged. No hypothesis about a distance is used. -/
+theorem glue_expr_tighten_sound_exact
+    {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
+    (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
+    (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
+    (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
+    (hB : LedgerSound (exactDist sB) B) (σ : Sector) (v : List Bool) :
+    LedgerSound (exactDist s') (tightenWitness s' σ v (glueLedger A B)) :=
+  tightenWitness_sound s' σ v _ (glue_expr_sound_exact hwfA hwfB h A B hA hB)
+
+/-- A surviving factor-`a` `Z` logical, lifted into the child, sets the
+    glued ledger's `Z` upper endpoint to its weight. -/
+theorem glueLedger_tighten_survivesA_z_upper {a b : CodeState}
+    {seams : List (Sector × List Nat)} {u : List Bool} (A B : DistanceLedger)
+    (hs : SurvivesA a b seams Sector.Z u) :
+    (tightenWitness (glueState a b seams) Sector.Z (liftWitnessA b u)
+      (glueLedger A B)).z.upper = some (weight u) := by
+  obtain ⟨hu, _, hlogC⟩ := hs
+  have hlen : (liftWitnessA b u).length = (glueState a b seams).Q.length := by
+    simp [liftWitnessA, glueState, hu]
+  have hc : ((liftWitnessA b u).length == (glueState a b seams).Q.length &&
+      isLogicalBool (glueState a b seams) Sector.Z (liftWitnessA b u)) = true := by
+    rw [Bool.and_eq_true, beq_iff_eq]
+    exact ⟨hlen, hlogC⟩
+  unfold tightenWitness
+  rw [if_pos hc]
+  show minOpt none (some (weight (liftWitnessA b u))) = some (weight u)
+  rw [liftWitnessA, weight_append_eq, weight_replicate_false, Nat.add_zero]
+  rfl
+
+/-- A surviving factor-`b` `Z` logical, lifted into the child, sets the
+    glued ledger's `Z` upper endpoint to its weight. -/
+theorem glueLedger_tighten_survivesB_z_upper {a b : CodeState}
+    {seams : List (Sector × List Nat)} {u : List Bool} (A B : DistanceLedger)
+    (hs : SurvivesB a b seams Sector.Z u) :
+    (tightenWitness (glueState a b seams) Sector.Z (liftWitnessB a u)
+      (glueLedger A B)).z.upper = some (weight u) := by
+  obtain ⟨hu, _, hlogC⟩ := hs
+  have hlen : (liftWitnessB a u).length = (glueState a b seams).Q.length := by
+    simp [liftWitnessB, glueState, hu]
+  have hc : ((liftWitnessB a u).length == (glueState a b seams).Q.length &&
+      isLogicalBool (glueState a b seams) Sector.Z (liftWitnessB a u)) = true := by
+    rw [Bool.and_eq_true, beq_iff_eq]
+    exact ⟨hlen, hlogC⟩
+  unfold tightenWitness
+  rw [if_pos hc]
+  show minOpt none (some (weight (liftWitnessB a u))) = some (weight u)
+  rw [liftWitnessB, weight_append_eq, weight_replicate_false, Nat.zero_add]
+  rfl
+
+/-- A minimum-weight `σ`-logical fixes the `Option Nat` exact distance at its
+    weight. -/
+theorem exactDistance?_eq_weight_of_min {s : CodeState} {σ : Sector} {u : List Bool}
+    (hlen : u.length = s.Q.length) (hlog : isLogicalBool s σ u = true)
+    (hw : weight u = exactDistance σ s) :
+    exactDistance? σ s = some (weight u) := by
+  obtain ⟨m, hm, _⟩ :=
+    exactDistance?_le_of_mem ((mem_logicalVectors_iff s σ u).mpr ⟨hlen, hlog⟩)
+  have hd : exactDistance σ s = m := by
+    rw [exactDistance_eq_getD, hm]
+    rfl
+  rw [hm, hw, hd]
+
+private theorem minOpt_some_of_le {w : Nat} {y : Option Nat} (h : leOpt (some w) y) :
+    minOpt (some w) y = some w := by
+  cases y with
+  | none => rfl
+  | some n =>
+      simp only [leOpt] at h
+      simp [minOpt, Nat.min_eq_left h]
+
+/-- Under `AdmissibleSeam` for `Z`, a minimum-weight `Z` logical of the
+    factor `a`, when `a` is the lighter factor, closes the glued ledger's `Z`
+    upper endpoint at the exact `Z` distance of the child once it is
+    validated there. This is the instance-wise equality of §4.31 reached by
+    witness validation, as the consumer reaches it; `AdmissibleSeam` is the
+    hypothesis under which the lifted witness validates, not an input that
+    sets an endpoint. -/
+theorem glue_witness_closes_z_of_admissibleA
     {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
     (hadm : AdmissibleSeam sA sB seams Sector.Z)
-    (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) :
-    LedgerSound (exactDist s') (glueLedger A B true) := by
-  have hcert : true = true → (exactDist s').z = minOpt (exactDist sA).z (exactDist sB).z := by
-    intro _
-    cases h with
-    | glue hQ _ _ _ h1 h2 =>
-        cases h1
-        cases h2
-        show exactDistOpt Sector.Z (glueState sA sB seams) =
-          minOpt (exactDistOpt Sector.Z sA) (exactDistOpt Sector.Z sB)
-        rw [exactDistOpt_eq_exactDistance?, exactDistOpt_eq_exactDistance?,
-          exactDistOpt_eq_exactDistance?]
-        exact admissibleSeam_exactDistance?_eq_min sA sB seams Sector.Z
-          hQ (supports_subset_of_wf hwfA) (supports_subset_of_wf hwfB) hadm
-  exact glue_expr_sound_exact hwfA hwfB h A B hA hB true hcert
+    {u : List Bool} (hlen : u.length = sA.Q.length)
+    (hlog : isLogicalBool sA Sector.Z u = true) (hw : weight u = exactDistance Sector.Z sA)
+    (hle : leOpt (exactDist sA).z (exactDist sB).z) (A B : DistanceLedger) :
+    (tightenWitness s' Sector.Z (liftWitnessA sB u) (glueLedger A B)).z.upper =
+      (exactDist s').z := by
+  cases h with
+  | glue hQ _ _ _ h1 h2 =>
+      cases h1
+      cases h2
+      rw [glueLedger_tighten_survivesA_z_upper A B (hadm.1 u hlen hlog hw)]
+      show some (weight u) = exactDistOpt Sector.Z (glueState sA sB seams)
+      have hA? := exactDistance?_eq_weight_of_min hlen hlog hw
+      have hle' : leOpt (some (weight u)) (exactDistance? Sector.Z sB) := by
+        have := hle
+        simp only [exactDist] at this
+        rw [exactDistOpt_eq_exactDistance?, exactDistOpt_eq_exactDistance?, hA?] at this
+        exact this
+      rw [exactDistOpt_eq_exactDistance?,
+        admissibleSeam_exactDistance?_eq_min sA sB seams Sector.Z hQ
+          (supports_subset_of_wf hwfA) (supports_subset_of_wf hwfB) hadm,
+        hA?, minOpt_some_of_le hle']
 
-/-- The same end-to-end discharge on the closed term
-    `⟨glueCommand seams, directSum (base sA) (base sB)⟩`. -/
-theorem glue_term_sound_exact_of_admissible
+/-- The same for a minimum-weight `Z` logical of the factor `b`, when `b` is
+    the lighter factor. -/
+theorem glue_witness_closes_z_of_admissibleB
     {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
-    (h : EvalTerm { command := glueCommand seams
-                  , expr := StateExpr.directSum (StateExpr.base sA) (StateExpr.base sB) } s')
+    (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
     (hadm : AdmissibleSeam sA sB seams Sector.Z)
-    (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) :
-    LedgerSound (exactDist s') (glueLedger A B true) :=
-  glue_expr_sound_exact_of_admissible hwfA hwfB
-    ((evalExpr_glue_iff_evalTerm_glueCommand hwfA hwfB).mpr h) hadm A B hA hB
+    {u : List Bool} (hlen : u.length = sB.Q.length)
+    (hlog : isLogicalBool sB Sector.Z u = true) (hw : weight u = exactDistance Sector.Z sB)
+    (hle : leOpt (exactDist sB).z (exactDist sA).z) (A B : DistanceLedger) :
+    (tightenWitness s' Sector.Z (liftWitnessB sA u) (glueLedger A B)).z.upper =
+      (exactDist s').z := by
+  cases h with
+  | glue hQ _ _ _ h1 h2 =>
+      cases h1
+      cases h2
+      rw [glueLedger_tighten_survivesB_z_upper A B (hadm.2 u hlen hlog hw)]
+      show some (weight u) = exactDistOpt Sector.Z (glueState sA sB seams)
+      have hB? := exactDistance?_eq_weight_of_min hlen hlog hw
+      have hle' : leOpt (some (weight u)) (exactDistance? Sector.Z sA) := by
+        have := hle
+        simp only [exactDist] at this
+        rw [exactDistOpt_eq_exactDistance?, exactDistOpt_eq_exactDistance?, hB?] at this
+        exact this
+      rw [exactDistOpt_eq_exactDistance?,
+        admissibleSeam_exactDistance?_eq_min sA sB seams Sector.Z hQ
+          (supports_subset_of_wf hwfA) (supports_subset_of_wf hwfB) hadm,
+        hB?, minOpt_comm, minOpt_some_of_le hle']
 
 end CodeCalculus

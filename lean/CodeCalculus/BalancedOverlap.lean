@@ -1120,8 +1120,8 @@ theorem evalExpr_balanced_wellFormed {orders : List Nat} {H1 H2 : List (List Boo
 /-! ## Nonabelian finite groups: `L-BALANCED` (§4.44)
 
 Generalization of `L-BALANCED` from finite abelian groups given by cyclic
-orders to arbitrary finite groups `G : FiniteGroup` (issue #565,
-`OBL-NONABELIAN-GROUP-INPUTS`, `spec/OPERATIONAL_SEMANTICS.md` §4.44).
+orders to arbitrary finite groups `G : FiniteGroup`
+(`OBL-NONABELIAN-GROUP-INPUTS`, `spec/OPERATIONAL_SEMANTICS.md` §4.44).
 Given a right action `α₁` of `G` on `H₁` (`α₁(g h) = α₁(h) ∘ α₁(g)`) and a
 left action `α₂` of `G` on `H₂` (`α₂(g h) = α₂(g) ∘ α₂(h)`), the inverse
 action `g ↦ α₂(g⁻¹)` is a right action on `H₂`, so the diagonal map

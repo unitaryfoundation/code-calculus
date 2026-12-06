@@ -67,6 +67,7 @@ import json
 from machine.priced_calculus import (
     CodeState,
     Malformed,
+    apply_operation,
     identifier_rank,
     in_span,
     support_mask,
@@ -378,13 +379,8 @@ def check_sector_lower_bound_certificate(certificate):
         failures.append("%d kill entries cover no vector of weight < %d"
                         % (len(kills), bound))
     return not failures, failures
-
 # ---------------------------------------------------------------------------
-# Translation to the mechanized checker
-# ---------------------------------------------------------------------------
-
-# ---------------------------------------------------------------------------
-# Pruning-tree certificates (issue #574)
+# Pruning-tree certificates
 #
 # The kill list names every vector of weight below the bound, so it grows
 # with the ball: sum C(n, w) for w < L. A pruning tree covers the same
@@ -439,29 +435,9 @@ def _chain(qubits, ones, zeros, weight, close, tail):
     return tree
 
 
-def build_sector_lower_bound_tree_certificate(state, sector, bound):
-    """Produce a pruning-tree certificate for ``d_sector >= bound``, or raise.
-
-    The search is driven by the syndrome. In a class whose fixed 1s have
-    odd overlap with some opposite-sector row, a commuting vector has a
-    further 1 on that row, so the producer branches on the free qubits of
-    the row with the fewest of them. In a class whose fixed 1s commute with
-    every opposite-sector row, the vector of the fixed 1s must be in the
-    sector's span (otherwise it is a logical below the bound, and
-    ``NoCertificate`` is raised), and the producer branches on every free
-    qubit. The producer is untrusted and deterministic.
-    """
-    if sector not in SECTORS:
-        raise ValueError("sector must be X or Z")
-    if not isinstance(bound, int) or isinstance(bound, bool) or bound < 0:
-        raise ValueError("bound must be a nonnegative integer")
+def _make_tree_closer(qubits, same_masks, opposite_masks, bound, sector):
+    """Build the recursive class-closing function for a pruning tree."""
     opposite = "Z" if sector == "X" else "X"
-    state_block = certificate_state_block(state)
-    qubits = state_block["qubits"]
-    same_masks = [support_mask(support)
-                  for support in state_block["rows"][sector]]
-    opposite_masks = [support_mask(support)
-                      for support in state_block["rows"][opposite]]
     basis = _row_space_basis(same_masks)
 
     def close(ones, zeros, weight):
@@ -494,6 +470,34 @@ def build_sector_lower_bound_tree_certificate(state, sector, bound):
                             for index in range(len(same_masks))]]
         return _chain([q for q in qubits if not (fixed >> q) & 1], ones,
                       zeros, weight, close, leaf)
+
+    return close
+
+
+def build_sector_lower_bound_tree_certificate(state, sector, bound):
+    """Produce a pruning-tree certificate for ``d_sector >= bound``, or raise.
+
+    The search is driven by the syndrome. In a class whose fixed 1s have
+    odd overlap with some opposite-sector row, a commuting vector has a
+    further 1 on that row, so the producer branches on the free qubits of
+    the row with the fewest of them. In a class whose fixed 1s commute with
+    every opposite-sector row, the vector of the fixed 1s must be in the
+    sector's span (otherwise it is a logical below the bound, and
+    ``NoCertificate`` is raised), and the producer branches on every free
+    qubit. The producer is untrusted and deterministic.
+    """
+    if sector not in SECTORS:
+        raise ValueError("sector must be X or Z")
+    if not isinstance(bound, int) or isinstance(bound, bool) or bound < 0:
+        raise ValueError("bound must be a nonnegative integer")
+    state_block = certificate_state_block(state)
+    qubits = state_block["qubits"]
+    same_masks = [support_mask(support)
+                  for support in state_block["rows"][sector]]
+    opposite = "Z" if sector == "X" else "X"
+    opposite_masks = [support_mask(support)
+                      for support in state_block["rows"][opposite]]
+    close = _make_tree_closer(qubits, same_masks, opposite_masks, bound, sector)
 
     return {
         "kind": SECTOR_LOWER_BOUND_TREE_KIND,
@@ -645,6 +649,517 @@ def check_sector_lower_bound_tree_certificate(certificate):
             stack.append((node[3], ones, zeros | bit, path + ".0"))
             stack.append((node[2], ones | bit, zeros, path + ".1"))
     return not failures, failures
+
+
+def _validate_parent_tree_certificate(certificate):
+    accepted, failures = check_sector_lower_bound_tree_certificate(certificate)
+    if not accepted:
+        raise ValueError("invalid parent pruning-tree certificate: %s"
+                         % "; ".join(failures))
+
+
+def update_tree_certificate_add_check(certificate, child_state, target_bound=None):
+    """Incrementally update a pruning-tree certificate across ``C-ADD-CHECK``.
+
+    Reuses every ``conflict``, ``in_span``, and ``weight >= target_bound``
+    ``bound`` leaf of ``certificate``, and only re-closes leaves whose
+    ``weight < target_bound`` (such as ``bound`` leaves at ``bound`` when
+    ``target_bound = bound + 1``) against ``child_state``. Raises
+    ``NoCertificate`` if any surviving minimum-weight class fails to close.
+    """
+    _validate_parent_tree_certificate(certificate)
+    sector = certificate["sector"]
+    opposite = "Z" if sector == "X" else "X"
+    parent_bound = certificate["bound"]
+    if target_bound is None:
+        target_bound = parent_bound + 1
+    if not isinstance(target_bound, int) or isinstance(target_bound, bool) or target_bound < 0:
+        raise ValueError("target_bound must be a nonnegative integer")
+
+    parent_block = certificate["state"]
+    child_block = certificate_state_block(child_state)
+    if set(child_block["qubits"]) != set(parent_block["qubits"]):
+        raise ValueError("C-ADD-CHECK child_state must have the same qubits as parent")
+
+    parent_same = [support_mask(s) for s in parent_block["rows"][sector]]
+    parent_opp = [support_mask(s) for s in parent_block["rows"][opposite]]
+    child_same = [support_mask(s) for s in child_block["rows"][sector]]
+    child_opp = [support_mask(s) for s in child_block["rows"][opposite]]
+
+    if (len(child_same) < len(parent_same)
+            or child_same[:len(parent_same)] != parent_same
+            or len(child_opp) < len(parent_opp)
+            or child_opp[:len(parent_opp)] != parent_opp):
+        raise ValueError("child_state rows must extend parent certificate rows for C-ADD-CHECK")
+
+    extra_same_zeros = [0] * (len(child_same) - len(parent_same))
+    qubits = child_block["qubits"]
+    close = _make_tree_closer(qubits, child_same, child_opp, target_bound, sector)
+
+    def walk(node, ones, zeros, weight):
+        kind = node[0]
+        if kind == "branch":
+            q = node[1]
+            bit = 1 << q
+            return [
+                "branch",
+                q,
+                walk(node[2], ones | bit, zeros, weight + 1),
+                walk(node[3], ones, zeros | bit, weight),
+            ]
+        if kind == "bound":
+            if weight >= target_bound:
+                return ["bound"]
+            return close(ones, zeros, weight)
+        if kind == "conflict":
+            return ["conflict", node[1]]
+        if kind == "need_more":
+            if weight + 1 >= target_bound:
+                return ["need_more", node[1]]
+            return close(ones, zeros, weight)
+        if kind == "in_span":
+            return ["in_span", list(node[1]) + extra_same_zeros]
+        raise ValueError("unknown tree node kind %r" % (kind,))
+
+    updated = {
+        "kind": SECTOR_LOWER_BOUND_TREE_KIND,
+        "format_version": CERTIFICATE_FORMAT_VERSION,
+        "sector": sector,
+        "bound": target_bound,
+        "state": child_block,
+        "tree": walk(certificate["tree"], 0, 0, 0),
+    }
+    return updated
+
+
+def project_tree_certificate(certificate, child_state, target_bound=None):
+    """Incrementally project/restrict a pruning-tree certificate to ``child_state``.
+
+    Intended for qubit-removing / row-restricting moves such as ``E-PEEL`` and
+    ``E-GRAFT``: branches on removed qubits project onto the ``0`` branch,
+    surviving ``conflict``/``need_more`` leaves whose opposite-sector check
+    persists are reused, and only invalidated leaves are re-closed. Raises
+    ``NoCertificate`` if ``child_state`` has a logical below ``target_bound``.
+    """
+    _validate_parent_tree_certificate(certificate)
+    sector = certificate["sector"]
+    opposite = "Z" if sector == "X" else "X"
+    if target_bound is None:
+        target_bound = certificate["bound"]
+    if not isinstance(target_bound, int) or isinstance(target_bound, bool) or target_bound < 0:
+        raise ValueError("target_bound must be a nonnegative integer")
+
+    parent_block = certificate["state"]
+    child_block = certificate_state_block(child_state)
+    qubits = child_block["qubits"]
+    child_q_set = set(qubits)
+    child_q_mask = support_mask(qubits)
+
+    parent_opp = [support_mask(s) for s in parent_block["rows"][opposite]]
+    child_same = [support_mask(s) for s in child_block["rows"][sector]]
+    child_opp = [support_mask(s) for s in child_block["rows"][opposite]]
+    opp_index = {}
+    for idx, mask in enumerate(child_opp):
+        opp_index.setdefault(mask, idx)
+
+    close = _make_tree_closer(qubits, child_same, child_opp, target_bound, sector)
+
+    def walk(node, ones, zeros, weight):
+        kind = node[0]
+        if kind == "branch":
+            q = node[1]
+            if q not in child_q_set:
+                return walk(node[3], ones, zeros, weight)
+            bit = 1 << q
+            return [
+                "branch",
+                q,
+                walk(node[2], ones | bit, zeros, weight + 1),
+                walk(node[3], ones, zeros | bit, weight),
+            ]
+        if kind == "bound":
+            if weight >= target_bound:
+                return ["bound"]
+            return close(ones, zeros, weight)
+        if kind in ("conflict", "need_more"):
+            restricted = parent_opp[node[1]] & child_q_mask
+            new_idx = opp_index.get(restricted)
+            if new_idx is not None and (restricted & ones).bit_count() % 2 == 1:
+                free = restricted & ~(ones | zeros)
+                if free == 0:
+                    return ["conflict", new_idx]
+                if weight + 1 >= target_bound:
+                    return ["need_more", new_idx]
+            return close(ones, zeros, weight)
+        if kind == "in_span":
+            return close(ones, zeros, weight)
+        raise ValueError("unknown tree node kind %r" % (kind,))
+
+    return {
+        "kind": SECTOR_LOWER_BOUND_TREE_KIND,
+        "format_version": CERTIFICATE_FORMAT_VERSION,
+        "sector": sector,
+        "bound": target_bound,
+        "state": child_block,
+        "tree": walk(certificate["tree"], 0, 0, 0),
+    }
+
+
+def certify_strict_improvement_with_trees(
+    state,
+    check_support,
+    check_sector,
+    base_distance,
+    *,
+    parent_trees=None,
+    enumeration_id=None,
+):
+    """Certify ``C-ADD-CHECK`` strict improvement (Proposition 18.3) at ``d > 1``.
+
+    Builds or reuses parent pruning-tree certificates at ``base_distance``,
+    incrementally updates both sector trees to ``base_distance + 1`` across
+    the added check, and validates both updated trees. Never raises
+    ``NoCertificate``; returns ``{"certifiable": bool, ...}``.
+    """
+    if check_sector not in SECTORS:
+        raise ValueError("check_sector must be 'X' or 'Z'")
+    if not isinstance(base_distance, int) or isinstance(base_distance, bool) or base_distance < 0:
+        raise ValueError("base_distance must be a nonnegative integer")
+
+    op = {"op": "C-ADD-CHECK", "sector": check_sector, "support": list(check_support)}
+    child_state = apply_operation(state, op)
+
+    trees_in = dict(parent_trees or {})
+    parent_x = trees_in.get("X") or build_sector_lower_bound_tree_certificate(state, "X", base_distance)
+    parent_z = trees_in.get("Z") or build_sector_lower_bound_tree_certificate(state, "Z", base_distance)
+
+    target_bound = base_distance + 1
+    try:
+        child_x = update_tree_certificate_add_check(parent_x, child_state, target_bound=target_bound)
+        child_z = update_tree_certificate_add_check(parent_z, child_state, target_bound=target_bound)
+    except NoCertificate as exc:
+        return {
+            "certifiable": False,
+            "child_state": child_state,
+            "reason": str(exc),
+        }
+
+    for side, cert in (("X", child_x), ("Z", child_z)):
+        ok, failures = check_sector_lower_bound_tree_certificate(cert)
+        if not ok:
+            return {
+                "certifiable": False,
+                "child_state": child_state,
+                "reason": "%s-tree verification failed: %s" % (side, "; ".join(failures)),
+            }
+
+    return {
+        "certifiable": True,
+        "child_state": child_state,
+        "trees": {"X": child_x, "Z": child_z},
+        "certificate_lower_bounds": {
+            "X": {"bound": target_bound, "certificate": child_x},
+            "Z": {"bound": target_bound, "certificate": child_z},
+        },
+        "strict_improvement": {
+            "base_distance": base_distance,
+            "all_minimum_classes_killed": True,
+            "enumeration_id": enumeration_id or ("pruning-tree-incremental-d%d" % target_bound),
+        },
+    }
+
+
+def _map_state_rows(src_rows, dst_state):
+    """Map each row support in ``src_rows`` to its index in ``dst_state``."""
+    mapping = {}
+    for sector in SECTORS:
+        dst_by_sup = {
+            tuple(sorted(r.support)): idx
+            for idx, r in enumerate(dst_state.sector_rows(sector))
+        }
+        sec_map = {}
+        for idx, sup in enumerate(src_rows[sector]):
+            key = tuple(sorted(sup))
+            if key not in dst_by_sup:
+                return None
+            sec_map[idx] = dst_by_sup[key]
+        mapping[sector] = sec_map
+    return mapping
+
+
+def _remap_tree(node, same_map, opp_map, n_same):
+    kind = node[0]
+    if kind == "bound":
+        return ["bound"]
+    if kind in ("need_more", "conflict"):
+        return [kind, opp_map[node[1]]]
+    if kind == "in_span":
+        coeffs = [0] * n_same
+        for idx, c in enumerate(node[1]):
+            if c:
+                coeffs[same_map[idx]] ^= 1
+        return ["in_span", coeffs]
+    return ["branch", node[1],
+            _remap_tree(node[2], same_map, opp_map, n_same),
+            _remap_tree(node[3], same_map, opp_map, n_same)]
+
+
+def reuse_certificate_add_check(certificate, child_state):
+    """Incrementally reuse a flat or pruning-tree lower-bound certificate
+    across ``C-ADD-CHECK``.
+
+    Remaps row indices to ``child_state`` and verifies the resulting
+    certificate with the prototype checker. Returns
+    ``{"valid": bool, "certificate": dict|None, "failures": list}``.
+    """
+    if not isinstance(child_state, CodeState):
+        return {"valid": False, "certificate": None,
+                "failures": ["child_state must be a CodeState"]}
+    if not isinstance(certificate, dict):
+        return {"valid": False, "certificate": None,
+                "failures": ["certificate must be an object"]}
+
+    kind = certificate.get("kind")
+    if kind == SECTOR_LOWER_BOUND_KIND:
+        ok, failures = check_sector_lower_bound_certificate(certificate)
+    elif kind == SECTOR_LOWER_BOUND_TREE_KIND:
+        ok, failures = check_sector_lower_bound_tree_certificate(certificate)
+    else:
+        return {"valid": False, "certificate": None,
+                "failures": ["unsupported certificate kind %r" % (kind,)]}
+    if not ok:
+        return {"valid": False, "certificate": None, "failures": failures}
+
+    src_state = certificate["state"]
+    if sorted(child_state.Q) != sorted(src_state["qubits"]):
+        return {"valid": False, "certificate": None,
+                "failures": ["child_state qubits do not match certificate"]}
+
+    row_map = _map_state_rows(src_state["rows"], child_state)
+    if row_map is None:
+        return {"valid": False, "certificate": None,
+                "failures": ["child_state is missing rows referenced by certificate"]}
+
+    sector = certificate["sector"]
+    opp = "Z" if sector == "X" else "X"
+    same_map = row_map[sector]
+    opp_map = row_map[opp]
+
+    if kind == SECTOR_LOWER_BOUND_KIND:
+        n_same = len(child_state.sector_rows(sector))
+        new_kills = []
+        for k in certificate["kills"]:
+            reason = k["reason"]
+            if reason["kind"] == "odd_overlap":
+                new_kills.append({
+                    "support": list(k["support"]),
+                    "reason": dict(reason),
+                })
+            else:
+                coeffs = [0] * n_same
+                for idx, c in enumerate(reason["coeffs"]):
+                    if c:
+                        coeffs[same_map[idx]] ^= 1
+                new_kills.append({
+                    "support": list(k["support"]),
+                    "reason": {"kind": "in_span", "coeffs": coeffs},
+                })
+        reused = {
+            "kind": SECTOR_LOWER_BOUND_KIND,
+            "format_version": CERTIFICATE_FORMAT_VERSION,
+            "sector": sector,
+            "bound": certificate["bound"],
+            "state": certificate_state_block(child_state),
+            "kills": new_kills,
+        }
+        ok2, failures2 = check_sector_lower_bound_certificate(reused)
+    else:
+        n_same = len(child_state.sector_rows(sector))
+        reused = {
+            "kind": SECTOR_LOWER_BOUND_TREE_KIND,
+            "format_version": CERTIFICATE_FORMAT_VERSION,
+            "sector": sector,
+            "bound": certificate["bound"],
+            "state": certificate_state_block(child_state),
+            "tree": _remap_tree(certificate["tree"], same_map, opp_map, n_same),
+        }
+        ok2, failures2 = check_sector_lower_bound_tree_certificate(reused)
+
+    if not ok2:
+        return {"valid": False, "certificate": None, "failures": failures2}
+    return {"valid": True, "certificate": reused, "failures": []}
+
+
+def _compose_glue_trees(left_node, right_tree, l_same_map, l_opp_map,
+                        r_same_map, r_opp_map, n_same):
+    kind = left_node[0]
+    if kind == "bound":
+        return ["bound"]
+    if kind in ("need_more", "conflict"):
+        return [kind, l_opp_map[left_node[1]]]
+    if kind == "in_span":
+        left_coeffs = [0] * n_same
+        for idx, c in enumerate(left_node[1]):
+            if c:
+                left_coeffs[l_same_map[idx]] ^= 1
+
+        def _graft_right(r_node):
+            rk = r_node[0]
+            if rk == "bound":
+                return ["bound"]
+            if rk in ("need_more", "conflict"):
+                return [rk, r_opp_map[r_node[1]]]
+            if rk == "in_span":
+                merged = list(left_coeffs)
+                for idx, c in enumerate(r_node[1]):
+                    if c:
+                        merged[r_same_map[idx]] ^= 1
+                return ["in_span", merged]
+            return ["branch", r_node[1],
+                    _graft_right(r_node[2]), _graft_right(r_node[3])]
+
+        return _graft_right(right_tree)
+    return [
+        "branch",
+        left_node[1],
+        _compose_glue_trees(left_node[2], right_tree, l_same_map, l_opp_map,
+                            r_same_map, r_opp_map, n_same),
+        _compose_glue_trees(left_node[3], right_tree, l_same_map, l_opp_map,
+                            r_same_map, r_opp_map, n_same),
+    ]
+
+
+def reuse_certificate_glue(left_cert, right_cert, child_state, *, bound=None):
+    """Incrementally compose two factor certificates across ``E-GLUE`` up to
+    ``min(left_cert['bound'], right_cert['bound'])``.
+
+    Supports both ``SECTOR_LOWER_BOUND_TREE_KIND`` (tree composition) and
+    ``SECTOR_LOWER_BOUND_KIND`` (flat kill composition). Always verifies the
+    composed certificate with the prototype checker before returning it.
+    """
+    if not isinstance(child_state, CodeState):
+        return {"valid": False, "certificate": None,
+                "failures": ["child_state must be a CodeState"]}
+    for label, cert in (("left_cert", left_cert), ("right_cert", right_cert)):
+        if not isinstance(cert, dict):
+            return {"valid": False, "certificate": None,
+                    "failures": ["%s must be an object" % label]}
+        k = cert.get("kind")
+        if k == SECTOR_LOWER_BOUND_KIND:
+            ok, failures = check_sector_lower_bound_certificate(cert)
+        elif k == SECTOR_LOWER_BOUND_TREE_KIND:
+            ok, failures = check_sector_lower_bound_tree_certificate(cert)
+        else:
+            return {"valid": False, "certificate": None,
+                    "failures": ["%s has unsupported kind %r" % (label, k)]}
+        if not ok:
+            return {"valid": False, "certificate": None, "failures": failures}
+
+    if left_cert["sector"] != right_cert["sector"]:
+        return {"valid": False, "certificate": None,
+                "failures": ["factor certificates must share the same sector"]}
+    sector = left_cert["sector"]
+    opp = "Z" if sector == "X" else "X"
+
+    lq = set(left_cert["state"]["qubits"])
+    rq = set(right_cert["state"]["qubits"])
+    if lq & rq:
+        return {"valid": False, "certificate": None,
+                "failures": ["factor certificate qubit sets overlap"]}
+    if (lq | rq) != set(child_state.Q):
+        return {"valid": False, "certificate": None,
+                "failures": ["factor qubits do not partition child_state.Q"]}
+
+    l_map = _map_state_rows(left_cert["state"]["rows"], child_state)
+    r_map = _map_state_rows(right_cert["state"]["rows"], child_state)
+    if l_map is None or r_map is None:
+        return {"valid": False, "certificate": None,
+                "failures": ["child_state is missing factor rows"]}
+
+    max_bound = min(left_cert["bound"], right_cert["bound"])
+    target_bound = max_bound if bound is None else bound
+    if not isinstance(target_bound, int) or isinstance(target_bound, bool) or target_bound < 0:
+        return {"valid": False, "certificate": None,
+                "failures": ["bound must be a nonnegative integer"]}
+    if target_bound > max_bound:
+        return {"valid": False, "certificate": None,
+                "failures": ["requested bound %d exceeds min factor bound %d"
+                             % (target_bound, max_bound)]}
+
+    if (left_cert["kind"] == SECTOR_LOWER_BOUND_TREE_KIND
+            and right_cert["kind"] == SECTOR_LOWER_BOUND_TREE_KIND):
+        n_same = len(child_state.sector_rows(sector))
+        tree = _compose_glue_trees(
+            left_cert["tree"], right_cert["tree"],
+            l_map[sector], l_map[opp],
+            r_map[sector], r_map[opp],
+            n_same,
+        )
+        reused = {
+            "kind": SECTOR_LOWER_BOUND_TREE_KIND,
+            "format_version": CERTIFICATE_FORMAT_VERSION,
+            "sector": sector,
+            "bound": target_bound,
+            "state": certificate_state_block(child_state),
+            "tree": tree,
+        }
+        ok2, failures2 = check_sector_lower_bound_tree_certificate(reused)
+        if not ok2:
+            return {"valid": False, "certificate": None, "failures": failures2}
+        return {"valid": True, "certificate": reused, "failures": []}
+
+    if (left_cert["kind"] == SECTOR_LOWER_BOUND_KIND
+            and right_cert["kind"] == SECTOR_LOWER_BOUND_KIND):
+        n_same = len(child_state.sector_rows(sector))
+        l_kills = {tuple(k["support"]): k["reason"] for k in left_cert["kills"]}
+        r_kills = {tuple(k["support"]): k["reason"] for k in right_cert["kills"]}
+        new_kills = []
+        qubits = sorted(child_state.Q)
+        for weight in range(0, target_bound):
+            for sup in itertools.combinations(qubits, weight):
+                sa = tuple(q for q in sup if q in lq)
+                sb = tuple(q for q in sup if q in rq)
+                ka = l_kills.get(sa) if sa else None
+                kb = r_kills.get(sb) if sb else None
+                if ka is not None and ka["kind"] == "odd_overlap":
+                    new_kills.append({
+                        "support": list(sup),
+                        "reason": dict(ka),
+                    })
+                elif kb is not None and kb["kind"] == "odd_overlap":
+                    new_kills.append({
+                        "support": list(sup),
+                        "reason": dict(kb),
+                    })
+                else:
+                    coeffs = [0] * n_same
+                    if ka is not None:
+                        for idx, c in enumerate(ka["coeffs"]):
+                            if c:
+                                coeffs[l_map[sector][idx]] ^= 1
+                    if kb is not None:
+                        for idx, c in enumerate(kb["coeffs"]):
+                            if c:
+                                coeffs[r_map[sector][idx]] ^= 1
+                    new_kills.append({
+                        "support": list(sup),
+                        "reason": {"kind": "in_span", "coeffs": coeffs},
+                    })
+        reused = {
+            "kind": SECTOR_LOWER_BOUND_KIND,
+            "format_version": CERTIFICATE_FORMAT_VERSION,
+            "sector": sector,
+            "bound": target_bound,
+            "state": certificate_state_block(child_state),
+            "kills": new_kills,
+        }
+        ok2, failures2 = check_sector_lower_bound_certificate(reused)
+        if not ok2:
+            return {"valid": False, "certificate": None, "failures": failures2}
+        return {"valid": True, "certificate": reused, "failures": []}
+
+    return {"valid": False, "certificate": None,
+            "failures": ["factor certificates must share the same kind"]}
 
 
 LEAN_SECTOR = {"X": "Sector.X", "Z": "Sector.Z"}

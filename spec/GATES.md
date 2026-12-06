@@ -134,7 +134,9 @@ and command evaluations and annotated-term soundness for the kernel five,
 constructors' structural/well-formedness rows (§4.11;
 `lean/CodeCalculus/ExpandedSoundness.lean`). What this ratification does **not**
 claim: conditional priced/certificate/layout-honesty cells, §2j family-level
-transport, or `A-QUOTIENT` (§2i), which remain restricted; mechanization
+transport, or the `A-QUOTIENT` transfer-theorem slot (§2i), which remain
+restricted (the CSS-preserving production `quotient(e; α)`, admitted
+2026-11-27, has structural rows only); mechanization
 (rung 7) remains owed for the kernel slice; Gate 7 is unchecked.
 
 ### Gate 6: transformation extension decision
@@ -174,8 +176,7 @@ four records stay at `taxonomy-only`, and `machine/symplectic_calculus.py`
 stays a consumer-side model that admits nothing. Reopening requires a reviewed
 design note for the two-sorted state model (including the sign decision and the
 embedding of the CSS line), a re-evidencing plan, and a per-move decision
-starting with the two symplectic moves (diary entry
-`2026-11-18-refuse-admission-of-the-extended-state-layer-issue-545.md`). Out
+starting with the two symplectic moves (recorded in the decision log). Out
 of scope under the stopping point.
 
 **Ratified (2026-11-19).** Scope: the CSS-level transformation
@@ -199,13 +200,13 @@ completeness theorem is justified.
 
 **Decision inputs recorded (2026-11-24 / 2026-11-25).** All three questions
 have dated records in [`TAXONOMY.md`](TAXONOMY.md), *Gate 7 decision matrices*
-and *Completeness feasibility decision (Gate 7, issue #606)*. The *typed-input
+and *Completeness feasibility decision (Gate 7)*. The *typed-input
 decision matrix* records, for every admitted constructor and command, whether
 its typed inputs are required, optional, or derived. The *family-closure
 matrix* records closure or non-closure for each named family under each
 admitted transformation; a closure there is a code-level membership fact and
 enters no judgment cell. On 2026-11-25 (maintainer decision, MathysRennela;
-issue #606, Option (a)), the completeness question was settled by recording a
+Option (a)), the completeness question was settled by recording a
 scoped, non-circular feasibility argument for elementary generation and
 variable-namespace transition completeness and opening
 `OBL-ELEMENTARY-COMPLETENESS` in [`OBLIGATIONS.md`](OBLIGATIONS.md) (status
@@ -214,11 +215,11 @@ leaving deliberate
 judgment incompleteness (`design/SCOPE.md` §2, §11 below) untouched.
 Recording these inputs does not by itself check Gate 7.
 
-**Ratified (2026-11-26, maintainer decision, MathysRennela; issue #603).**
+**Ratified (2026-11-26, maintainer decision, MathysRennela).**
 Scope: the three Gate 7 questions are settled for `stdCSS-3`
 ([`VERSIONING.md`](VERSIONING.md) §4.1, §8) on the decision inputs above and
 on the Tier 2 dispositions listed below, each of which is recorded once, in
-its own dated diary fragment and in the `spec/` sections it names. This record
+the decision log and in the `spec/` sections it names. This record
 cites them and does not restate them.
 
 1. **Typed inputs.** Typed inputs stay arguments of their production or
@@ -230,41 +231,58 @@ cites them and does not restate them.
 2. **Family closure.** The matrix's closure and non-closure verdicts stand as
    recorded: code-level membership facts that enter no judgment cell and no
    claim rung. They are not soundness results.
-3. **Completeness.** Settled by the 2026-11-25 decision above: no completeness
-   theorem is claimed for `stdCSS-3`. `OBL-ELEMENTARY-COMPLETENESS` stays
-   `open` (recorded in `stdCSS-3` / `v0.3.2` by maintainer decision 2026-11-26)
-   and moves no `discharged-through` value. Judgment incompleteness is unchanged.
+3. **Completeness.** The 2026-11-25 decision concerned code-level
+   reachability and left judgment incompleteness unchanged. At the v0.3.2
+   release, the original `OBL-ELEMENTARY-COMPLETENESS` statement was recorded
+   as `open` and moves no `discharged-through` value; its generation clause is
+   now known to be false at `empty` because it omits `C-SKIP`. The distinct
+   `OBL-ELEMENTARY-CODE-REACHABILITY` is proved and selected for `v0.3.3`
+   (§4.59). No judgment-completeness theorem is claimed.
 
-**Tier 2 dispositions this ratification relies on** (all issues closed on
-`main`):
+**Follow-up (2026-11-28/29).** The v0.3.2 statement
+`OBL-ELEMENTARY-COMPLETENESS` remains unchanged and has outcome `false`:
+without `C-SKIP`, its generation clause fails at the empty code. The distinct
+`OBL-ELEMENTARY-CODE-REACHABILITY` has a hand derivation
+([`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.59) and Lean proofs
+of its two code-level clauses (`lean/CodeCalculus/Reachability.lean`); it is
+selected for `stdCSS-3` / `v0.3.3` and has no `discharged-through` value. The
+same section records that `≡`-exact reachability is `false`, defines judgment
+completeness, and records where it fails. *(2026-12-02: Theorem 4
+of that section characterizes the `≡`-reachable pairs of the elementary
+fragment.)* No judgment-completeness or distance
+inferability claim is added. Family-internal transition completeness is
+stated in [`TAXONOMY.md`](TAXONOMY.md): `proved` for the families that
+derivation (U) identifies with a full $\mathrm{CSS}_{\ge c}$, and `open` for
+HGP, lifted, and balanced codes. *(2026-11-29: the HGP statement is `false`,
+by the counterexample of [`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md)
+§4.59, Proposition 6; lifted and balanced codes remain `open`.)*
+*(2026-12-02: the lifted statement and the restricted HGP
+statements are `false`, by Corollary 2 of the same section; the balanced
+statement remains `open`.)*
 
-- `#544` (future-$\Pi$ fields): specified as sketch refinement (PR #660); none
-  admitted as state data (`STATE_MODEL.md` §1a; diary
-  `2026-11-25-future-pi-field-sketches-issue-544.md`).
-- `#546` (`E-SPLIT`): separating deletion admitted 2026-11-25 as the command
+**Tier 2 dispositions this ratification relies on** (all settled before
+ratification and recorded in the decision log):
+
+- Future-$\Pi$ fields: specified as sketch refinement; none admitted as
+  state data (`STATE_MODEL.md` §1a).
+- `E-SPLIT`: separating deletion admitted 2026-11-25 as the command
   production $\mathrm{split}_{Q_A; R}$ at `transition-defined`; two-state
-  projection refused (PR #662; `VERSIONING.md` §5.3; diary
-  `2026-11-25-admit-e-split-separating-deletion-issue-546.md`).
-- `#565`, `#567` (nonabelian group inputs; conditional constructor cells with
-  witness lifting): implemented (PR #622).
-- `#568` (pair-partition constructor): implemented (PR #621).
-- `#571` (split-subset `E-LOCAL-HADAMARD`): implemented (PR #661;
-  `VERSIONING.md` §5.3).
-- `#572` (gate-realization extensions): admitted 2026-11-26 (PR #665) and
-  folded into `stdCSS-3` / `v0.3.2` by maintainer decision 2026-11-26
-  (`VERSIONING.md` §5.3; diary `2026-11-26-gate-realization-log-frame-issue-572.md`,
-  `2026-11-26-ship-v032-fold-stdcss-4-into-stdcss-3.md`).
-- `#573` (symplectic inner inputs for `A-CONCAT`): refused 2026-11-25
-  (PR #663; `TAXONOMY.md` §2.14; diary
-  `2026-11-25-refuse-symplectic-inner-inputs-for-a-concat-issue-573.md`).
-- `#606` (completeness): obligation opened 2026-11-25, as above (PR #663;
-  diary `2026-11-25-gate7-completeness-feasibility-obligation-issue-606.md`).
-- `#657` (instance-contract obligations for the `v0.3.x` inventory): recorded
+  projection refused (`VERSIONING.md` §5.3).
+- Nonabelian group inputs; conditional constructor cells with witness
+  lifting: implemented.
+- Pair-partition constructor: implemented.
+- Split-subset `E-LOCAL-HADAMARD`: implemented (`VERSIONING.md` §5.3).
+- Gate-realization extensions: admitted 2026-11-26 and folded into
+  `stdCSS-3` / `v0.3.2` by maintainer decision 2026-11-26
+  (`VERSIONING.md` §5.3).
+- Symplectic inner inputs for `A-CONCAT`: refused 2026-11-25
+  (`TAXONOMY.md` §2.14).
+- Completeness: obligation opened 2026-11-25, as above.
+- Instance-contract obligations for the `v0.3.x` inventory: recorded
   2026-11-25, including the `C-COLUMN-CNOT` Lean `Command` constructor
-  (PR #663; `VERSIONING.md` §5.2; diary
-  `2026-11-25-record-stdcss-3-instance-contract-obligations-issue-657.md`).
+  (`VERSIONING.md` §5.2).
 
-**Ledger pass (issue #609).** [`OBLIGATIONS.md`](OBLIGATIONS.md) and
+**Ledger pass.** [`OBLIGATIONS.md`](OBLIGATIONS.md) and
 [`CLAIMS.md`](CLAIMS.md) match this record: the ratification admits nothing,
 so no `discharged-through` value and no `stdCSS-3` claim rung moves.
 
@@ -279,8 +297,8 @@ What this ratification does **not** claim: any soundness result for the
 calculus; promotion of `E-GRAFT` past `transition-defined`; admission of the
 extended-state layer; any completeness theorem; any mechanized metatheorem
 beyond those already recorded (rung 7 remains owed for the kernel slice); or
-any new production, judgment cell, or consumer path. Mechanization (issue
-#607) is complete on the scoped modules, with `lake build` green and no
+any new production, judgment cell, or consumer path. Mechanization
+is complete on the scoped modules, with `lake build` green and no
 `sorry` (`lean/CodeCalculus/AxiomAudit.lean`). Gates 0–6 remain ratified as
 recorded; Gate 7 is ratified for `stdCSS-3`.
 

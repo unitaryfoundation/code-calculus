@@ -13,8 +13,7 @@ The states are the `W3` result `A1` of `machine/fixtures/mvp_fixtures.json`
 (``d_X = 2``, ``d_Z = 1``) and the pinned `codes/10-2-3-b.json` parent of
 the qLDPC replay (``d_X = d_Z = 3``), both with kill certificates, and the
 cyclic two-block code of ``1 + x^10 + x^14`` and ``1 + x^11 + x^13`` over
-``Z_15`` on 30 qubits (``d_X = d_Z = 6``), with pruning-tree certificates
-(issue #574).
+``Z_15`` on 30 qubits (``d_X = d_Z = 6``), with pruning-tree certificates.
 
 Run with ``--check`` to compare the committed file with a fresh generation.
 """

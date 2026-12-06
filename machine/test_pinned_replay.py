@@ -6,8 +6,8 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
-PINNED_SHA256 = "51288be516ebe71acc544cc9b689b2618e1442b9337d9fbcd044a82c8b84517a"
-REPLAY_PATH = os.path.join(HERE, "experiments", "issue21_challenge_replay.json")
+PINNED_SHA256 = "319e34564254e8995121d513b8eb667d4eb49d6ef1a324a3cff90961596a6796"
+REPLAY_PATH = os.path.join(HERE, "experiments", "pinned_challenge_replay.json")
 
 
 class PinnedReplayTests(unittest.TestCase):

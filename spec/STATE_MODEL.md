@@ -127,7 +127,7 @@ minor, axis-3 change) unless a use and a dated maintainer decision admit it
 as state data, which would be a new calculus line (major). This disposition
 is recorded at `ROADMAP.md` and in the decision log. A non-normative
 per-field register, with where each named field's data lives today, is
-kept in the development repository (`design/FUTURE_PI_FIELDS.md`) and is not
+kept in a development note and is not
 shipped with this specification.
 
 **Notation.** Fix a state $C$ with qubit set $Q$, a sector $\sigma$, and
@@ -395,6 +395,8 @@ well-formedness obligation; I3 by the partial-inverse laws.
 | `E-GLUE` | union $Q_A\cup Q_B$ | factor rows followed by one minted row per admissible seam check | mint one identifier per seam check | union of the factors' used sets plus minted IDs |
 | `E-SPLIT` | unchanged | remove every displayed row whose identifier lies in $R$, keeping remaining rows in order | retire all identifiers in $R$ (no mint) | unchanged (retired IDs in $R$ retained) |
 | `C-COLUMN-CNOT` | unchanged | transform $X$-rows by $U^{-1}$ and $Z$-rows by $U^{\mathsf{T}}$ (§4.42) | retained | unchanged |
+| `P-RELABEL` | $\sigma(Q)$ | transport every support along $\sigma$, re-sorted (§4.56) | retained | unchanged |
+| `E-DECOUPLE` | add the ancilla labels $\Delta$ | append one canonically minted single-qubit row per ancilla, then transform $X$-rows by $U_\gamma^{-1}$ and $Z$-rows by $U_\gamma^{\mathsf{T}}$ (§4.57) | carried rows retained; mint one identifier per ancilla | retain old used and add minted IDs |
 | `L-HGP` | fresh $\{0,\ldots,n-1\}$, $n=n_1n_2+m_1m_2$ | the retained display of the natural product rows (§4.34) | mint canonically from the empty used set, $X$-rows first | the minted IDs |
 | `L-LIFTED` | fresh, $n=|G|(n_An_B+m_Am_B)$; for `lift_{G;H}`, $n=[G:H]\,(n_An_B+m_Am_B)$ (`OPERATIONAL_SEMANTICS.md` §4.49) | the retained display of the lifted product rows (of the coset rows for `lift_{G;H}`) | mint canonically from the empty used set | the minted IDs |
 | `L-GROUP-ALGEBRA` | fresh, $n=2|G|$ | the retained display of the two-block rows | mint canonically from the empty used set | the minted IDs |
@@ -411,7 +413,13 @@ well-formedness obligation; I3 by the partial-inverse laws.
 | `A-PULLBACK` | fresh $0,\ldots,n-1$, $n=|Q_1\times_{Q_I} Q_2|$ | the retained display of the pulled-back rows of $C_1$ then $C_2$ (§4.43) | mint canonically from the empty used set | the minted IDs |
 | `A-PUSHOUT` | fresh $0,\ldots,n-1$, $n=|Q_1\sqcup_{Q_S} Q_2|$ | the retained display of the pushed-forward rows of $C_1$ then $C_2$ (§4.43) | mint canonically from the empty used set | the minted IDs |
 | `L-PAIR-PARTITION` | fresh $0,\ldots,n-1$, $n=L\cdot p$ | the retained display of the paired affine-permutation block rows (§4.46) | mint canonically from the empty used set | the minted IDs |
+| `A-QUOTIENT` | fresh $0,\ldots,n-1$, $n=|Q|/|G|$, one label per orbit in order of least label | the retained display of the projected rows in parent display order (§4.58) | mint canonically from the empty used set | the minted IDs |
 | `PP-SCALE` | fresh $0,\ldots,n-1$, $n=L\cdot P$ | the retained display of the SNF-scaled affine-permutation block rows (§4.47) | mint canonically from $\mathsf{used}_0$ | $\mathsf{used}_0$ union the minted IDs |
+| `L-BRUHAT` | fresh $0,\ldots,n-1$, $n=|D_p|$ | the retained display of the Bruhat cover rows (`OPERATIONAL_SEMANTICS.md` §4.50) | mint canonically from the empty used set | the minted IDs |
+| `L-MONOMIAL` | fresh $0,\ldots,n-1$, $n=2^m-|\Gamma|$ | the monomial evaluation rows on the unpunctured points, none dropped (§4.51) | mint canonically from the empty used set | the minted IDs |
+| `L-BOOTSTRAP` | fresh $0,\ldots,n-1$, $n=\dim C_q$ | the retained display of the $\partial_1$ rows and the $\partial_2$ columns (§4.52) | mint canonically from the empty used set | the minted IDs |
+| `L-SHEAF` | fresh $0,\ldots,n-1$, $n=\dim C^i$ | the retained display of the columns of $\delta^{i-1}$ ($X$) then the rows of $\delta^i$ ($Z$) (§4.54) | mint canonically from the empty used set | the minted IDs |
+| `L-CLIFFORD-IMAGE` | fresh $0,\ldots,n-1$, $n$ the parent's qubit count | the retained display of the $X$-parts (X) then the $Z$-parts (Z) of the image generators (§4.55) | mint canonically from the empty used set | the minted IDs |
 | `C-SEQUENCE` | composed | composed | composed | union, in order |
 
 `C-DIRECT-SUM` requires the summands' **qubit namespaces to be disjoint and

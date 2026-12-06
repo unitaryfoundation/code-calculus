@@ -1,4 +1,4 @@
-"""The separating deletion `E-SPLIT` (admitted 2026-11-25, issue #546).
+"""The separating deletion `E-SPLIT` (admitted 2026-11-25).
 
 Tests both the oracle-side derivations (`machine/experiments/split_derived.py`)
 and the admitted consumer transition `CodeState.split`, `apply_operation`,

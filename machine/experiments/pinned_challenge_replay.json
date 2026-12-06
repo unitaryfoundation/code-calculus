@@ -43,6 +43,22 @@
       "d": 3,
       "vectors_examined": 1023
     },
+    "exact_distance_decision_gap": {
+      "target": 3,
+      "consumer_verdict": "certify",
+      "exact_distance": 3,
+      "reference_distance": 3,
+      "settled_verdict": "certify",
+      "agrees": true,
+      "undecided": false,
+      "contradicts": false,
+      "outcome": "agrees",
+      "decision": "agrees",
+      "status": "agrees",
+      "agreement": "agrees",
+      "exact_distance_source": "experiment-only post-hoc exhaustive enumeration of the child",
+      "note": "Evidence only. Agreement does not validate the consumer path or upgrade any claim status."
+    },
     "bounded_witness_search_candidates": {
       "X": 59,
       "Z": 76
@@ -81,6 +97,11 @@
               "cell": "input lower bound",
               "property": "d",
               "source": "experiment-only exhaustive enumeration of the parent"
+            },
+            {
+              "cell": "C-ADD-CHECK",
+              "status": "structural",
+              "carried": "lower-bounds"
             }
           ],
           "witnesses": {
@@ -139,7 +160,7 @@
           "tier": "upper_bound"
         }
       },
-      "distance_not_refuted": "no lighter logical in 2900 RIS trials (seed 2041714702)",
+      "distance_not_refuted": "no lighter logical in 2900 RIS trials (seed 1312275963)",
       "failed_checks": []
     },
     "interpretation": "The propagation path used the parent's exhaustive lower bound, C-ADD-CHECK monotonicity, and child logical witnesses. The second exact enumeration was an independent experiment-only check, not part of the consumer path."
@@ -259,6 +280,22 @@
       "d": 2,
       "vectors_examined": 511
     },
+    "exact_distance_decision_gap": {
+      "target": 3,
+      "consumer_verdict": "prune",
+      "exact_distance": 2,
+      "reference_distance": 2,
+      "settled_verdict": "prune",
+      "agrees": true,
+      "undecided": false,
+      "contradicts": false,
+      "outcome": "agrees",
+      "decision": "agrees",
+      "status": "agrees",
+      "agreement": "agrees",
+      "exact_distance_source": "experiment-only post-hoc exhaustive enumeration of the child",
+      "note": "Evidence only. Agreement does not validate the consumer path or upgrade any claim status."
+    },
     "sector_wise_comparison": {
       "spliced_sector": "X",
       "parent": {
@@ -289,7 +326,7 @@
           "tier": "upper_bound"
         }
       },
-      "distance_not_refuted": "no lighter logical in 2860 RIS trials (seed 1771538882)",
+      "distance_not_refuted": "no lighter logical in 2860 RIS trials (seed 894750698)",
       "failed_checks": []
     },
     "interpretation": "The consumer prunes target 3 from a valid weight-2 upper witness. Post-hoc exhaustive enumeration finds the child's distance to be 2, so the transported upper bound is exact on this instance, and the spliced sector is unchanged at 3 as the source's sector-wise relation predicts. The randomized verifier's failure to find a lighter logical is consistent with that, and is still not a lower-bound certificate: it is a randomized refutation, and the ledger's lower endpoint remains 0."
@@ -466,6 +503,38 @@
       "upper": 3
     },
     "verdict_for_target_4": "prune",
+    "exact_distance_decision_gap": {
+      "target": 4,
+      "consumer_verdict": "prune",
+      "reference_distance": 3,
+      "exact_distance": 3,
+      "settled_verdict": "prune",
+      "agrees": true,
+      "undecided": false,
+      "contradicts": false,
+      "outcome": "agrees",
+      "decision": "agrees",
+      "status": "agrees",
+      "agreement": "agrees",
+      "exact_distance_source": "challenge entry's stated distance (n=119 exceeds the experiment oracle's ceiling); not an oracle run on the consumer path",
+      "note": "Evidence only. Agreement does not validate the consumer path or upgrade any claim status."
+    },
+    "reference_distance_decision_gap": {
+      "target": 4,
+      "consumer_verdict": "prune",
+      "reference_distance": 3,
+      "exact_distance": 3,
+      "settled_verdict": "prune",
+      "agrees": true,
+      "undecided": false,
+      "contradicts": false,
+      "outcome": "agrees",
+      "decision": "agrees",
+      "status": "agrees",
+      "agreement": "agrees",
+      "exact_distance_source": "challenge entry's stated distance (n=119 exceeds the experiment oracle's ceiling); not an oracle run on the consumer path",
+      "note": "Evidence only. Agreement does not validate the consumer path or upgrade any claim status."
+    },
     "exact_distance_remeasurements": 0,
     "challenge_verifier": {
       "ok": true,
@@ -483,7 +552,7 @@
           "tier": "upper_bound"
         }
       },
-      "distance_not_refuted": "no lighter logical in 7260 RIS trials (seed 1445741082)",
+      "distance_not_refuted": "no lighter logical in 7260 RIS trials (seed 1213695906)",
       "failed_checks": []
     },
     "interpretation": "The supplied challenge witnesses tighten the upper bound to 3, so target distance 4 is pruned without an exact distance run. The calculus does not infer a lower bound or claim the exact child distance."

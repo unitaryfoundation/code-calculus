@@ -1,4 +1,4 @@
-"""Tests for the qldpc-challenge certificate payload and its generator (#645, #647, #653).
+"""Tests for the qldpc-challenge certificate payload and its generator.
 
 `export_challenge_certificate` maps sector certificates to the board's
 ``certs/<slug>.json`` shape; these tests check the payload against the

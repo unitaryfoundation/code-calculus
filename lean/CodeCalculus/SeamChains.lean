@@ -58,6 +58,8 @@ def Command.isStep : Command → Bool
   | .rebase _ _ => true
   | .cnotSwap _ => true
   | .split _ _ => true
+  | .relabel _ => true
+  | .decouple _ _ _ _ _ _ => true
   | _ => false
 
 /-- A chain whose every step is one single (non-sequence) command. -/
@@ -270,6 +272,25 @@ theorem derives_gen_of_displayed (dMeasure : Field → CodeState → Nat)
           subst hts
           obtain ⟨hmem, hnot⟩ := (mem_deleteAll_rows R s _).mp hrow
           exact Derives.genSplit i r σ S QA R _ _ hs ht hstep hnot (ih _ hs r σ S hmem)
+      | relabel sig =>
+          have hts := eval_relabel_eq hstep
+          subst hts
+          obtain ⟨row0, hrow0, htr⟩ := List.mem_map.mp hrow
+          have hr : row0.id = r := congrArg Row.id htr
+          have hσ : row0.sector = σ := congrArg Row.sector htr
+          have hS : sortNat (row0.support.map (relabelLabel sig)) = S :=
+            congrArg Row.support htr
+          have heq : Ann.gen (i + 1) row0.id row0.sector
+              (sortNat (row0.support.map (relabelLabel sig))) = Ann.gen (i + 1) r σ S := by
+            rw [hS, hr, hσ]
+          exact cast (congrArg (Derives dMeasure cs) heq)
+            (Derives.genRelabel i row0.id row0.sector row0.support sig _ _ hs ht hstep
+              (ih _ hs row0.id row0.sector row0.support hrow0))
+      | decouple L q A gates TX TZ =>
+          have hts := eval_decouple_eq hstep
+          subst hts
+          exact Derives.genDecouple i L q A gates TX TZ _ _
+            ({ id := r, sector := σ, support := S }) hs ht hstep hrow
       | seq _ _ => cases hm
 
 /-- The seam condition of `Derives.shift_gen` holds when the composed chain

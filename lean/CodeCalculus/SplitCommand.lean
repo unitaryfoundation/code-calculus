@@ -7,7 +7,7 @@ import CodeCalculus.Gate6Exact
 /-!
 # `E-SPLIT`: separating deletion, factorization, exact decompositions, and conditional cell
 
-Admitted on 2026-11-25 (`issue #546`, `spec/OPERATIONAL_SEMANTICS.md` §4.48,
+Admitted on 2026-11-25 (`spec/OPERATIONAL_SEMANTICS.md` §4.48,
 `spec/JUDGMENT_LAYER.md` §2a–§2c, `spec/CLAIMS.md`).
 
 * `splitCommand R` is the `C-SEQUENCE` of `C-DELETE-CHECK` over the

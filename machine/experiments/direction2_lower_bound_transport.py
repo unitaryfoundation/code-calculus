@@ -36,7 +36,7 @@ from machine.priced_calculus import (  # noqa: E402
     apply_operation,
     support_mask,
 )
-from machine.experiments.issue21_challenge_replay import exact_distances  # noqa: E402
+from machine.experiments.pinned_challenge_replay import exact_distances  # noqa: E402
 
 
 def random_code(rng, n, max_rows=3):

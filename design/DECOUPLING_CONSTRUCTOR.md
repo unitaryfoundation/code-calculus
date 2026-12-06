@@ -1,6 +1,11 @@
 # Decoupling of translation-invariant CSS codes: a candidate formulation
 
-**Status:** non-normative design note. It proposes how the
+**Status:** non-normative design note. *Admitted 2026-11-27 as the command
+`E-DECOUPLE` in the certificate-checked form of §1, with the label convention
+of `spec/OPERATIONAL_SEMANTICS.md` §2 (ancilla labels after the namespace,
+rather than interleaved as in the harness below). The normative statement is in
+`spec/`; the paragraph below records what this note proposed before the
+admission.* It proposes how the
 decoupling of [`ROADMAP.md`](ROADMAP.md), *Decoupling of translation-invariant
 CSS codes*, could be stated against this state model, and derives the cells
 that formulation would carry. Nothing here is admitted: `spec/` is unchanged,

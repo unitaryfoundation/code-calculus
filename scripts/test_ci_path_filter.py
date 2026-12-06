@@ -7,7 +7,7 @@ from ci_path_filter import classify_changed_paths
 
 class ChangedPathFilterTests(unittest.TestCase):
     def test_empty_or_documentation_only_changes_skip_code_checks(self):
-        expected = {"code": False, "lean": False, "pinned": False}
+        expected = {"code": False, "lean": False, "pinned": False, "workflows": False}
         self.assertEqual(classify_changed_paths([]), expected)
         self.assertEqual(classify_changed_paths(["README.md", "docs/note.md"]), expected)
 
@@ -20,7 +20,7 @@ class ChangedPathFilterTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(
                     classify_changed_paths([path]),
-                    {"code": True, "lean": False, "pinned": False},
+                    {"code": True, "lean": False, "pinned": False, "workflows": False},
                 )
 
     def test_lean_inputs_enable_lean_build(self):
@@ -48,13 +48,13 @@ class ChangedPathFilterTests(unittest.TestCase):
 
     def test_pinned_replay_inputs_enable_integration_replay(self):
         for path in (
-            "machine/experiments/issue21_challenge_replay.py",
-            "machine/experiments/issue21_challenge_replay.json",
+            "machine/experiments/pinned_challenge_replay.py",
+            "machine/experiments/pinned_challenge_replay.json",
         ):
             with self.subTest(path=path):
                 self.assertEqual(
                     classify_changed_paths([path]),
-                    {"code": True, "lean": False, "pinned": True},
+                    {"code": True, "lean": False, "pinned": True, "workflows": False},
                 )
 
     def test_consumer_modules_trigger_replay_but_tests_and_other_experiments_do_not(self):
@@ -81,9 +81,12 @@ class ChangedPathFilterTests(unittest.TestCase):
             ".github/workflows/weekly.yml",
             ".github/workflows/release.yml",
             "machine/requirements.txt",
+            "machine/requirements-ci.txt",
         ):
             with self.subTest(path=path):
-                self.assertTrue(classify_changed_paths([path])["pinned"])
+                result = classify_changed_paths([path])
+                self.assertTrue(result["pinned"])
+                self.assertEqual(result["workflows"], path.startswith(".github/workflows/"))
 
 
 if __name__ == "__main__":

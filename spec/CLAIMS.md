@@ -53,10 +53,11 @@ The status applies to the contract as a whole. Individual claims have their own 
 the move or judgment is included in the current design scope and consumer
 prototype with explicit hypotheses. It does **not** bypass the lifecycle above
 or mean the transition is a sound formal-calculus rule. In particular,
-`E-GRAFT` is currently `transition-defined` — no dated decision has promoted it
-past that rung — while its transition soundness is `proved` under the coverage
+`E-GRAFT` is promoted to `contract-proved` (2026-12-02) for its
+proved properties — its transition soundness is `proved` under the coverage
 guard (`OBL-GRAFT-TRANSITION-SOUNDNESS`, §4.12) and its contract fields were
-completed for Gate 0 on 2026-10-27.
+completed for Gate 0 on 2026-10-27 — while exact post-graft full distance
+remains `open`/`unavailable` without a supplied price.
 
 ---
 
@@ -331,10 +332,11 @@ Gate 6 cells remained `transition-defined` at best at Gate 0 ratification
 boundary:** `contract-proved` records hand-derivation evidence (`proved`), not
 rung 7 (`mechanized`) and not itself a gate ratification. Gates 2–6 were
 ratified separately on 2026-11-19 and Gate 7 is ratified on 2026-11-26 for
-`stdCSS-3` ([`GATES.md`](GATES.md)); `E-GRAFT`, the unary Gate 6 cells, and
-the admitted expression constructors remain `transition-defined`, `E-GLUE` is
-`contract-stated`, and review disposition
-`promoted` stays governed by `AUTHORITY.md` §B.
+`stdCSS-3` ([`GATES.md`](GATES.md)); by the 2026-12-02 ladder audit,
+`E-GRAFT` is `contract-proved` (for its proved properties; exact full distance
+`open`/`unavailable`), the 9 other admitted commands and 23 admitted expression
+constructors are `state-sound` (rung 4), `E-GLUE` is `contract-stated`, and
+review disposition `promoted` stays governed by `AUTHORITY.md` §B.
 
 ### `C-SKIP` — Identity (`skip`)
 
@@ -793,10 +795,11 @@ commutative in general).
 
 **Primitive or derived:** Primitive transition over a presented CSS state
 
-**Transition status:** `transition-defined`; its contract fields were completed
-for Gate 0 on 2026-10-27 and its transition soundness is `proved` under the
-coverage guard (§4.12), but no dated decision has promoted the rung to
-`contract-proved`. It is included in the design scope.
+**Transition status:** `contract-proved` (promoted 2026-12-02, for
+its proved properties; exact post-graft full distance remains `open`/`unavailable`
+without a supplied price); its contract fields were completed for Gate 0 on
+2026-10-27 and its transition soundness is `proved` under the coverage guard
+(§4.12). It is included in the design scope.
 
 **Input:** A well-formed presented CSS state, qubit $q$, selected sector
 $\tau\in\{X,Z\}$, and an ordered list of all displayed $\tau$ rows touching
@@ -1016,7 +1019,9 @@ takes the minima of the two sector intervals; the comparison with $d$ is
 bounded in neither direction (the witness takes $(d_X,d_Z)$ from $(2,1)$ to
 $(1,2)$). With the avoidance minimum the selected sector is pinned, and with
 the exposure price the opposite sector moves as under the graft price
-(`JUDGMENT_LAYER.md` §2a, §2b, §2c; carries admitted 2026-11-06; price cells and the sharpened carries 2026-11-10).
+(`JUDGMENT_LAYER.md` §2a, §2b, §2c; carries admitted 2026-11-06; price cells and the sharpened carries 2026-11-10). When $e_q$ lies in the span of the displayed $\tau$-rows,
+a rank test on the display, both relations are equalities and every interval
+carries unchanged, with no price (§4.61, 2026-12-03).
 
 **Required support and interface data (§8), completed 2026-10-27 (Gate 0):**
 reads: $q$, $\tau$, and the displayed row $r$ (term data) — the unique-touch
@@ -1080,10 +1085,11 @@ true, but the formula is fixed by the ranks).
 display $\{0,1\}$ raises the $X$ distance $1\to2$ — the deleted qubit's own
 logical direction *was* the parent's lightest $X$ logical) means both sector
 and full-distance intervals reset to $(0,\,+\infty)$, and only witnesses
-valid in the child supply upper endpoints. Distance *prices* for this move
-are deliberately not admitted in this scope: hole-punch pricing is blocked
-on the D2 lower-bound question — **no cell and no fixture for it
-enters until that lower bound lands**. The reduction is recorded (§4.29,
+valid in the child supply upper endpoints. No unpriced distance rule is
+admitted. One conditional cell takes supplied minima for a single puncture
+(`JUDGMENT_LAYER.md` §2a, 2026-11-28). The geometric hole-punch
+price is blocked on the D2 lower-bound question, and no cell reads a patch
+geometry. The reduction is recorded (§4.29,
 2026-11-10): a puncture is the deletion of every row through
 $q$ followed by the removal of the then-free qubit, so each child sector
 distance is the lightest $q$-free logical of that intermediate code,
@@ -1112,8 +1118,10 @@ applicable.
 operation:
 
 - **hole-punch distance pricing (exact post-puncture distances)** —
- deliberately not admitted in this scope: blocked on the D2 lower-bound
- question, so no cell and no fixture enters until that lower bound lands
+ no evaluation derives one. A consumer may supply the two minima of the
+ §4.29 reduction for a single puncture (conditional cell, 2026-11-28); the
+ calculus computes neither. A cell that reads a patch geometry is not
+ admitted and waits on the D2 lower-bound question
  (§2.8 record; §2f). Scope: `E-PUNCTURE` distance cells only. The full
  price reads `unavailable`; the partial facts about rectangular holes are
  records, not cells (`JUDGMENT_LAYER.md` §2f, hole-punch records).
@@ -1346,7 +1354,10 @@ minted seam rows, $\mathsf{used} = \mathsf{used}_A \cup \mathsf{used}_B$
 grown by the minted seam IDs; no factor row is removed or altered.
 **Inapplicability:** namespace or `used` collision, seam support outside
 $Q_A \cup Q_B$, failed commutation or independence, or identifier exhaustion
-gives `no_derivation`; ill-typed seam data is `malformed`. **Deterministic:**
+gives `no_derivation`; ill-typed seam data is `malformed`. A gluing that
+shares qubits between the factors, such as union-layout fusion, is not an
+instance ([`TAXONOMY.md`](TAXONOMY.md) §2.10, *Seamless regime*); with no
+seam check the transition is `C-DIRECT-SUM`. **Deterministic:**
 yes (canonical mint). **Well-formedness:** output satisfies I1 and I2
 (joint CSS orthogonality and same-sector independence) `[proved]` (§4.31;
 mechanized as `wf_glueState_of_eval_glueCommand`, `GlueExtraction.lean`,
@@ -1379,7 +1390,7 @@ outside the state (`STATE_MODEL.md` §1a, `WitnessFields.lean`).
 - *Unconditional lower bound:* $d_\sigma(C) \ge \min(d_\sigma(C_A), d_\sigma(C_B))$
  and $d(C) \ge \min(d(C_A), d(C_B))$ `[proved]` (§4.31 repair and §4.33 Claim 1;
  mechanized as `glue_exactDistance_ge_min`, `glue_exactDistance?_ge_min`,
- `glue_theorem4_lower_bound`, and `glue_expr_sound_exact_uncertified`).
+ `glue_theorem4_lower_bound`, and `glue_expr_sound_exact`).
 - *Exact class-pair formula:* $d_\sigma(C) = \min\{\mu_A(\alpha) + \mu_B(\beta) : (\alpha,\beta) \in K_\sigma \setminus W_\sigma\}$
  `[proved]` (§4.33 Claim 2; mechanized as `glue_exactDistance?_eq_some_iff`,
  `glue_exactDistance?_eq_none_iff`), with Consequence (iii)
@@ -1395,11 +1406,17 @@ outside the state (`STATE_MODEL.md` §1a, `WitnessFields.lean`).
  ($w_{\mathrm{re},Z}=+\infty$, hence
  $d_Z(Q)\ge \min(d_Z(C_A),d_Z(C_B))$) on every admitted glue without a
  certificate; the equality itself is conditional on `AdmissibleSeam` (the
- upper half). Mechanized from `AdmissibleSeam` through `glueField` and
- `glueLedger` (`admissibleSeam_exactDistance?_eq_min`,
- `admissible_family_glueField_exact`,
- `glue_expr_sound_exact_of_admissible`). The certificate (equal move words) is
- the evidence the consumer records for the `AdmissibleSeam` hypothesis.
+ upper half). Mechanized from `AdmissibleSeam` through `glueField`
+ (`admissibleSeam_exactDistance?_eq_min`,
+ `admissible_family_glueField_exact`); for `glueLedger`, whose upper
+ endpoints are $+\infty$ until a witness validated in the child lowers them,
+ a lifted minimum-weight factor `Z` logical closes the Z upper endpoint at
+ the exact child distance under `AdmissibleSeam`
+ (`glue_witness_closes_z_of_admissibleA/B`). The certificate (equal move words) is
+ recorded evidence for this family-level reading and sets no ledger
+ endpoint: the consumer takes the Z upper endpoint only from a factor
+ representative validated in the glued child, which checks `AdmissibleSeam`
+ per instance (`JUDGMENT_LAYER.md` §2e).
  **Recorded substrate gap:** the
  geometric implication from planar move-word equality `w(c_A) = w(c_B)` to
 `AdmissibleSeam` is not derivable from the CSS state model and stays outside
@@ -1469,7 +1486,7 @@ and §4.33 (`OBL-GLUE-RE-EXPOSURE`); [`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md)
 ### `E-SPLIT` — Split (separating deletion, `split(Q_A; R)`); `transition-defined`, conditional cell
 
 **Taxonomy ID:** `E-SPLIT`. **Introduced in:** `stdCSS-3` / `v0.3.2`
-(admitted 2026-11-25 by dated maintainer decision, issue #546, meeting
+(admitted 2026-11-25 by dated maintainer decision, meeting
 [`VERSIONING.md`](VERSIONING.md) §4.2 at patch level; two-state projection
 refused). **Layer:** conditional CSS extension (Gate 6 CSS extension).
 **Syntax category / kind (§1):** `command`
@@ -1658,6 +1675,14 @@ per-constructor differences.
  $k = 2|G| - \mathrm{rank}[L(a) \mid R(b)] - \mathrm{rank}[L(b) \mid R(a)]$
  in general (reducing to $2(|G| - \mathrm{rank}[L(a) \mid L(b)])$ when $G$ is
  abelian); equals the $1 \times 1$ lifted product of $(a)$ and $(b^{*})$.
+ On a cover $G' \to G$ of finite abelian groups with kernel $K$, the code of
+ a lift $(a', b')$ has $k' \ge k$, with equality exactly when $1 + g$ lies in
+ the ideal $(a', b')$ for each $g$ in a generating set of $K$; for odd $l$,
+ $m$, and $s$, the $s$-fold cover of $\mathbb{Z}_l \times \mathbb{Z}_m$ at
+ the same supports has $k' = k + 2|\Delta Z|$, where $\Delta Z$ is the set
+ of new common zeros on the root grid. Evidence `proved` (hand derivation,
+ §4.60), with no distance statement (`TAXONOMY.md` §3.8a, *Specialization
+ note: group covers*).
 - `A-CONCAT`: inputs two well-formed CSS states and a block partition;
  $n = n_{\mathrm{in}} n_{\mathrm{out}}$; $k = k_O$; the tower price provider
  (`JUDGMENT_LAYER.md` §2a) supplies deletion/exposure prices and the
@@ -1711,7 +1736,10 @@ Per constructor:
  (or $d_\sigma \ge \min(\underline d_{C,X}, \underline d_{C,Z})$ under
  `conjugate`), and `lift_double_witnesses` lifts parent witnesses to both
  sheets (validating against the twisted rows when $w \neq \varnothing$). The
- factorization question of `TAXONOMY.md` §2.16 stays open.
+ factorization question of `TAXONOMY.md` §2.16 stays open. Group covers,
+ including the free $\mathbb{Z}_2$ and $s$-fold covers of a two-block code,
+ are `L-GROUP-ALGEBRA` evaluations, not `A-DOUBLE` evaluations (§4.60), and
+ the $d$-doubling template of `TAXONOMY.md` §2.16 is `not yet defined`.
 - `L-BALANCED`: inputs a finite group $G$ (abelian by cyclic orders, or
  nonabelian by multiplication table or permutation generators; §4.44), two
  binary matrices $H_1, H_2$, a right action $\alpha_1$ on $H_1$, and a left
@@ -1806,6 +1834,48 @@ and `OBL-WELL-FORMEDNESS-PRESERVATION`).
 - Evidence and proof references: §4.46, §4.47; `OBL-WELL-FORMEDNESS-PRESERVATION`,
  `OBL-PP-SCALE`; `machine/test_constructors.py`, `lean/CodeCalculus/ConstructorAssembly.lean`,
 
+ `lean/CodeCalculus/ConstructorInstances.lean`.
+
+**`L-BRUHAT`, `L-MONOMIAL` and `L-BOOTSTRAP` (admitted 2026-11-27).** All
+three are `transition-defined` expression constructors with cards at
+`OPERATIONAL_SEMANTICS.md` §2, derivations at §4.50–§4.52, and Lean
+productions (`OBL-BRUHAT-MONOMIAL-BOOTSTRAP`,
+`OBL-WELL-FORMEDNESS-PRESERVATION`). None carries a distance rule.
+
+- `L-BRUHAT` (`bruhat(M; w₁, …, w_r; p)`): three consecutive ranks of a
+ down-closed union $D$ of lower Bruhat intervals of a crystallographic Coxeter
+ group; $n = |D_p|$ exact, $k$ by rank bookkeeping; WF: output well-formed by
+ thinness of the Bruhat order (cited classical fact, §4.50).
+- `L-MONOMIAL` (`monomial(m; Δ; Γ)`): the code $\mathcal Q(\Delta, \Gamma)$ of a
+ decreasing monomial code punctured at a downset; $n = 2^m - |\Gamma|$ and
+ $k = |\Gamma|$ exact (`proved`, §4.51); WF because $A \cup B \ne [m]$ for
+ $A \in \Delta$, $B \in \Delta^\perp$, and every row vanishes on $\Gamma$. The
+ source's closed-form distance is an external value, not a cell.
+- `L-BOOTSTRAP` (`bootstrap(H₁, …, H_p; q, w; sols)`): the $(p, q, w)$ quantum
+ bootstrap product; $n = \dim C_q$ exact, $k$ by rank bookkeeping; WF from the
+ bootstrap equation, an applicability premise (§4.52).
+- Evidence: `machine/test_gate7_constructors.py`,
+ `lean/CodeCalculus/ConstructorAssembly.lean`,
+ `lean/CodeCalculus/ConstructorInstances.lean`.
+
+**`L-SHEAF` (admitted 2026-11-27).** `L-SHEAF`
+(`sheaf(X, F; i)`) is a `transition-defined` expression constructor with card
+at `OPERATIONAL_SEMANTICS.md` §2 and derivation at §4.54
+(`OBL-WELL-FORMEDNESS-PRESERVATION`), admitted as patch-level inventory under
+the instance contract of `VERSIONING.md` §4.2.
+
+- Constructs the CSS code of a cellular sheaf $F$ of $\mathbb{F}_2$-vector
+ spaces on a finite cell complex $X$ in degree $i$, with
+ $H_X = (\delta^{i-1})^T$ and $H_Z = \delta^i$; structural rows: $n = \dim C^i$
+ exact, $k = \dim C^i - \mathrm{rank}\,\delta^{i-1} - \mathrm{rank}\,\delta^i$
+ exact by rank bookkeeping and equal to $\dim H^i(X; F)$ under the cochain
+ condition (`proved`, §4.54), $w, \kappa, r$ recomputed over the retained
+ display; WF rows: output well-formed under the checked cochain condition
+ $\delta^i \delta^{i-1} = 0$, which is $H_X H_Z^T = 0 \pmod 2$; distance rows:
+ no automatic cell, ledger starts at $[0, +\infty)$.
+- Evidence and proof references: §4.54; `OBL-WELL-FORMEDNESS-PRESERVATION`;
+ `machine/test_constructors.py`, `lean/CodeCalculus/ConstructorAssembly.lean`
+ (`evalExpr_sheaf_wf`, `evalExpr_sheaf_n`, `evalExpr_sheaf_k`),
  `lean/CodeCalculus/ConstructorInstances.lean`.
 
 ## 2. Typed input and output
@@ -2109,7 +2179,7 @@ claim shapes and predicates from the proposal §5–§6 assertion language.
 | unpriced graft full-distance non-increase (**Introduced in:** `stdCSS-2`) | upper-bound | `E-GRAFT` | conditional on coverage guard | `open` (refuted as transcribed for the transition in this repository; see `OPERATIONAL_SEMANTICS.md` §4.13, 2026-10-21) | Theorem 28.3, *code-deformation* §9.5; **refuted** for this transition at `OPERATIONAL_SEMANTICS.md` §4.19 (Theorem 28.3) and §4.20 |
 | interval endpoint transport and target decisions (**Introduced in:** `stdCSS-2`) | preservation | in-scope consumer transitions | included in executable consumer; soundness proved under the corrected E-GRAFT rules | `proved` (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.13, 2026-10-21) | `OBL-PRICED-INTERVAL-SOUNDNESS` |
 | Gate 6 extension structural effects (**Introduced in:** `stdCSS-2`, 2026-10-23; `E-SPLIT` 2026-11-25) | equality | `P-REBASE` ($n,k,d_X,d_Z,d$ span-exact), `E-PEEL` ($n$ exact; $k'=k$ exactly), `E-PUNCTURE` ($n$ exact; $k'=k-1+t_X+t_Z$), `E-EXTEND` ($n'=n+|\Delta|$, $k'=k+|\Delta|-s_X-s_Z$), `E-LOCAL-HADAMARD` ($T=Q$: $n,k,w$ exact; $d_X'=d_Z$, $d_Z'=d_X$, $d'=d$. Split subset, 2026-11-26: $n,k$ exact; $d'=d$; $d_X'=\min(d_Z(C_T),d_X(C_{Q\setminus T}))$, $d_Z'=\min(d_X(C_T),d_Z(C_{Q\setminus T}))$), `E-SPLIT` ($n'=n$, $k'=k+|R|=k(C'\vert_A)+k(C'\vert_B)$, $w'\le w$, $r'\le r$, separated at $Q_A$; unpriced $d_\sigma'\le d_\sigma$, exact unpriced `unavailable`; priced block-interval cell `conditional`) | included | `proved` (hand derivations `spec/OPERATIONAL_SEMANTICS.md` §4.26–§4.30, 2026-10-23; §4.27(b), 2026-11-26; `E-SPLIT` §4.48, 2026-11-25, plus Lean `SplitCommand.lean`) | the typed transitions and their §2 blocks; evidence, not machine-checked beyond the listed Lean modules |
-| post-peel/puncture/extend distance rules for the touched sectors | `equality` | `E-PEEL`, `E-PUNCTURE`, `E-EXTEND` ($\Delta\neq\varnothing$) | refuted for the candidate exact carry (§4.28/§4.29). For `E-PEEL` the two sector relations are exact with a price, $d_\tau'=w_{\mathrm{avoid},\tau}(q)$ and $d_{\bar\tau}'=\min(d_{\bar\tau},w_{\mathrm{expose},\bar\tau}(q))$ (§4.28, 2026-11-10), so unpriced $d_\tau'\ge d_\tau$ and $d_{\bar\tau}-1\le d_{\bar\tau}'\le d_{\bar\tau}$ carry and the two price cells are admitted (after the earlier carries); for `E-PUNCTURE` the reduction to deletions plus a free-qubit removal is recorded (§4.29) and no unpriced endpoint carries in either direction, the hole price blocked on D2; for `E-EXTEND` ($\Delta\neq\varnothing$) no bound is licensed (§4.30) | `E-PEEL`: `conditional` (price cells) over `proved` carries; `E-PUNCTURE`, `E-EXTEND`: `open` (refuted as transcribed; see `OPERATIONAL_SEMANTICS.md` §4.29/§4.30) | `JUDGMENT_LAYER.md` §2a, §2f |
+| post-peel/puncture/extend distance rules for the touched sectors | `equality` | `E-PEEL`, `E-PUNCTURE`, `E-EXTEND` ($\Delta\neq\varnothing$) | refuted for the candidate exact carry (§4.28/§4.29). For `E-PEEL` the two sector relations are exact with a price, $d_\tau'=w_{\mathrm{avoid},\tau}(q)$ and $d_{\bar\tau}'=\min(d_{\bar\tau},w_{\mathrm{expose},\bar\tau}(q))$ (§4.28, 2026-11-10), so unpriced $d_\tau'\ge d_\tau$ and $d_{\bar\tau}-1\le d_{\bar\tau}'\le d_{\bar\tau}$ carry and the two price cells are admitted (after the earlier carries), and under $e_q\in S_\tau$ every interval carries exactly (§4.61, 2026-12-03); for `E-PUNCTURE` the reduction to deletions plus a free-qubit removal is recorded (§4.29), no unpriced endpoint carries in either direction, and one price cell takes the two minima of the reduction as supplied inputs (2026-11-28); for `E-EXTEND` ($\Delta\neq\varnothing$) no bound is licensed (§4.30) | `E-PEEL`: `conditional` (price cells) over `proved` carries, and `proved` (hand derivation, §4.61) for the exact carry under $e_q\in S_\tau$; `E-PUNCTURE`: `conditional` (price cell), with the unpriced carry `open`; `E-EXTEND`: `open` (refuted as transcribed; see `OPERATIONAL_SEMANTICS.md` §4.29/§4.30) | `JUDGMENT_LAYER.md` §2a, §2f |
 | structural-fact persistence through sequences | preservation | `C-SEQUENCE` | included | `proved` (hand derivations `spec/OPERATIONAL_SEMANTICS.md` §4.7, §4.11, §4.15, §4.21, §4.22, §4.37; reconciled 2026-11-18; mixed opposite-polarity exact-quantity distance chains remain `open`, and claims referencing deleted generators remain `unavailable`) | proposal §7.4; `OBL-JUDGMENT-TRANSPORT` (§4.11), `OBL-WELL-FORMEDNESS-PRESERVATION` (§4.7), `OBL-ORDER-INDEPENDENT-DELETION` (§4.15), `OBL-LOCALITY-TRANSPORT` (§4.21), `OBL-TANNER-CONNECTIVITY-TRANSPORT` (§4.22), §4.37 |
 | transport of claims referencing deleted generators | `unavailable` | `C-SEQUENCE` | unavailable | `not-applicable` | proposal §4 |
 | certificate, interface, metric, and logical-witness judgments | (various) | all | partly defined: the **interaction-radius** metric judgment is included, and so are the frame-reading gate predicates that read the logical-witness field as a supplied frame (row below, `stdCSS-3` / `v0.3.2`); certificate and interface judgments, and every other logical-witness judgment, remain not-yet-defined (future $\Pi$ data) | `not-applicable` | [`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2 (property inventory); [`CLAIMS.md`](CLAIMS.md) property inventory (certificate, interface, logical-witness rows, not-yet-defined) |
@@ -2120,6 +2190,8 @@ claim shapes and predicates from the proposal §5–§6 assertion language.
 | equal-syndrome generator weight floor ($\omega(C) \ge \lceil d(C)/2 \rceil$; **Introduced in:** `stdCSS-3` / `v0.3.0`) | `lower-bound` (`weakening` carry shape: $\omega \ge \lceil L_d/2 \rceil$ re-read from the full-distance lower endpoint $L_d$ at each state, never substituted from the parent) | `C-SKIP`, `C-ADD-CHECK`, `C-DELETE-CHECK`, `C-DIRECT-SUM`, `C-SEQUENCE` | included | `proved` (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.37, 2026-11-18) | arXiv 2610.17612 Corollary 2; derived for CSS displays at `spec/OPERATIONAL_SEMANTICS.md` §4.37 and `GATE_REALIZATION_ROWS.md` §3; carry cells and weakening schema in `spec/JUDGMENT_LAYER.md` §2, §2h, and §7.2 |
 | family-level one-shot level-map transport ($k' = k$, $n(\bar\Gamma(C)) > m \cdot n(C)$ per application of $\bar\Gamma$, RG failure-probability `upper-bound` ceiling over $\ell$ levels, amplified distance `unavailable`; **Introduced in:** `stdCSS-3` / `v0.3.0`) | `equality` ($k$), `upper-bound` (RG failure probability and check-weight bounds, scoped as a decoder/noise quantity rather than a §7.1 property), and `unavailable` (amplified distance lower bound) | none (family-level transport rule; no taxonomy operation ID minted) | conditional on Hypotheses 102–103, Lemma 118 ($H_Q(\bar\Gamma) \cong H_Q(C)$), Theorem 81 Eq. (1) (in $\ell$), and Remark 39 seed local triviality (`SCOPE.md` §3–§4) | `conditional` (imported framework hypotheses; finite-seed `bar Gamma` probes separated as `empirical`) | arXiv:2610.02137v1 (Appendix A Defs. 104/106/111/113/116, Lemmas 117–118; Theorem 81 Eq. (1); Remark 39); judgment cells in `spec/JUDGMENT_LAYER.md` §2j; design note and probe separation in `the one-shot level-map transport note` |
 | existence of a fixed-point-free ZX duality ($\pi$ with $\pi(S_X) = S_Z$) | (various) | — | not-yet-defined (extended-state layer) | `not-applicable` | [`spec/TAXONOMY.md`](TAXONOMY.md) §4.3 |
+| logical dimension of a group cover of a two-block code ($k' \ge k$, equality exactly when the kernel generators $1 + g$ lie in $(a', b')$; for odd $l$, $m$, $s$, $k' = k + 2\lvert\Delta Z\rvert$; **Introduced in:** 2026-12-03) | equality | `L-GROUP-ALGEBRA` on a cover $G' \to G$ | included | `proved` (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.60; evidence `machine/experiments/group_cover_k.py`) | [`spec/TAXONOMY.md`](TAXONOMY.md) §3.8a, *Specialization note: group covers* |
+| distance doubling of a $k$-preserving free $\mathbb{Z}_2$ cover under floor conditions on the base | equality | `L-GROUP-ALGEBRA` on $\mathbb{Z}_{2l} \times \mathbb{Z}_m$ | not-yet-defined (the floor conditions have no typed statement) | `open` | [`spec/TAXONOMY.md`](TAXONOMY.md) §2.16 |
 
 **Review finding (second red-team pass, 2026-09-26) — dispositioned
 2026-09-26.** The `unavailable` row
@@ -2157,7 +2229,10 @@ future-$\Pi$ data and not MVP state data
 superseded
 CONTEXT_FIELD_INVENTORY.md
 §4.1, retained as provenance; the updated future-$\Pi$ sketch is in
-[`STATE_MODEL.md`](STATE_MODEL.md) §1/§1a.
+[`STATE_MODEL.md`](STATE_MODEL.md) §1/§1a. Since `P-RELABEL` became a command
+(2026-11-27), the consumer carries each distance witness along $\sigma$ and
+revalidates it in the child (`JUDGMENT_LAYER.md` §2n). That is ledger data,
+not the logical-witness field, so this dependency is unchanged.
 
 *(Intentional provenance: `CONTEXT_FIELD_INVENTORY.md` is superseded; the type sketch above is a design proposal, not a normative
 definition. Citation retained for the historical record; not a normative
@@ -2269,34 +2344,44 @@ The initial calculus should develop contracts in this order:
 | `C-DELETE-CHECK` | Stabilizer/check deletion | `contract-proved` (promoted 2026-11-18) |
 | `C-ADD-CHECK` | Stabilizer/check addition | `contract-proved` (promoted 2026-11-18) |
 | `C-SEQUENCE` | Sequential composition | `contract-proved` (promoted 2026-11-18) |
-| `P-RELABEL` | Qubit relabeling | `taxonomy-only` |
-| `P-REBASE` | Generator rebasing | `transition-defined` |
-| `E-PEEL` | Qubit/check peeling | `transition-defined` |
-| `E-GRAFT` | Row-space grafting | `transition-defined` |
-| `E-PUNCTURE` | Puncturing | `transition-defined` |
+| `P-RELABEL` | Qubit relabeling | `state-sound` (promoted 2026-12-02; admitted 2026-11-27: command `relabel(σ)`, meeting `VERSIONING.md` §4.2; `OBL-PRESENTATION-CONJUGATION` discharged on its stated scope as $m;\ \mathrm{relabel}_{\sigma_m}$ against $\mathrm{relabel}_\sigma;\ \sigma m$, with $\sigma_m$ the restriction to the child's namespace, §4.56) |
+| `P-REBASE` | Generator rebasing | `state-sound` (promoted 2026-12-02) |
+| `E-PEEL` | Qubit/check peeling | `state-sound` (promoted 2026-12-02) |
+| `E-GRAFT` | Row-space grafting | `contract-proved` (promoted 2026-12-02, for proved properties; exact full distance `open`/`unavailable`) |
+| `E-PUNCTURE` | Puncturing | `state-sound` (promoted 2026-12-02) |
 | `E-GLUE` | Interface gluing | `contract-stated` (2026-11-18: binary-only expression constructor; algebraic extraction mechanized in `GlueExtraction.lean` with geometric move-word gap recorded; conditional cell, Gate 6 ratified 2026-11-19) |
-| `E-EXTEND` | Patch growth / breeding | `transition-defined` |
-| `E-LOCAL-HADAMARD` | Local Hadamard | `transition-defined` |
-| `C-COLUMN-CNOT` | CSS-preserving column CNOT/SWAP | `transition-defined` (admitted 2026-11-18) |
-| `E-SPLIT` | Split (separating deletion) | `transition-defined` (admitted 2026-11-25, issue #546: derived command `split(Q_A; R)` over `C-DELETE-CHECK`, meeting `VERSIONING.md` §4.2; two-state projection refused) |
-| `L-HGP` | Hypergraph product | `transition-defined` (admitted 2026-11-11) |
-| `L-LIFTED` | Lifted product | `transition-defined` (admitted 2026-11-11) |
-| `L-NESTED-CSS` | CSS code from nested classical codes | `transition-defined` (admitted 2026-11-13) |
-| `L-MAPPING-CONE` | Mapping cone of a chain map | `transition-defined` (admitted 2026-11-18) |
-| `L-EMPTY` | Empty code (nullary base constructor) | `transition-defined` (admitted 2026-11-19) |
-| `L-FREE` | Free code (qubit-set base constructor) | `transition-defined` (admitted 2026-11-19) |
-| `A-PULLBACK` | Pullback / fiber product | `transition-defined` (admitted 2026-11-19) |
-| `A-PUSHOUT` | Pushout / amalgamated sum | `transition-defined` (admitted 2026-11-19) |
-| `L-PAIR-PARTITION` | Pair-partition relative-permutation construction | `transition-defined` (admitted 2026-11-22) |
-| `PP-SCALE` | Explicit extension of a pair-partition code | `transition-defined` (promoted 2026-11-22) |
-| `L-TILE` | Tile or cellulation construction | `transition-defined` (admitted 2026-11-11) |
-| `L-TANNER` | Local code on a graph / quantum Tanner construction | `transition-defined` (admitted 2026-11-11) |
-| `L-BALANCED` | Balanced product | `transition-defined` (admitted 2026-11-11) |
-| `L-GROUP-ALGEBRA` | Group-algebra and two-block constructions | `transition-defined` (admitted 2026-11-11) |
-| `A-DOUBLE` | Duplication ("double it") | `transition-defined` (admitted 2026-11-11) |
-| `A-PRODUCT` | Algebraic product of code-level objects | `transition-defined` (admitted 2026-11-11) |
-| `A-CONCAT` | Concatenation | `transition-defined` (admitted 2026-11-11; the tower price provider is separate) |
-| `A-QUOTIENT` | Quotient and subspace transformation | `taxonomy-only` (monomial-quotient specialization row in `TAXONOMY.md` §2.15 and conditional transfer-theorem cell in `JUDGMENT_LAYER.md` §2i; constructor remains at rung 1) |
+| `E-EXTEND` | Patch growth / breeding | `state-sound` (promoted 2026-12-02) |
+| `E-LOCAL-HADAMARD` | Local Hadamard | `state-sound` (promoted 2026-12-02) |
+| `C-COLUMN-CNOT` | CSS-preserving column CNOT/SWAP | `state-sound` (promoted 2026-12-02; admitted 2026-11-18) |
+| `E-SPLIT` | Split (separating deletion) | `state-sound` (promoted 2026-12-02; admitted 2026-11-25: derived command `split(Q_A; R)` over `C-DELETE-CHECK`, meeting `VERSIONING.md` §4.2; two-state projection refused) |
+| `E-DECOUPLE` | Translation-invariant decoupling | `state-sound` (promoted 2026-12-02; admitted 2026-11-27: certificate-checked command `decouple(L; q; A; γ; T_X, T_Z)` derived over `E-EXTEND` and `C-COLUMN-CNOT`, meeting `VERSIONING.md` §4.2; exact $n$, $k$ cells and computed distance window, §4.57, `JUDGMENT_LAYER.md` §2m) |
+| `L-HGP` | Hypergraph product | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `L-LIFTED` | Lifted product | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `L-NESTED-CSS` | CSS code from nested classical codes | `state-sound` (promoted 2026-12-02; admitted 2026-11-13) |
+| `L-MAPPING-CONE` | Mapping cone of a chain map | `state-sound` (promoted 2026-12-02; admitted 2026-11-18) |
+| `L-EMPTY` | Empty code (nullary base constructor) | `state-sound` (promoted 2026-12-02; admitted 2026-11-19) |
+| `L-FREE` | Free code (qubit-set base constructor) | `state-sound` (promoted 2026-12-02; admitted 2026-11-19) |
+| `A-PULLBACK` | Pullback / fiber product | `state-sound` (promoted 2026-12-02; admitted 2026-11-19) |
+| `A-PUSHOUT` | Pushout / amalgamated sum | `state-sound` (promoted 2026-12-02; admitted 2026-11-19) |
+| `L-PAIR-PARTITION` | Pair-partition relative-permutation construction | `state-sound` (promoted 2026-12-02; admitted 2026-11-22) |
+| `PP-SCALE` | Explicit extension of a pair-partition code | `state-sound` (promoted 2026-12-02; admitted 2026-11-22) |
+| `L-BRUHAT` | CSS codes from the Bruhat order of a Coxeter group | `state-sound` (promoted 2026-12-02; admitted 2026-11-27) |
+| `L-MONOMIAL` | Decreasing monomial codes punctured at a downset | `state-sound` (promoted 2026-12-02; admitted 2026-11-27) |
+| `L-BOOTSTRAP` | Quantum bootstrap product | `state-sound` (promoted 2026-12-02; admitted 2026-11-27) |
+| `L-SHEAF` | Sheaf / cohomological code construction | `state-sound` (promoted 2026-12-02; admitted 2026-11-27) |
+| `L-CLIFFORD-IMAGE` | Clifford-image construction (stabilizer code to its CSS image) | `state-sound` (promoted 2026-12-02; admitted 2026-11-27) |
+| `L-BOUNDARY-GAUGE` | Boundary-gauge planarization of a periodic two-block code | `taxonomy-only` (candidate recorded 2026-12-03) |
+| `L-PHANTOM-OUTER` | Variable-copying degree reduction (phantom outer code) | `taxonomy-only` (candidate recorded 2026-12-03) |
+| `L-LAYER-CODE` | Layer codes (stabilizer-CSS constructor) | `taxonomy-only` (candidate recorded 2026-12-03) |
+| `L-ROUTING-CODE` | Routing-rule (swap-schedule) codes | `taxonomy-only` (candidate recorded 2026-12-03) |
+| `L-TILE` | Tile or cellulation construction | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `L-TANNER` | Local code on a graph / quantum Tanner construction | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `L-BALANCED` | Balanced product | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `L-GROUP-ALGEBRA` | Group-algebra and two-block constructions | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `A-DOUBLE` | Duplication ("double it") | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `A-PRODUCT` | Algebraic product of code-level objects | `state-sound` (promoted 2026-12-02; admitted 2026-11-11) |
+| `A-CONCAT` | Concatenation | `state-sound` (promoted 2026-12-02; admitted 2026-11-11; the tower price provider is separate) |
+| `A-QUOTIENT` | Quotient and subspace transformation | `state-sound` for the CSS-preserving instance (promoted 2026-12-02; admitted 2026-11-27: expression constructor `quotient(e; α)`, §4.58; structural cells $n$, $k$, $w$, $r$, $\kappa$ in `JUDGMENT_LAYER.md` §2g); the transfer-theorem cell of §2i stays a conditional slot; the general record stays at rung 1 |
 | `X-SYMPLECTIC-DOUBLE` | Symplectic doubling | `taxonomy-only` |
 | `X-SYMPLECTIC-HALVE` | Symplectic halving | `taxonomy-only` |
 | `X-SUBSYSTEM` | Subsystem-code deformation | `taxonomy-only` |
@@ -2305,6 +2390,7 @@ The initial calculus should develop contracts in this order:
 | `X-DRESSED-QUOTIENT` | Dressed quotient | `taxonomy-only` |
 | `X-WEIGHT-REDUCTION` | Weight reduction to subsystem codes | `taxonomy-only` |
 | `X-GAUGING` | Commuting-check gauging | `taxonomy-only` |
+| `X-EAQLRC` | Entanglement-assisted locally recoverable codes | `taxonomy-only` |
 
 For Gate 7 constructors (`A-*`, `L-*`, `X-*`), rung 1 records taxonomy presence
 only and does not imply in-scope status. Typed input signatures for the
@@ -2313,8 +2399,9 @@ consumes, the obligations it incurs, and whether each input is constructive or
 axiomatic. Ten of the fifteen (`L-HGP`, `L-LIFTED`, `L-GROUP-ALGEBRA`,
 `A-CONCAT`, `L-BALANCED`, `L-TANNER`, `L-TILE`, `A-PRODUCT`, `A-DOUBLE`,
 `L-NESTED-CSS`) were subsequently admitted as `transition-defined` expression
-constructors (2026-11-11/13); `A-QUOTIENT` and the
-`X-*` extended-state entries remain at `taxonomy-only`.
+constructors (2026-11-11/13); `A-QUOTIENT` followed for its CSS-preserving
+instance on 2026-11-27, and the `X-*` extended-state entries
+remain at `taxonomy-only`.
 
 The initial five contracts test the schema against the planning kernel. Their
 records were completed for Gate 0 on 2026-10-27 (rung 5, `contract-stated`) and
@@ -2324,16 +2411,17 @@ promoted to **rung 6 (`contract-proved`)** by dated maintainer decision on
 the `stdCSS-3` metatheorem re-discharge ledger). Rung 6 records hand-derivation
 evidence (`proved`), not rung 7 (`mechanized`) and not itself a gate
 ratification: mechanization remains owed, Gates 2–6 were ratified separately on
-2026-11-19, and Gate 7 is ratified on 2026-11-26 for `stdCSS-3`. `E-GRAFT` remains at
-`transition-defined`: its contract fields were completed in the Gate 0 pass,
-while its lifecycle position is unchanged. `OBL-GRAFT-TRANSITION-SOUNDNESS` is
-discharged at §4.12, but no dated decision has promoted `E-GRAFT` past
-`transition-defined` (promotion is not implicit). Without a supplied price,
+2026-11-19, and Gate 7 is ratified on 2026-11-26 for `stdCSS-3`. By the
+2026-12-02 ladder audit, `E-GRAFT` is promoted to
+`contract-proved` (rung 6) for its proved properties — its contract fields
+were completed in the Gate 0 pass and `OBL-GRAFT-TRANSITION-SOUNDNESS` is
+discharged at §4.12 — and the remaining 32 `transition-defined` operations are
+promoted to `state-sound` (rung 4). Without a supplied price,
 exact deletion distance is `unavailable` and distance non-increase remains an
 included `upper-bound` claim. The full-distance price is a separate conditional
 cell, not an implicit or empirical claim.
 
-**Gate 7 ratification (2026-11-26, issue #603).** Gate 7 is ratified for
+**Gate 7 ratification (2026-11-26).** Gate 7 is ratified for
 `stdCSS-3` ([`GATES.md`](GATES.md) §10, *Gate 7*). It advances and restricts no
 claim rung and no claim status in this document:
 
@@ -2343,9 +2431,14 @@ claim rung and no claim status in this document:
 - **Family closure** ([`TAXONOMY.md`](TAXONOMY.md), *Family-closure matrix*) is
   a code-level membership fact. It raises no rung, enters no judgment cell, and
   is not a soundness claim.
-- **Completeness** is not claimed for `stdCSS-3`. The scoped reachability
-  statement `OBL-ELEMENTARY-COMPLETENESS` has evidence status `open` and is
-  recorded in `stdCSS-3` / `v0.3.2` ([`OBLIGATIONS.md`](OBLIGATIONS.md)). It is not a claim
-  of judgment completeness or distance inferability.
+- **Judgment completeness** is not claimed for `stdCSS-3`. The statement
+  `OBL-ELEMENTARY-COMPLETENESS` recorded in `stdCSS-3` / `v0.3.2` remains
+  unchanged and has outcome `false`: its generation clause fails at `empty`
+  because the fragment omits `C-SKIP` (`OPERATIONAL_SEMANTICS.md` §4.59).
+  The distinct corrected code-level theorem
+  `OBL-ELEMENTARY-CODE-REACHABILITY` is proved by hand derivation and in Lean;
+  it is selected for `stdCSS-3` / `v0.3.3` and has no `discharged-through`
+  value (`OBLIGATIONS.md`). It makes no claim of judgment completeness or
+  distance inferability.
 
 A Lean skeleton now exists under `lean/` (mechanization authorization: maintainer directive 2026-09-26, Addenda item 2, restated in `AGENTS.md` under *Mechanization boundary*). The Lean mechanization under `lean/CodeCalculus/` now delivers `State`, `Invariants`, `Term`, and `Eval` (`EvalExpr`, `Eval`, and `denote`/`denoteExpr`).

@@ -4,13 +4,13 @@ import CodeCalculus.Constructors
 # Finite groups by operations, and the Cayley constructions over them
 
 The definitions of the group-based constructors over an arbitrary finite
-group (issue #565, `spec/OPERATIONAL_SEMANTICS.md` §4.44): the structure
+group (`spec/OPERATIONAL_SEMANTICS.md` §4.44): the structure
 `FiniteGroup`, the left and right regular rows, the natural vectors and
 constructed states of `L-GROUP-ALGEBRA`, `L-LIFTED`, and `L-BALANCED`, and
 the right and left actions the last one reads.
 
 They live here, ahead of `Eval.lean`, so that the evaluation relation can
-name them (issue #631). Their theorems stay where they were proved:
+name them. Their theorems stay where they were proved:
 `ConstructorOverlap.lean` for the two-block and lifted constructions and
 `BalancedOverlap.lean` for the balanced one.
 -/

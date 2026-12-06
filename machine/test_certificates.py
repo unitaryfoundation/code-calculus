@@ -51,7 +51,7 @@ class KillCertificateTests(unittest.TestCase):
 
     def test_both_sector_certificates_are_accepted(self):
         with open(
-            os.path.join(HERE, "experiments", "issue21_challenge_replay.json"),
+            os.path.join(HERE, "experiments", "pinned_challenge_replay.json"),
             encoding="utf-8",
         ) as fh:
             replay = json.load(fh)
@@ -254,7 +254,7 @@ def first_node(tree, kind):
 
 
 class PruningTreeCertificateTests(unittest.TestCase):
-    """Pruning-tree certificates (issue #574).
+    """Pruning-tree certificates.
 
     The Python checker is the prototype. The mechanized checker is
     `checkPruneCertificate`, and `lake build` is the authority for the

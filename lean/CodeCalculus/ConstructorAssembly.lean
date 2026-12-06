@@ -627,6 +627,24 @@ theorem evalExpr_pushout_wf {e1 e2 eS : StateExpr} {psi1 psi2 : List (Nat × Nat
   | pushout _ _ _ _ _ _ hcomm _ _ _ _ =>
       exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
 
+/-- `A-QUOTIENT` (CSS-preserving instance): every evaluation
+    yields a well-formed state. -/
+theorem evalExpr_quotient_wf {e0 : StateExpr} {perms : List (List (Nat × Nat))}
+    {s : CodeState} (h : EvalExpr (StateExpr.quotient e0 perms) s) :
+    EncodingWellFormed s := by
+  cases h with
+  | quotient _ _ _ _ hcomm _ _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- `A-QUOTIENT` (self-zipping coequalizer instance): every
+    evaluation yields a well-formed state. -/
+theorem evalExpr_coequalize_wf {e0 : StateExpr} {pairs : List (Nat × Nat)}
+    {s : CodeState} (h : EvalExpr (StateExpr.coequalize e0 pairs) s) :
+    EncodingWellFormed s := by
+  cases h with
+  | coequalize _ _ hcomm _ _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
 /-- The `n` of an evaluation of `pushout` at factor states `s1`, `s2`, `sS`:
     the number of quotient classes. -/
 theorem evalExpr_pushout_n {s1 s2 sS : CodeState}
@@ -693,6 +711,51 @@ theorem sixMaps_no_derivation (s : CodeState) :
   rw [sixMaps_not_paired] at hp
   exact Bool.false_ne_true hp
 
+/-- `L-BRUHAT`: every evaluation yields a well-formed state. -/
+theorem evalExpr_bruhat_wf {M words : List (List Nat)} {p : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.bruhat M words p) s) : EncodingWellFormed s := by
+  cases h with
+  | bruhat _ hcomm _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- The `n` of `bruhat(M; w₁, …, w_r; p)`: the selected elements of length `p`. -/
+theorem evalExpr_bruhat_n {M words : List (List Nat)} {p : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.bruhat M words p) s) :
+    s.Q.length = bruhatQubits M words p := by
+  cases h
+  exact constructedState_n _ _
+
+/-- `L-MONOMIAL`: every evaluation yields a well-formed state. -/
+theorem evalExpr_monomial_wf {m : Nat} {delta gamma : List (List Nat)} {s : CodeState}
+    (h : EvalExpr (StateExpr.monomial m delta gamma) s) : EncodingWellFormed s := by
+  cases h with
+  | monomial _ hcomm _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- The `n` of `monomial(m; Δ; Γ)`: the unpunctured points (`2^m - |Γ|`,
+    §4.51). -/
+theorem evalExpr_monomial_n {m : Nat} {delta gamma : List (List Nat)} {s : CodeState}
+    (h : EvalExpr (StateExpr.monomial m delta gamma) s) :
+    s.Q.length = (monomialPoints m gamma).length := by
+  cases h
+  exact constructedState_n _ _
+
+/-- `L-BOOTSTRAP`: every evaluation yields a well-formed state. -/
+theorem evalExpr_bootstrap_wf {H : List (List (List Bool))} {q w : Nat}
+    {sols : List (List Nat × List (List Nat))} {s : CodeState}
+    (h : EvalExpr (StateExpr.bootstrap H q w sols) s) : EncodingWellFormed s := by
+  cases h with
+  | bootstrap _ _ hcomm _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- The `n` of `bootstrap(H₁, …, H_p; q, w; sols)`: the degree-`q` basis. -/
+theorem evalExpr_bootstrap_n {H : List (List (List Bool))} {q w : Nat}
+    {sols : List (List Nat × List (List Nat))} {s : CodeState}
+    (h : EvalExpr (StateExpr.bootstrap H q w sols) s) :
+    s.Q.length = (bootBasis H q).length := by
+  cases h
+  exact constructedState_n _ _
+
 /-- `PP-SCALE`: every evaluation yields a well-formed state. -/
 theorem evalExpr_ppScale_wf {e0 : StateExpr} {P : Nat}
     {BX BZ : List (List (Nat × Nat))} {s : CodeState}
@@ -711,5 +774,67 @@ theorem evalExpr_ppScale_n {e0 : StateExpr} {P : Nat}
   cases h with
   | ppScale _ _ _ _ _ =>
       exact constructedStateFrom_n _ _ _
+
+/-- `L-SHEAF`: every evaluation yields a well-formed state. The premise of
+    the rule is the pairwise even overlap of the natural rows, which is the
+    cochain condition `δ^i δ^{i-1} = 0` (§4.54). -/
+theorem evalExpr_sheaf_wf {cells : List (Nat × Nat)}
+    {incs : List (Nat × Nat × List (List Bool))} {deg : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.sheaf cells incs deg) s) : EncodingWellFormed s := by
+  cases h with
+  | sheaf _ hcomm _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- The `n` of an evaluation of `sheaf(X, F; i)`: `dim C^i`. -/
+theorem evalExpr_sheaf_n {cells : List (Nat × Nat)}
+    {incs : List (Nat × Nat × List (List Bool))} {deg : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.sheaf cells incs deg) s) :
+    s.Q.length = (cochainBasis cells deg).length := by
+  cases h
+  exact constructedState_n _ _
+
+/-- The `k` of an evaluation of `sheaf(X, F; i)`: `n` minus the ranks of the
+    two natural-row masks (an instance of `stateK_constructedState`); by the
+    cochain condition this is `dim H^i` (§4.54, hand derivation). -/
+theorem evalExpr_sheaf_k {cells : List (Nat × Nat)}
+    {incs : List (Nat × Nat × List (List Bool))} {deg : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.sheaf cells incs deg) s) :
+    stateK s =
+      sheafQubits cells deg -
+        rankBitmasks (naturalMasks (sheafQubits cells deg)
+          (sheafVectors cells incs deg) Sector.X) -
+        rankBitmasks (naturalMasks (sheafQubits cells deg)
+          (sheafVectors cells incs deg) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- `L-CLIFFORD-IMAGE`: every evaluation yields a well-formed state. The premise of
+    the rule is the even overlap of the natural rows, which makes the emitted
+    `X`- and `Z`-rows commute (`spec/OPERATIONAL_SEMANTICS.md` section 4.55). -/
+theorem evalExpr_cliffordImage_wf {n b : Nat} {Ms : List (List (List Bool))}
+    {gens : List (List Bool)} {s : CodeState}
+    (h : EvalExpr (StateExpr.cliffordImage n b Ms gens) s) : EncodingWellFormed s := by
+  cases h with
+  | cliffordImage _ _ hcomm _ =>
+      exact wf_constructedState _ _ (naturalOrthogonal_of_commuteBool hcomm)
+
+/-- The `n` of an evaluation of `clifford(n; b; U; S)` is the parent's `n`. -/
+theorem evalExpr_cliffordImage_n {n b : Nat} {Ms : List (List (List Bool))}
+    {gens : List (List Bool)} {s : CodeState}
+    (h : EvalExpr (StateExpr.cliffordImage n b Ms gens) s) : s.Q.length = n := by
+  cases h
+  exact constructedState_n _ _
+
+/-- The `k` of an evaluation of `clifford(n; b; U; S)`: `n` minus the ranks of the
+    natural rows. By Clifford invariance of `n - rank`, this is the parent's `k`
+    (`spec/OPERATIONAL_SEMANTICS.md` section 4.55, hand derivation). -/
+theorem evalExpr_cliffordImage_k {n b : Nat} {Ms : List (List (List Bool))}
+    {gens : List (List Bool)} {s : CodeState}
+    (h : EvalExpr (StateExpr.cliffordImage n b Ms gens) s) :
+    stateK s = n -
+        rankBitmasks (naturalMasks n (cliffordImageVectors n b Ms gens) Sector.X) -
+        rankBitmasks (naturalMasks n (cliffordImageVectors n b Ms gens) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
 
 end CodeCalculus

@@ -23,7 +23,12 @@ well-formedness is the general theorem of the production
 generates from two permutation generators of `S_3` is the consumer's, and
 `twoblock_s3_gens` evaluates the two-block production on it.
 `nonassociative_table_refused` and `balanced_s3_left_action_refused` are two
-inputs the consumer refuses, failing the Lean typing checks. Agreement on these instances is evidence about the transcription,
+inputs the consumer refuses, failing the Lean typing checks.
+`sheaf_torus2` and `sheaf_twisted2` evaluate `L-SHEAF` on the 2 x 2 torus
+(constant coefficients, and a rank-2 local system with unipotent monodromy),
+and `sheaf_torus2_eq_nested` says the first is the `L-NESTED-CSS` state of
+its two coboundaries. `twoblock_poly_z7` is `L-GROUP-ALGEBRA` built from the
+cyclic-polynomial presentation `(P; f, g)`. Agreement on these instances is evidence about the transcription,
 not a proof that the two implementations agree on every input.
 -/
 
@@ -691,6 +696,285 @@ theorem pp_scale_cpm4_n : pp_scale_cpm4.Q.length = 12 := by decide
 
 theorem pp_scale_cpm4_k : stateK pp_scale_cpm4 = 6 := by
   rw [stateK_of_wf pp_scale_cpm4 pp_scale_cpm4_wellFormed]
+  decide
+
+def bruhat_s3_union : CodeState := {
+  Q := [0, 1],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] }
+  ],
+  used := [0]
+}
+
+theorem bruhat_s3_union_state : bruhatState [[1, 3], [3, 1]] [[0, 1], [1, 0]] 2 = bruhat_s3_union := by decide
+
+theorem bruhat_s3_union_eval : EvalExpr (StateExpr.bruhat [[1, 3], [3, 1]] [[0, 1], [1, 0]] 2) bruhat_s3_union :=
+  bruhat_s3_union_state ▸ EvalExpr.bruhat (by decide) (by decide) (by decide)
+
+theorem bruhat_s3_union_wellFormed : EncodingWellFormed bruhat_s3_union :=
+  evalExpr_bruhat_wf bruhat_s3_union_eval
+
+theorem bruhat_s3_union_n : bruhat_s3_union.Q.length = 2 := by decide
+
+theorem bruhat_s3_union_k : stateK bruhat_s3_union = 1 := by
+  rw [stateK_of_wf bruhat_s3_union bruhat_s3_union_wellFormed]
+  decide
+
+def bruhat_affine_a1 : CodeState := {
+  Q := [0, 1],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] },
+    { id := 1, sector := Sector.Z, support := [0, 1] }
+  ],
+  used := [0, 1]
+}
+
+theorem bruhat_affine_a1_state : bruhatState [[1, 0], [0, 1]] [[0, 1, 0]] 1 = bruhat_affine_a1 := by decide
+
+theorem bruhat_affine_a1_eval : EvalExpr (StateExpr.bruhat [[1, 0], [0, 1]] [[0, 1, 0]] 1) bruhat_affine_a1 :=
+  bruhat_affine_a1_state ▸ EvalExpr.bruhat (by decide) (by decide) (by decide)
+
+theorem bruhat_affine_a1_wellFormed : EncodingWellFormed bruhat_affine_a1 :=
+  evalExpr_bruhat_wf bruhat_affine_a1_eval
+
+theorem bruhat_affine_a1_n : bruhat_affine_a1.Q.length = 2 := by decide
+
+theorem bruhat_affine_a1_k : stateK bruhat_affine_a1 = 0 := by
+  rw [stateK_of_wf bruhat_affine_a1 bruhat_affine_a1_wellFormed]
+  decide
+
+def monomial_m3 : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5, 6],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 2, 4, 6] },
+    { id := 1, sector := Sector.Z, support := [0, 2, 4, 6] },
+    { id := 2, sector := Sector.Z, support := [1, 2, 5, 6] },
+    { id := 3, sector := Sector.Z, support := [2, 6] },
+    { id := 4, sector := Sector.Z, support := [3, 4, 5, 6] },
+    { id := 5, sector := Sector.Z, support := [4, 6] }
+  ],
+  used := [0, 1, 2, 3, 4, 5]
+}
+
+theorem monomial_m3_state : monomialState 3 [[0]] [[]] = monomial_m3 := by decide
+
+theorem monomial_m3_eval : EvalExpr (StateExpr.monomial 3 [[0]] [[]]) monomial_m3 :=
+  monomial_m3_state ▸ EvalExpr.monomial (by decide) (by decide) (by decide)
+
+theorem monomial_m3_wellFormed : EncodingWellFormed monomial_m3 :=
+  evalExpr_monomial_wf monomial_m3_eval
+
+theorem monomial_m3_n : monomial_m3.Q.length = 7 := by decide
+
+theorem monomial_m3_k : stateK monomial_m3 = 1 := by
+  rw [stateK_of_wf monomial_m3 monomial_m3_wellFormed]
+  decide
+
+def bootstrap_hgp_210 : CodeState := {
+  Q := [0, 1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1, 2, 3] },
+    { id := 1, sector := Sector.Z, support := [0, 2] },
+    { id := 2, sector := Sector.Z, support := [0, 3] },
+    { id := 3, sector := Sector.Z, support := [1, 2] }
+  ],
+  used := [0, 1, 2, 3]
+}
+
+theorem bootstrap_hgp_210_state : bootState [[[true, true]], [[true, true]]] 1 0 [([0, 1], [[0], [1]])] = bootstrap_hgp_210 := by decide
+
+theorem bootstrap_hgp_210_eval : EvalExpr (StateExpr.bootstrap [[[true, true]], [[true, true]]] 1 0 [([0, 1], [[0], [1]])]) bootstrap_hgp_210 :=
+  bootstrap_hgp_210_state ▸ EvalExpr.bootstrap (by decide) (by decide) (by decide) (by decide)
+
+theorem bootstrap_hgp_210_wellFormed : EncodingWellFormed bootstrap_hgp_210 :=
+  evalExpr_bootstrap_wf bootstrap_hgp_210_eval
+
+theorem bootstrap_hgp_210_n : bootstrap_hgp_210.Q.length = 4 := by decide
+
+theorem bootstrap_hgp_210_k : stateK bootstrap_hgp_210 = 0 := by
+  rw [stateK_of_wf bootstrap_hgp_210 bootstrap_hgp_210_wellFormed]
+  decide
+
+def sheaf_torus2 : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5, 6, 7],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 2, 4, 5] },
+    { id := 1, sector := Sector.X, support := [1, 3, 4, 5] },
+    { id := 2, sector := Sector.X, support := [0, 2, 6, 7] },
+    { id := 3, sector := Sector.Z, support := [0, 1, 4, 6] },
+    { id := 4, sector := Sector.Z, support := [0, 1, 5, 7] },
+    { id := 5, sector := Sector.Z, support := [2, 3, 4, 6] }
+  ],
+  used := [0, 1, 2, 3, 4, 5]
+}
+
+theorem sheaf_torus2_state : sheafState [(0, 1), (0, 1), (0, 1), (0, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (2, 1), (2, 1), (2, 1), (2, 1)]
+      [(0, 4, [[true]]), (2, 4, [[true]]), (0, 8, [[true]]), (1, 8, [[true]]), (4, 12, [[true]]), (5, 12, [[true]]), (8, 12, [[true]]), (10, 12, [[true]]), (1, 5, [[true]]), (3, 5, [[true]]), (1, 9, [[true]]), (0, 9, [[true]]), (5, 13, [[true]]), (4, 13, [[true]]), (9, 13, [[true]]), (11, 13, [[true]]), (2, 6, [[true]]), (0, 6, [[true]]), (2, 10, [[true]]), (3, 10, [[true]]), (6, 14, [[true]]), (7, 14, [[true]]), (10, 14, [[true]]), (8, 14, [[true]]), (3, 7, [[true]]), (1, 7, [[true]]), (3, 11, [[true]]), (2, 11, [[true]]), (7, 15, [[true]]), (6, 15, [[true]]), (11, 15, [[true]]), (9, 15, [[true]])] 1 = sheaf_torus2 := by decide
+
+theorem sheaf_torus2_eval : EvalExpr (StateExpr.sheaf [(0, 1), (0, 1), (0, 1), (0, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (2, 1), (2, 1), (2, 1), (2, 1)]
+      [(0, 4, [[true]]), (2, 4, [[true]]), (0, 8, [[true]]), (1, 8, [[true]]), (4, 12, [[true]]), (5, 12, [[true]]), (8, 12, [[true]]), (10, 12, [[true]]), (1, 5, [[true]]), (3, 5, [[true]]), (1, 9, [[true]]), (0, 9, [[true]]), (5, 13, [[true]]), (4, 13, [[true]]), (9, 13, [[true]]), (11, 13, [[true]]), (2, 6, [[true]]), (0, 6, [[true]]), (2, 10, [[true]]), (3, 10, [[true]]), (6, 14, [[true]]), (7, 14, [[true]]), (10, 14, [[true]]), (8, 14, [[true]]), (3, 7, [[true]]), (1, 7, [[true]]), (3, 11, [[true]]), (2, 11, [[true]]), (7, 15, [[true]]), (6, 15, [[true]]), (11, 15, [[true]]), (9, 15, [[true]])] 1) sheaf_torus2 :=
+  sheaf_torus2_state ▸ EvalExpr.sheaf (by decide) (by decide) (by decide)
+
+theorem sheaf_torus2_wellFormed : EncodingWellFormed sheaf_torus2 :=
+  evalExpr_sheaf_wf sheaf_torus2_eval
+
+theorem sheaf_torus2_n : sheaf_torus2.Q.length = 8 := by decide
+
+theorem sheaf_torus2_k : stateK sheaf_torus2 = 2 := by
+  rw [stateK_of_wf sheaf_torus2 sheaf_torus2_wellFormed]
+  decide
+
+def sheaf_twisted2 : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 4, 8, 10] },
+    { id := 1, sector := Sector.X, support := [1, 4, 5, 9, 11] },
+    { id := 2, sector := Sector.X, support := [2, 6, 8, 10] },
+    { id := 3, sector := Sector.X, support := [3, 6, 7, 9, 11] },
+    { id := 4, sector := Sector.X, support := [0, 4, 12, 14] },
+    { id := 5, sector := Sector.X, support := [1, 5, 13, 15] },
+    { id := 6, sector := Sector.X, support := [3, 7, 13, 15] },
+    { id := 7, sector := Sector.Z, support := [0, 2, 8, 12] },
+    { id := 8, sector := Sector.Z, support := [1, 3, 9, 13] },
+    { id := 9, sector := Sector.Z, support := [0, 2, 10, 14] },
+    { id := 10, sector := Sector.Z, support := [1, 3, 11, 15] },
+    { id := 11, sector := Sector.Z, support := [4, 6, 8, 9, 12] },
+    { id := 12, sector := Sector.Z, support := [5, 7, 9, 13] },
+    { id := 13, sector := Sector.Z, support := [4, 6, 10, 11, 14] }
+  ],
+  used := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+}
+
+theorem sheaf_twisted2_state : sheafState [(0, 2), (0, 2), (0, 2), (0, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+      [(0, 4, [[true, false], [false, true]]), (2, 4, [[true, false], [false, true]]), (0, 8, [[true, false], [false, true]]), (1, 8, [[true, false], [false, true]]), (4, 12, [[true, false], [false, true]]), (5, 12, [[true, false], [false, true]]), (8, 12, [[true, false], [false, true]]), (10, 12, [[true, false], [false, true]]), (1, 5, [[true, false], [false, true]]), (3, 5, [[true, false], [false, true]]), (1, 9, [[true, false], [false, true]]), (0, 9, [[true, false], [false, true]]), (5, 13, [[true, false], [false, true]]), (4, 13, [[true, false], [false, true]]), (9, 13, [[true, false], [false, true]]), (11, 13, [[true, false], [false, true]]), (2, 6, [[true, false], [false, true]]), (0, 6, [[true, true], [false, true]]), (2, 10, [[true, false], [false, true]]), (3, 10, [[true, false], [false, true]]), (6, 14, [[true, false], [false, true]]), (7, 14, [[true, false], [false, true]]), (10, 14, [[true, false], [false, true]]), (8, 14, [[true, true], [false, true]]), (3, 7, [[true, false], [false, true]]), (1, 7, [[true, true], [false, true]]), (3, 11, [[true, false], [false, true]]), (2, 11, [[true, false], [false, true]]), (7, 15, [[true, false], [false, true]]), (6, 15, [[true, false], [false, true]]), (11, 15, [[true, false], [false, true]]), (9, 15, [[true, true], [false, true]])] 1 = sheaf_twisted2 := by decide
+
+theorem sheaf_twisted2_eval : EvalExpr (StateExpr.sheaf [(0, 2), (0, 2), (0, 2), (0, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (1, 2), (2, 2), (2, 2), (2, 2), (2, 2)]
+      [(0, 4, [[true, false], [false, true]]), (2, 4, [[true, false], [false, true]]), (0, 8, [[true, false], [false, true]]), (1, 8, [[true, false], [false, true]]), (4, 12, [[true, false], [false, true]]), (5, 12, [[true, false], [false, true]]), (8, 12, [[true, false], [false, true]]), (10, 12, [[true, false], [false, true]]), (1, 5, [[true, false], [false, true]]), (3, 5, [[true, false], [false, true]]), (1, 9, [[true, false], [false, true]]), (0, 9, [[true, false], [false, true]]), (5, 13, [[true, false], [false, true]]), (4, 13, [[true, false], [false, true]]), (9, 13, [[true, false], [false, true]]), (11, 13, [[true, false], [false, true]]), (2, 6, [[true, false], [false, true]]), (0, 6, [[true, true], [false, true]]), (2, 10, [[true, false], [false, true]]), (3, 10, [[true, false], [false, true]]), (6, 14, [[true, false], [false, true]]), (7, 14, [[true, false], [false, true]]), (10, 14, [[true, false], [false, true]]), (8, 14, [[true, true], [false, true]]), (3, 7, [[true, false], [false, true]]), (1, 7, [[true, true], [false, true]]), (3, 11, [[true, false], [false, true]]), (2, 11, [[true, false], [false, true]]), (7, 15, [[true, false], [false, true]]), (6, 15, [[true, false], [false, true]]), (11, 15, [[true, false], [false, true]]), (9, 15, [[true, true], [false, true]])] 1) sheaf_twisted2 :=
+  sheaf_twisted2_state ▸ EvalExpr.sheaf (by decide) (by decide) (by decide)
+
+theorem sheaf_twisted2_wellFormed : EncodingWellFormed sheaf_twisted2 :=
+  evalExpr_sheaf_wf sheaf_twisted2_eval
+
+theorem sheaf_twisted2_n : sheaf_twisted2.Q.length = 16 := by decide
+
+theorem sheaf_twisted2_k : stateK sheaf_twisted2 = 2 := by
+  rw [stateK_of_wf sheaf_twisted2 sheaf_twisted2_wellFormed]
+  decide
+
+theorem sheaf_torus2_eq_nested :
+    sheafState [(0, 1), (0, 1), (0, 1), (0, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (1, 1), (2, 1), (2, 1), (2, 1), (2, 1)]
+      [(0, 4, [[true]]), (2, 4, [[true]]), (0, 8, [[true]]), (1, 8, [[true]]), (4, 12, [[true]]), (5, 12, [[true]]), (8, 12, [[true]]), (10, 12, [[true]]), (1, 5, [[true]]), (3, 5, [[true]]), (1, 9, [[true]]), (0, 9, [[true]]), (5, 13, [[true]]), (4, 13, [[true]]), (9, 13, [[true]]), (11, 13, [[true]]), (2, 6, [[true]]), (0, 6, [[true]]), (2, 10, [[true]]), (3, 10, [[true]]), (6, 14, [[true]]), (7, 14, [[true]]), (10, 14, [[true]]), (8, 14, [[true]]), (3, 7, [[true]]), (1, 7, [[true]]), (3, 11, [[true]]), (2, 11, [[true]]), (7, 15, [[true]]), (6, 15, [[true]]), (11, 15, [[true]]), (9, 15, [[true]])] 1 =
+      nestedState [[true, false, true, false, true, true, false, false], [false, true, false, true, true, true, false, false], [true, false, true, false, false, false, true, true], [false, true, false, true, false, false, true, true]]
+        [[true, true, false, false, true, false, true, false], [true, true, false, false, false, true, false, true], [false, false, true, true, true, false, true, false], [false, false, true, true, false, true, false, true]] := by decide
+
+def clifford_hadamard4 : CodeState := {
+  Q := [0, 1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1, 2, 3] },
+    { id := 1, sector := Sector.Z, support := [0, 1, 2, 3] }
+  ],
+  used := [0, 1]
+}
+
+theorem clifford_hadamard4_state : cliffordImageState 4 1 [[[true, false], [false, true]], [[true, false], [false, true]], [[true, false], [false, true]], [[false, true], [true, false]]] [[true, true, true, false, false, false, false, true], [false, false, false, true, true, true, true, false]] = clifford_hadamard4 := by decide
+
+theorem clifford_hadamard4_eval : EvalExpr (StateExpr.cliffordImage 4 1 [[[true, false], [false, true]], [[true, false], [false, true]], [[true, false], [false, true]], [[false, true], [true, false]]] [[true, true, true, false, false, false, false, true], [false, false, false, true, true, true, true, false]]) clifford_hadamard4 :=
+  clifford_hadamard4_state ▸ EvalExpr.cliffordImage (by decide) (by decide) (by decide) (by decide)
+
+theorem clifford_hadamard4_wellFormed : EncodingWellFormed clifford_hadamard4 :=
+  evalExpr_cliffordImage_wf clifford_hadamard4_eval
+
+theorem clifford_hadamard4_n : clifford_hadamard4.Q.length = 4 := by decide
+
+theorem clifford_hadamard4_k : stateK clifford_hadamard4 = 2 := by
+  rw [stateK_of_wf clifford_hadamard4 clifford_hadamard4_wellFormed]
+  decide
+
+def clifford_block4 : CodeState := {
+  Q := [0, 1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1, 2, 3] },
+    { id := 1, sector := Sector.Z, support := [0, 1, 2, 3] }
+  ],
+  used := [0, 1]
+}
+
+theorem clifford_block4_state : cliffordImageState 4 2 [[[true, false, false, false], [false, true, false, false], [false, false, true, false], [false, false, false, true]], [[true, false, false, false], [true, false, false, true], [false, true, true, false], [false, true, false, false]]] [[true, true, true, false, false, false, false, false], [false, false, false, true, true, true, false, false]] = clifford_block4 := by decide
+
+theorem clifford_block4_eval : EvalExpr (StateExpr.cliffordImage 4 2 [[[true, false, false, false], [false, true, false, false], [false, false, true, false], [false, false, false, true]], [[true, false, false, false], [true, false, false, true], [false, true, true, false], [false, true, false, false]]] [[true, true, true, false, false, false, false, false], [false, false, false, true, true, true, false, false]]) clifford_block4 :=
+  clifford_block4_state ▸ EvalExpr.cliffordImage (by decide) (by decide) (by decide) (by decide)
+
+theorem clifford_block4_wellFormed : EncodingWellFormed clifford_block4 :=
+  evalExpr_cliffordImage_wf clifford_block4_eval
+
+theorem clifford_block4_n : clifford_block4.Q.length = 4 := by decide
+
+theorem clifford_block4_k : stateK clifford_block4 = 2 := by
+  rw [stateK_of_wf clifford_block4 clifford_block4_wellFormed]
+  decide
+
+def twoblock_poly_z7 : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 4, 6, 7, 10, 11, 12] },
+    { id := 1, sector := Sector.X, support := [0, 1, 5, 8, 11, 12, 13] },
+    { id := 2, sector := Sector.X, support := [1, 2, 6, 7, 9, 12, 13] },
+    { id := 3, sector := Sector.X, support := [0, 2, 3, 7, 8, 10, 13] },
+    { id := 4, sector := Sector.Z, support := [0, 2, 3, 4, 7, 8, 10] },
+    { id := 5, sector := Sector.Z, support := [1, 3, 4, 5, 8, 9, 11] },
+    { id := 6, sector := Sector.Z, support := [2, 4, 5, 6, 9, 10, 12] },
+    { id := 7, sector := Sector.Z, support := [0, 3, 5, 6, 10, 11, 13] }
+  ],
+  used := [0, 1, 2, 3, 4, 5, 6, 7]
+}
+
+theorem twoblock_poly_z7_state : twoblockState [7] [[0], [1], [3]] [[0], [2], [3], [4]] = twoblock_poly_z7 := by decide
+
+theorem twoblock_poly_z7_eval : EvalExpr (StateExpr.twoblock [7] [[0], [1], [3]] [[0], [2], [3], [4]]) twoblock_poly_z7 :=
+  twoblock_poly_z7_state ▸ EvalExpr.twoblock (by decide) (by decide) (by decide) (by decide)
+
+theorem twoblock_poly_z7_wellFormed : EncodingWellFormed twoblock_poly_z7 :=
+  evalExpr_twoblock_wf twoblock_poly_z7_eval
+
+theorem twoblock_poly_z7_n : twoblock_poly_z7.Q.length = 14 := by decide
+
+theorem twoblock_poly_z7_k : stateK twoblock_poly_z7 = 6 := by
+  rw [stateK_of_wf twoblock_poly_z7 twoblock_poly_z7_wellFormed]
+  decide
+
+def quotient_parent : CodeState := {
+  Q := [0, 1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] },
+    { id := 1, sector := Sector.X, support := [2, 3] }
+  ],
+  used := [0, 1]
+}
+
+theorem quotient_parent_wellFormed : EncodingWellFormed quotient_parent :=
+  encodingWellFormed_of_bool (by decide)
+
+def quotient_z2 : CodeState := {
+  Q := [0, 1],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] }
+  ],
+  used := [0]
+}
+
+theorem quotient_z2_state : quotientState quotient_parent [[(0, 0), (1, 1), (2, 2), (3, 3)], [(0, 2), (1, 3), (2, 0), (3, 1)]] = quotient_z2 := by decide
+
+theorem quotient_z2_eval : EvalExpr (StateExpr.quotient (StateExpr.base quotient_parent) [[(0, 0), (1, 1), (2, 2), (3, 3)], [(0, 2), (1, 3), (2, 0), (3, 1)]]) quotient_z2 :=
+  quotient_z2_state ▸ EvalExpr.quotient quotient_parent_wellFormed (by decide) (by decide) (by decide)
+    (by decide) (by decide) (EvalExpr.base _)
+
+theorem quotient_z2_wellFormed : EncodingWellFormed quotient_z2 :=
+  evalExpr_quotient_wf quotient_z2_eval
+
+theorem quotient_z2_n : quotient_z2.Q.length = 2 := by decide
+
+theorem quotient_z2_k : stateK quotient_z2 = 1 := by
+  rw [stateK_of_wf quotient_z2 quotient_z2_wellFormed]
   decide
 
 def s3_table : List (List Nat) := [[0, 1, 2, 3, 4, 5], [1, 2, 0, 4, 5, 3], [2, 0, 1, 5, 3, 4], [3, 5, 4, 0, 2, 1], [4, 3, 5, 1, 0, 2], [5, 4, 3, 2, 1, 0]]

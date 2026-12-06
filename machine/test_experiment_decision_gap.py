@@ -1,6 +1,6 @@
 import unittest
 
-from machine.experiments.issue21_challenge_replay import (
+from machine.experiments.pinned_challenge_replay import (
     exact_distance_decision_gap,
 )
 

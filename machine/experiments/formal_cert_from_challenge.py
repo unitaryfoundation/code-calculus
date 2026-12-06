@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""End-to-end formal-certificate generator for a challenge entry (issue #645).
+"""End-to-end formal-certificate generator for a challenge entry.
 
     python3 machine/experiments/formal_cert_from_challenge.py ENTRY.json \\
         --name NAME [--sector X --bound B]... [--repo URL] [--commit REV]

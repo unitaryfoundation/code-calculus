@@ -323,6 +323,18 @@ $k = 2\ell - \mathrm{rank}[L(a) \mid R(b)] - \mathrm{rank}[L(b) \mid R(a)]$
 (reducing to $2(\ell - \mathrm{rank}[L(a) \mid L(b)])$ when $G$ is abelian) are
 derived in §4.34 and §4.44; no automatic distance rule is attached.
 
+*Cyclic-polynomial presentation (2026-11-27).* For $G = \mathbb{Z}_P$ the two
+elements may be given as polynomials $f(x) = \sum_{e \in E_f} x^e$ and
+$g(x) = \sum_{e \in E_g} x^e$ in $\mathbb{F}_2[x]/(x^P - 1)$ by their exponent
+lists, or as families $(f_m)$, $(g_m)$ with an index selecting one pair. The
+presentation denotes $\mathrm{twoblock}_{\mathbb{Z}_P}(a, b)$ with
+$a = \{e \bmod P : e \in E_f\}$ and $b = \{e \bmod P : e \in E_g\}$, repeated
+terms cancelling in pairs; it is an input presentation of this production, not
+a new one, and changes neither the production nor the state update. The natural rows
+have weight $|a| + |b|$, and since $\mathbb{F}_2[\mathbb{Z}_P]$ is the quotient
+ring above, $k = 2 \deg \gcd(f, g, x^P - 1)$ (`TAXONOMY.md` §3.8,
+*Specialization note: polynomial recipe*).
+
 ### `A-CONCAT`
 
 **Introduced in:** `stdCSS-3` candidate (admitted 2026-11-11;
@@ -772,6 +784,192 @@ are `unavailable` automatically unless supplied as priced hypotheses; $r'$ and T
 connectivity are recomputed over the generated presentation. No automatic
 distance rule is attached.
 
+### `L-SHEAF`
+
+**Introduced in:** `stdCSS-3` (admitted 2026-11-27;
+`transition-defined`).
+
+$$
+\mathrm{EvalExpr}(\mathrm{sheaf}(X, F;\, i),\, S)
+$$
+
+Typed inputs: a finite list of cells $c_0, \ldots, c_{m-1}$ of a cell complex
+$X$, each with a dimension $\dim c_j \in \mathbb{N}$ and a stalk
+$F(c_j) = \mathbb{F}_2^{s_j}$ ($s_j \ge 0$); a finite list of face relations
+$(\sigma, \tau, F_{\sigma \to \tau})$ with $\dim \tau = \dim \sigma + 1$ and
+restriction map $F_{\sigma \to \tau} : F(\sigma) \to F(\tau)$ an
+$s_\tau \times s_\sigma$ binary matrix; and a degree $i \in \mathbb{N}$. The
+cochain spaces are $C^d = \bigoplus_{\dim c = d} F(c)$, with basis the pairs
+$(c, a)$ of a $d$-cell and a stalk coordinate $a < s_c$, cells in list order and
+coordinates increasing; the coboundary $\delta^d : C^d \to C^{d+1}$ has entry
+$\delta^d[(\tau, a), (\sigma, b)] = \sum F_{\sigma \to \tau}[a, b]$ over the
+listed relations $(\sigma, \tau, \cdot)$, summed over $\mathbb{F}_2$ (a
+relation listed twice cancels, as a cellular incidence number does). State
+update: $Q = \{0, \ldots, n - 1\}$, $n = \dim C^i$, the labels in basis order
+of $C^i$. The natural $X$-rows are, for each basis vector of $C^{i-1}$ in basis
+order, the corresponding column of $\delta^{i-1}$ (none when $i = 0$); the
+natural $Z$-rows are, for each basis vector of $C^{i+1}$ in basis order, the
+corresponding row of $\delta^i$. So $H_X = (\delta^{i-1})^T$ and
+$H_Z = \delta^i$; for the constant sheaf on a cellulated surface in degree
+$1$ this is the toric convention ($X$-rows vertex stars, $Z$-rows plaquettes).
+The displayed rows are the retained display with canonically minted
+identifiers from empty `used`. Applicability: (i) every relation names two
+listed cells, one dimension apart, with a restriction map of the stated shape;
+and (ii) the cochain condition $\delta^i \delta^{i-1} = 0 \pmod 2$, which is
+exactly $H_X H_Z^T = 0$, the pairwise even overlap of the natural rows of the
+two sectors. It is checked on the input, not assumed: functoriality of $F$ on a
+regular cell complex implies it, but the constructor reads only the two
+coboundaries it uses. A failed premise gives no derivation. Output
+well-formedness, $n = \dim C^i$, and
+$k = \dim C^i - \mathrm{rank}\,\delta^{i-1} - \mathrm{rank}\,\delta^i = \dim H^i(X; F)$
+are derived in §4.54. No automatic distance rule is attached.
+
+
+### `L-CLIFFORD-IMAGE`
+
+**Introduced in:** `stdCSS-3` (admitted 2026-11-27, option 2;
+`transition-defined`).
+
+$$
+\mathrm{EvalExpr}(\mathrm{clifford}(n;\, b;\, U;\, S),\, C)
+$$
+
+Typed inputs: a block size $b \ge 1$ with $b \mid n$, giving $m = n/b$ blocks
+of $b$ consecutive qubits; a list $S = (g_1, \ldots, g_r)$ of Pauli strings on
+$n$ qubits over $\{I, X, Y, Z\}$, the generators of a stabilizer code with
+signs omitted (the state model is phase-insensitive); and a list
+$U = (M_1, \ldots, M_m)$ of $2b \times 2b$ binary matrices, each symplectic over
+$\mathbb{F}_2$, $M_j^{\mathsf T} J_b M_j = J_b$ with $J_b = \begin{pmatrix} 0 & I_b \\ I_b & 0 \end{pmatrix}$,
+acting on the block coordinates $(x_{\mathrm{blk}}, z_{\mathrm{blk}})$ of block $j$.
+A Pauli is an $x \| z$ vector in $\mathbb{F}_2^{2n}$, and the declared block
+Clifford acts blockwise, $g' = Ug$ with $g'_j = M_j (x_{\mathrm{blk}\,j}, z_{\mathrm{blk}\,j})$.
+State update: $Q = \{0, \ldots, n - 1\}$; the natural $X$-rows are the
+$X$-parts $x(g'_t)$ and the natural $Z$-rows the $Z$-parts $z(g'_t)$ of the
+image generators, $t = 1, \ldots, r$; the displayed rows are the retained
+independent display with canonically minted identifiers from empty `used`.
+So $H_X = (x(g'_t))_t$ and $H_Z = (z(g'_t))_t$.
+
+Applicability: (i) the typing above; (ii) **the split**: for every $t$, the
+pure parts $(x(g'_t), 0)$ and $(0, z(g'_t))$ lie in the $\mathbb{F}_2$-span of
+$g'_1, \ldots, g'_r$; (iii) the cochain-type condition $H_X H_Z^{\mathsf T} = 0$,
+the pairwise even overlap of the natural rows of the two sectors. The
+premises are checked on the input and the output, not assumed: a malformed
+input (a block size not dividing $n$, a non-symplectic block, a signed or
+ill-formed Pauli string) is refused as malformed, and a failure of (ii) or (iii)
+gives no derivation.
+
+The constructor takes a stabilizer code as input and emits its CSS image, the
+direction the challenge's Clifford-image provenance records direct (`TAXONOMY.md`
+§4.4). Under (ii) the image group $\mathcal S' = \langle g'_t \rangle$ is generated
+by its pure-$X$ and pure-$Z$ elements, so it is the CSS group of the natural
+rows (§4.55 (c)); (iii) is then the commutation of that group. The constructor
+adds an input type, not a transport of states: `X-LOCAL-CLIFFORD` (§4.4) stays
+deferred. Output well-formedness, $n$ and $k = n - \mathrm{rank}\,S$ are derived
+in §4.55. No automatic distance rule is attached: the parent-child relation
+depends on the declared block Clifford (`TAXONOMY.md` §4.4, parameter effects),
+is not computed, and a supplied bound enters only as a priced hypothesis.
+
+### `L-BRUHAT`
+
+**Introduced in:** `stdCSS-3` (admitted 2026-11-27;
+`transition-defined`; patch-level inventory, [`VERSIONING.md`](VERSIONING.md)
+§5.3a).
+
+$$
+\mathrm{EvalExpr}(\mathrm{bruhat}(M;\, w_1, \dots, w_r;\, p),\, S)
+$$
+
+Typed inputs: a Coxeter matrix $M = (m_{st})$ of rank $\rho \ge 1$, symmetric,
+with $m_{ss} = 1$ and off-diagonal labels in the crystallographic set
+$\{2, 3, 4, 6, \infty\}$, where the label $\infty$ is encoded as `0` (no
+other encoding of $\infty$ is accepted); $r \ge 1$ reduced words $w_1, \dots, w_r$ over the
+generators; and a degree $p \ge 1$. Each group element $u$ is represented by its
+weight $u(\varrho)$ in fundamental-weight coordinates, where
+$\varrho = (1, \dots, 1)$ and $s_i$ acts by
+$\lambda'_j = \lambda_j - \lambda_i\, a_{ji}$ for the generalized Cartan matrix
+$A$ with $a_{ii} = 2$ and $(a_{ij}, a_{ji}) = (0,0), (-1,-1), (-1,-2), (-1,-3),
+(-2,-2)$ for $m_{ij} = 2, 3, 4, 6, \infty$ and $i < j$. The selection is the
+down-closed union $D = [e, w_1] \cup \dots \cup [e, w_r]$ in the Bruhat order,
+enumerated as the products of all subwords of the $w_j$. $D_p$ is its set of
+elements of length $p$, ordered lexicographically by weight. State update: the
+qubits are $D_p$ at labels $0, \dots, |D_p| - 1$. The natural $X$-rows are, for
+each $a \in D_{p-1}$ in order, the row on $\{b \in D_p : a \lessdot b\}$, and
+the natural $Z$-rows are, for each $c \in D_{p+1}$ in order, the row on
+$\{b \in D_p : b \lessdot c\}$, where $\lessdot$ is the Bruhat cover relation.
+The displayed rows are the retained independent display (§4.34) with
+canonically minted identifiers from empty `used`. Applicability: (i) the inputs
+are typed as above, and a word that is not reduced, an index out of range, no
+word, $p = 0$, or a non-crystallographic label is malformed at the encoding;
+(ii) the natural rows have pairwise even cross-sector overlap, which §4.50
+derives from the thinness of the Bruhat order, so (ii) never fails on a typed
+input. Output well-formedness and $n = |D_p|$ are derived in §4.50; $k$ is the
+rank bookkeeping of the output. A degree above the top length of $D$ gives
+$D_p = \varnothing$ and evaluates to the empty state ($n = k = 0$), the state
+`empty` denotes. No automatic distance rule is attached.
+
+### `L-MONOMIAL`
+
+**Introduced in:** `stdCSS-3` (admitted 2026-11-27;
+`transition-defined`; patch-level inventory, [`VERSIONING.md`](VERSIONING.md)
+§5.3a).
+
+$$
+\mathrm{EvalExpr}(\mathrm{monomial}(m;\, \Delta;\, \Gamma),\, S)
+$$
+
+Typed inputs: $m \ge 1$ and two lists of generator subsets of the variables
+$\{0, \dots, m-1\}$. $\Delta$ and $\Gamma$ are their down-closures in
+$2^{[m]} \equiv \mathbb{F}_2^m$, and
+$\Delta^\perp = \{A : [m] \setminus A \notin \Delta\}$ is the dual downset.
+State update: the qubits are the points of $\mathbb{F}_2^m \setminus \Gamma$ in
+increasing bitmask order, so $n = 2^m - |\Gamma|$. The natural $X$-rows are the
+evaluations $\mathrm{ev}(x^A)$, restricted to the qubits, for
+$A \in \Delta \setminus \Gamma$ in increasing bitmask order, where $x^A(V) = 1$
+iff $A \subseteq V$. The natural $Z$-rows are the same evaluations for
+$A \in \Delta^\perp \setminus \Gamma$. The displayed rows are the retained
+independent display (§4.34) with canonically minted identifiers from empty
+`used`; it drops no row. Applicability: $\varnothing \in \Gamma \subseteq
+\Delta \subseteq \Delta^\perp$, and every variable index is below $m$. A
+violation is malformed at the encoding. Output well-formedness, $n$ and
+$k = |\Gamma|$ are derived in §4.51. No automatic distance rule is attached:
+the source's closed-form distance enters only as a sourced lower bound or a
+validated witness (§4.51, *Distance*). The transversal-$T$ property of the
+source is a logical-gate property and stays outside the object language.
+
+### `L-BOOTSTRAP`
+
+**Introduced in:** `stdCSS-3` (admitted 2026-11-27;
+`transition-defined`; patch-level inventory, [`VERSIONING.md`](VERSIONING.md)
+§5.3a).
+
+$$
+\mathrm{EvalExpr}(\mathrm{bootstrap}(H_1, \dots, H_p;\, q, w;\, (I_1, P_1), \dots, (I_s, P_s)),\, S)
+$$
+
+Typed inputs: $p \ge 2$ binary matrices $H_i \in \mathbb{F}_2^{m_i \times n_i}$,
+read as boundaries $\delta^i : \mathbb{F}_2^{n_i} \to \mathbb{F}_2^{m_i}$;
+integers $p > q > w \ge 0$; and $s \ge 1$ solutions $(I_l, P_l)$, each a set
+$I_l$ of $t_l$ distinct factor indices with $q < t_l \le p$ and a non-empty list
+$P_l$ of distinct $(t_l - q)$-subsets of $I_l$. The tensor complex has degree-$k$
+part $C_k = \bigoplus_{|S| = k} \bigotimes_i C^{(i)}_{[i \in S]}$, with
+$C^{(i)}_1 = \mathbb{F}_2^{n_i}$ and $C^{(i)}_0 = \mathbb{F}_2^{m_i}$, and
+$\delta^T$ applies $\delta^i$ on every factor $i \in T$, mapping the component
+$S \supseteq T$ to $S \setminus T$. State update: the qubits are the basis of
+$C_q$, components $S$ in increasing mask order and, within a component,
+mixed-radix digits with factor $0$ most significant. The natural $X$-rows are
+the rows of $\partial_1 = \sum_{|T| = q - w} \delta^T : C_q \to C_w$, one per
+basis vector of $C_w$ in the same order. For each solution in order, the
+natural $Z$-rows are the columns of
+$\partial_2^{l} = \sum_{U \in P_l} \delta^U : C_{I_l} \to C_q$, one per basis
+vector of the component $I_l$. The displayed rows are the retained independent
+display (§4.34) with canonically minted identifiers from empty `used`.
+Applicability: (i) the inputs are typed as above, and a violation is malformed
+at the encoding; (ii) the **bootstrap equation**
+$R_{I_l}[\partial_1]\, \partial_2^l = 0$ holds in
+$\mathbb{F}_2[\delta_1, \dots, \delta_p]/(\delta_i^2)$ for every solution, where
+$R_I$ keeps the monomials supported in $I$. A failure of (ii) gives no
+derivation. Output well-formedness and $n = \dim C_q$ are derived in §4.52; $k$
+is the rank bookkeeping of the output. No automatic distance rule is attached.
 
 ### `C-COLUMN-CNOT`
 
@@ -850,7 +1048,7 @@ and the $T$-split sector distances are derived in §4.27.
 ### `E-SPLIT`
 
 **Introduced in:** `stdCSS-3` / `v0.3.2` (admitted 2026-11-25 by dated
-maintainer decision, issue #546; `transition-defined`, meeting
+maintainer decision; `transition-defined`, meeting
 [`VERSIONING.md`](VERSIONING.md) §4.2; two-state projection refused).
 
 $$
@@ -886,6 +1084,154 @@ against `E-GLUE`, row-space cut rank, and the binding §4.2 instance-contract
 audit are derived in §4.48. Conditional block-interval distance hypotheses are
 judgment inputs (`JUDGMENT_LAYER.md` §2a, §2b, §2c, §2f), not command
 arguments.
+
+### `P-RELABEL`
+
+**Introduced in:** `stdCSS-3` / `v0.3.3` (admitted 2026-11-27 by dated
+maintainer decision; `transition-defined`, meeting
+[`VERSIONING.md`](VERSIONING.md) §4.2).
+
+$$
+\frac{\sigma\ \text{a bijection given without repetition} \qquad \mathrm{dom}(\sigma) = Q}
+ {\mathrm{Eval}(\mathrm{relabel}_\sigma,\, C,\, \sigma C)}
+$$
+
+Typed input: a finite relabeling $\sigma$, written as its pairs
+$(q, \sigma(q))$ of nonnegative qubit labels. A list that repeats a source label
+or an image label does not name a bijection and is **malformed**.
+Applicability: the sources of $\sigma$ are exactly $Q$. A source set other than
+$Q$, whether it misses a qubit or names a label outside $Q$, gives no
+derivation.
+
+State update: $Q' = \sigma(Q)$. Every displayed row keeps its identifier and
+sector, and its support becomes $\sigma(\mathsf{supp})$, presented in
+increasing order by the display contract. $\mathsf{used}' = \mathsf{used}$, and
+nothing is minted or retired. Context update: one `P-RELABEL` record carrying
+$\sigma$ is appended to `steps` (inert, `STATE_MODEL.md` §5). Output
+well-formedness, determinism, the exact carry of every property in the
+inventory, the transport of the ledger, and the conjugation law of
+`OBL-PRESENTATION-CONJUGATION` are derived in §4.56.
+
+### `E-DECOUPLE`
+
+**Introduced in:** `stdCSS-3` / `v0.3.3` (admitted 2026-11-27 by dated
+maintainer decision; `transition-defined`, meeting
+[`VERSIONING.md`](VERSIONING.md) §4.2). This is the certificate-checked
+relation of `design/DECOUPLING_CONSTRUCTOR.md` §1–§3 (He, Wang, Song, Gu,
+arXiv 2610.40592), taken as a command.
+
+$$
+\frac{\mathrm{Eval}(\mathrm{extend}_{\Delta;\vec a};\ \mathrm{cnotSwap}_{U_\gamma},\, C,\, C') \qquad
+ |Q| = q\,|G| \qquad \langle C'_X\rangle = \langle T_X\rangle \qquad \langle C'_Z\rangle = \langle T_Z\rangle}
+ {\mathrm{Eval}(\mathrm{decouple}_{L;q;A;\gamma;T_X,T_Z},\, C,\, C')}
+$$
+
+Typed input: periods $L = (L_1, \dots, L_D)$ with $D \ge 1$ and every
+$L_i \ge 1$, which give the torus group
+$G = \mathbb{Z}_{L_1} \times \dots \times \mathbb{Z}_{L_D}$ and its group algebra
+$R = \mathbb{F}_2[G]$. The cells of $G$ are enumerated in lexicographic order.
+Then a site count $q \ge 1$; a list $A$ of ancilla sectors, one per ancilla site
+$q + j$; a circuit $\gamma$, a list of gates $\mathrm{SUM}(c, t, f)$ with
+$c \ne t$ and $f \in R$, and $\mathrm{SWAP}(a, b)$, on the $q + |A|$ sites; and
+target matrices $T_X$, $T_Z$ over $R$ with $q + |A|$ columns. An element of $R$
+is a list of exponent tuples of length $D$, reduced mod 2. A site out of range,
+a SUM with $c = t$, or a mistyped entry is **malformed**.
+
+**Torus presentation.** The $i$-th label of sorted $Q$ is site $i \bmod q$ of
+cell number $\lfloor i/q \rfloor$. Ancilla site $q + j$ of cell number $c$ gets
+the label $\max Q + 1 + c\,|A| + j$, and $\Delta$ is the set of these labels.
+The ancilla rows $\vec a$ are, cell by cell, the single-qubit row of sector
+$A_j$ on each ancilla label. A polynomial matrix $M$ is displayed on the torus
+as one row per matrix row $i$ and cell $g$, with support
+$\{(g - \alpha, a) : \alpha \in M_{ia}\}$ reduced mod 2.
+$\mathrm{SUM}(c, t, f)$ is the set of CNOTs with control $(g + \alpha, t)$ and
+target $(g, c)$, over every cell $g$ and every $\alpha \in f$. $U_\gamma$ is the
+matrix of the whole circuit over sorted $Q \cup \Delta$, oriented as in the
+`C-COLUMN-CNOT` card: $X$-rows map by $U_\gamma^{-1}$ and $Z$-rows by
+$U_\gamma^{\mathsf{T}}$.
+
+Applicability: $|Q| = q\,|G|$; the factorization
+$\mathrm{extend}_{\Delta;\vec a};\ \mathrm{cnotSwap}_{U_\gamma}$ evaluates; and
+the **certificate premise** holds: in each sector, the output rows and the
+target display span the same space. A failed premise gives no derivation. The
+target's own premise $T_X T_Z^{\dagger} = 0$ is implied by the certificate on
+a well-formed output. The consumer checks it first anyway.
+
+State update: $C'$ is the output of the factorization. The carried rows keep
+their identifiers and sectors under $U_\gamma$, and the ancilla rows are
+canonically minted by the extension (capacity premise of the `C-ADD-CHECK`
+card). Output well-formedness, determinism, $n' = n + |A|\,|G|$, $k' = k$, the
+sector distance window, and what the certificate does not establish are
+derived in §4.57.
+
+### `A-QUOTIENT`
+
+**Introduced in:** `stdCSS-3` / `v0.3.3` (expression production admitted
+2026-11-27 by dated maintainer decision; `transition-defined`,
+CSS-preserving instance only).
+
+$$
+\frac{\mathrm{EvalExpr}(e, C) \qquad G \le \mathrm{Sym}(Q)\ \text{free} \qquad g X = X,\ g Z = Z\ (g \in G) \qquad \pi_* X \perp \pi_* Z}
+ {\mathrm{EvalExpr}(\mathrm{quotient}(e; \alpha),\, C/G)}
+$$
+
+Typed input: a state expression $e$ and an action $\alpha$, a list of every
+element of a finite group $G$ given as a permutation of the namespace $Q$ of
+the value of $e$ by its pairs $(q, g(q))$. The list must name each element
+once, contain the identity, and be closed under composition. A list that is
+not a permutation group of $Q$ listed without repetition is **malformed**. The consumer also takes optional single-qubit Cliffords
+$c_g$ (`TAXONOMY.md` §2.15). On qubits a sector-preserving $c_g$ is a Pauli,
+which acts only on phases, so the state update ignores it. A sector-swapping or
+sector-mixing $c_g$ has no derivation and routes as §2.15 records.
+
+Applicability: the value $C$ of $e$ is well-formed; the action is **free**
+(for every $q$ the orbit map $g \mapsto g q$ is injective); both row spaces are
+**$G$-invariant** (the image of every displayed row under every $g$ lies in its
+own sector's span); and the projected rows of the two sectors commute. The last
+premise is implied by the other two (§4.58). A failed premise gives no
+derivation.
+
+State update: a fresh namespace $Q' = \{0, \dots, |Q/G| - 1\}$. Qubit $i$ is
+the $i$-th orbit, with orbits ordered by their least label. Each displayed row
+$r$ projects to $\pi_* r$, whose entry at orbit $o$ is
+$|\mathsf{supp}(r) \cap o| \bmod 2$. The output display is the retained
+independent display (§4.34) of the projected rows in parent display order,
+canonically minted from an empty `used`. Output well-formedness, determinism,
+$n' = |Q|/|G|$, the exact rank bookkeeping for $k'$, $w' \le w$, and the
+distance boundary are derived in §4.58. The transfer-theorem slot stays
+conditional with no usable rule (`JUDGMENT_LAYER.md` §2i).
+
+#### Self-zipping coequalizer instance (`coequalize(e; f, g)`)
+
+**Introduced in:** `stdCSS-3` / `v0.3.3` (expression production admitted
+2026-12-03 by dated maintainer decision; `transition-defined`,
+CSS-preserving self-zipping instance).
+
+$$
+\frac{\mathrm{EvalExpr}(e, C) \qquad \forall (q_1, q_2) \in \mathsf{pairs},\ q_1, q_2 \in Q \qquad \pi_* X \perp \pi_* Z}
+ {\mathrm{EvalExpr}(\mathrm{coequalize}(e; f, g),\, C/\!\sim)}
+$$
+
+Typed input: a state expression $e$ and a list of identification pairs
+$\mathsf{pairs} = [(q_1, q_2), \dots]$ representing parallel maps $f, g : I \to Q$
+on the namespace $Q$ of the value of $e$. Any pair with $q_1 \notin Q$ or
+$q_2 \notin Q$ is **malformed**.
+
+Applicability: the value $C$ of $e$ is well-formed, and the projected rows of
+the two sectors commute ($\pi_* X \perp \pi_* Z$). Unlike `quotient(e; α)`, no
+freeness or group-invariance premise is required; projected commutation is
+decided directly. A failed commutation premise gives no derivation.
+
+State update: let $\sim$ be the smallest equivalence relation on $Q$ containing
+every $(q_1, q_2) \in \mathsf{pairs}$. Order the equivalence classes of $Q/\!\sim$
+by their least label and relabel them $0, \dots, n' - 1$, where $n' = |Q/\!\sim|$.
+Each displayed row $r$ projects to $\pi_* r$, whose entry at class $c$ is
+$|\mathsf{supp}(r) \cap c| \bmod 2$. The output display is the retained
+independent display (§4.34) of the projected rows in parent display order,
+canonically minted from an empty `used`. Output well-formedness, determinism,
+$n' = |Q/\!\sim|$, exact rank bookkeeping for $k'$, $w' \le w$, and the
+conditional 1-complex separation bound $d(Q) \ge \min(d(A), \Delta(f, g))$ are
+derived in §4.59.
 
 ## 3. The two derivations the rules rest on
 
@@ -1318,8 +1664,10 @@ commands, `E-GRAFT`, all five unary Gate 6 moves, `C-DIRECT-SUM`,
 `E-GLUE` (uncertified and certified), and the ten typed constructors; the
 conditional priced cells are mechanized in `PricedInterval.lean` and
 `Gate6Exact.lean`. `Soundness.lean` / `TermSoundness.lean` keep the
-`Nat`-valued sentinel reading for fixed-namespace rows; the two systems
-relate by documentation only. The slice proves the instantiation base for skip's
+`Nat`-valued sentinel reading for fixed-namespace rows; since 2026-11-28
+`Derives.toExt` (`DerivesTranslation.lean`) translates every derivation of
+the first system into the second, and `ext_judgment_soundness_of_term` is the
+one statement cited for this obligation. The slice proves the instantiation base for skip's
 identity (every field) and the `n` cells of deletion, addition, and the graft,
 and the `k` cells and the distance monotonicity/bounds
 cells of deletion and addition, the latter two taken as premises at the row
@@ -1671,8 +2019,11 @@ $\square$
 interval bookkeeping is mechanized in
 `lean/CodeCalculus/PricedInterval.lean` (`priced_interval_soundness`,
 2026-10-26) conditional on the distance laws this section derives and on price
-truth as premises; witnesses, strict improvement, and `certify`/`prune` remain
-outside this slice.
+truth as premises. For the exact distance every distance law is proved, the
+priced deletion and graft cells hold under a stated price definition, and
+witness tightening and the `certify`/`prune` verdicts are proved sound
+(`lean/CodeCalculus/PricedExact.lean`, 2026-12-03); strict
+improvement remains outside this slice.
 
 *Mechanization for the exact distance (2026-11-11).* The two
 unpriced graft relations of this section are proved for the exact sector
@@ -1688,11 +2039,14 @@ is proved in `Gate6Exact.lean` (`exactDist_extend_nil`), through the
 invariance of the exact distance under a reordering of the namespace
 (`ExactPermute.lean`, `exactDist_perm`), since the extension re-sorts it.
 With these, `gate6_interval_soundness_exact` has no hypothesis about a
-distance left. Two premises of the `E-GLUE` statement are kept by decision
-and are not missing proofs: the seam certificate's equality, which is the
-hypothesis of the certified cell (`JUDGMENT_LAYER.md` §2e) and is used only
-when the certificate is supplied, and the glued state's well-formedness,
-which is a premise of the §4.31 transition.
+distance left. The `E-GLUE` statement takes no hypothesis about a
+distance: `glueLedger` sets every lower endpoint to the factor minimum and
+every upper endpoint, the Z sector's included, to $+\infty$, as the
+consumer does before witness revalidation, and an upper endpoint comes only
+from a witness validated in the child (`tightenWitness`,
+`glue_expr_tighten_sound_exact`; §2e). The seam certificate is an admission
+premise and sets no endpoint. The glued state's well-formedness is kept by
+decision as a premise of the §4.31 transition.
 
 *Instance reading ( 2026-10-27).* Each bullet below verifies soundness for
 one transformer $F_m$ of `JUDGMENT_LAYER.md` §8.3; the `C-SEQUENCE` step is
@@ -2540,8 +2894,8 @@ results that make the proof mechanical. $\square$
  Evidence
 status of `OBL-CERTIFICATE-PATH-KEYING`: `proved`. Discharges
 `OBL-CERTIFICATE-PATH-KEYING`. The three Gate 5 questions recorded
-at the end of this section remain explicitly open and are not settled by this
-discharge.
+at the end of this section were settled by the 2026-12-02 maintainer decision
+(recorded in the decision log).
 
 The reserved `certificate-checked` path attaches to **per-state atomic
 judgments** and never to operation contracts .
@@ -2573,14 +2927,16 @@ soundness theorems conclude a fact about one state term, with the sector
 distance as the property and one sector, and no premise or conclusion
 mentions a command or a second state. It does not mechanize route-scoping.
 
-**What this does not settle.** Whether the keying above is the intended one,
-whether a checker must additionally discharge a non-derivability proof, and
-whether `certificate-checked` ever gains a second (operation-contract) variant.
-These remain Gate 5 decisions. $\square$ (discharge)
+**Gate 5 disposition (2026-12-02).** By maintainer decision
+(recorded in the decision log): (1) the instance
+triple $(C, P, \sigma)$ is the intended certificate keying; (2) a checker does
+not need to additionally discharge a non-derivability proof (per-state soundness
+is sufficient); and (3) `certificate-checked` remains strictly per-state with no
+operation-contract variant. $\square$ (discharge)
 
 ## 4.25 — Presentation conjugation (`OBL-PRESENTATION-CONJUGATION`)
 
- Evidence, not machine-checked; re-derived in Lean (`KernelObligations.lean`). Discharges `OBL-PRESENTATION-CONJUGATION`.
+ Evidence, not machine-checked. Discharges `OBL-PRESENTATION-CONJUGATION` with §4.56. The deletion, skip, and sequence clauses are mechanized as a law about commands (`relabel_delete_comm`, `relabelConj_skip`, `relabelConj_seq`, `lean/CodeCalculus/Relabel.lean`); the other clauses are hand-derived only. (Until 2026-11-27 this header said the section was re-derived in `KernelObligations.lean`, which holds no relabeling content.)
 
 Let $\sigma$ be a permitted qubit relabeling: a bijection on the qubit
 namespace $Q$ that transports the display (qubits, displayed rows, sector
@@ -2701,7 +3057,11 @@ the induction above. This is a position, not an omission.
 
 **Conclusion.** The transported-command congruence holds for the MVP kernel
 (skip, direct sum, delete, add, sequence) and extends to the in-scope graft
-by the same argument. Same-command congruence is false for additions; the
+by the same argument. Since 2026-11-27 `P-RELABEL` is a command, and §4.56
+restates this congruence as a law about commands for the kernel commands, the
+graft, `E-SPLIT`, and `P-RELABEL` with a permutation of $Q$. The relabeling
+after $m$ is restricted to the child's namespace, which the graft shrinks.
+Direct sum keeps the expression-level form above. Same-command congruence is false for additions; the
 counterexample is the motivation for the transported form and is not
 repaired by any rule in the kernel. $\square$
 
@@ -3142,6 +3502,10 @@ and $\{0,1\}$, so $w_{\mathrm{avoid},Z}(2)=2$; the parent $X$-logicals are
 $\{0,2\}$ and $\{1,2\}$, both through $q$, so $w_{\mathrm{expose},X}(2)=1$
 and $d_X(C')=\min(2,1)=1$. Both agree with the direct computation $(1,2)$.
 
+When $e_q$ lies in the span of the displayed $\tau$-rows, the avoidance
+minimum equals $d_\tau$ and the exposure price is $+\infty$, so both
+relations are equalities and the full distance carries (§4.61).
+
 The two relations give the **sector-aware price cells** of
 [`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2a, each conditional on its
 consumer-supplied minimum: the avoidance minimum pins the selected sector to
@@ -3170,8 +3534,9 @@ here and prove nothing.
 
 The regression fixture for the collapse of a parent logical supported on the
 removed qubit alone is in `machine/test_priced_calculus.py` (the `E-PUNCTURE`
-unnamed-qubit case) — and
-there is **no** fixture for the priced hole-punch cell.
+unnamed-qubit case). The priced puncture cell (§4.29, *Hole-price cell*,
+2026-11-28) has tests in `machine/test_puncture_hole_price.py` and no
+conformance fixture.
 
 ## 4.29 — `E-PUNCTURE`: applicability well-formedness under the check-puncturing update
 
@@ -3222,10 +3587,10 @@ punctures, and no carried endpoint is derivable for either sector or the full
 distance. Beyond this absence of a universal rule nothing licenses a rule:
 exact post-puncture values are deliberately underivable in this scope, the
 consumer's ledger rule is a full reset with child-valid witnesses only
-(`JUDGMENT_LAYER.md` §2b), and distance *prices* for this move are
-deliberately **not** admitted — hole-punch pricing is blocked on the D2
-lower-bound question tracked by (no price cell and no fixture for
-it enters until that lower bound lands). The regression fixture for the
+(`JUDGMENT_LAYER.md` §2b). No unpriced distance rule is admitted. Since
+2026-11-28 one conditional cell takes supplied minima (*Hole-price cell*
+below). The geometric hole-punch price stays blocked on the D2 lower-bound
+question, and no cell reads a patch geometry. The regression fixture for the
 unnamed-qubit increase is in `machine/test_priced_calculus.py`.
 
 **The reduction, recorded (2026-11-10).** The disposition of
@@ -3259,10 +3624,74 @@ $\{0,1\}$). Both directions therefore occur, no unpriced endpoint carries,
 and the reset of `JUDGMENT_LAYER.md` §2b stands. A conditional price cell
 of the deletion shape, $d_\sigma(C')$ exact under supplied
 $w_{\mathrm{avoid},\sigma}$ and $w_{\mathrm{hole},\sigma}$, is what the
-reduction licenses once the hole price can be supplied with a justified
-lower bound; that is the D2 question, and the cell is not admitted here.
+reduction licenses. It was not admitted on 2026-11-10, when the only source
+considered for the hole price was a structural lower bound, the D2 question.
 The reduction is checked on the two instances above and on a third by
 `machine/test_peel_prices.py` (an empirical aid, not a proof).
+
+**Hole-price cell (2026-11-28).** Dated hand derivation. Write
+$L_\sigma(C)$ for the set of $\sigma$-logicals of a state $C$: the vectors on
+$Q(C)$ that commute with every displayed row of the opposite sector and are
+not in the span of the displayed $\sigma$-rows. Let $C_q$ be the parent $C$
+with every displayed row through $q$ deleted, and $C'$ the child of the
+puncture. Put
+$$
+    A_\sigma = \{v \in L_\sigma(C) : v_q = 0\}
+$$
+and
+$$
+    H_\sigma = \{v \in L_\sigma(C_q) \setminus L_\sigma(C) : v_q = 0\}.
+$$
+The avoidance minimum $w_{\mathrm{avoid},\sigma}(q)$ is the least weight in
+$A_\sigma$ and the hole price $w_{\mathrm{hole},\sigma}(q)$ the least weight
+in $H_\sigma$, each $+\infty$ when its set is empty.
+
+*Claim.* $d_\sigma(C') = \min(w_{\mathrm{avoid},\sigma}(q),
+w_{\mathrm{hole},\sigma}(q))$, with $+\infty$ read as "no $\sigma$-logical".
+
+*Derivation.* No row of $C_q$ contains $q$, and the rows of $C'$ are those of
+$C_q$ on the namespace without $q$. So a vector $v$ with $v_q = 0$ is in
+$L_\sigma(C_q)$ exactly when its restriction is in $L_\sigma(C')$, and
+$d_\sigma(C')$ is the least weight of a $q$-free element of $L_\sigma(C_q)$.
+Deleting rows shrinks the span of the $\sigma$-rows and removes
+opposite-sector constraints, so $L_\sigma(C) \subseteq L_\sigma(C_q)$. The
+$q$-free elements of $L_\sigma(C_q)$ are therefore the disjoint union of
+$A_\sigma$ and $H_\sigma$, and the least weight over a union is the minimum
+of the two least weights. $\square$
+
+*Consumer rules.* Let $L$ be the parent's carried lower endpoint for sector
+$\sigma$, so $L \le d_\sigma(C)$, with $L = +\infty$ when the parent has no
+$\sigma$-logical.
+
+- $A_\sigma \subseteq L_\sigma(C)$, so
+  $w_{\mathrm{avoid},\sigma}(q) \ge d_\sigma(C) \ge L$. A supplied avoidance
+  minimum below $L$ contradicts a sound carry and is refused.
+- With both minima supplied, the interval is the point
+  $\min(w_{\mathrm{avoid},\sigma}, w_{\mathrm{hole},\sigma})$.
+- With the hole price alone,
+  $\min(L, w_{\mathrm{hole},\sigma}) \le d_\sigma(C') \le
+  w_{\mathrm{hole},\sigma}$, by the first bullet.
+- With the avoidance minimum alone, $d_\sigma(C') \le
+  w_{\mathrm{avoid},\sigma}$, and the lower endpoint stays $0$.
+- When $k' = 0$ the child has no logical in either sector, so both sets are
+  empty in both sectors and a finite supplied value is refused.
+- When $k' > 0$ the child has a logical in each sector, so each sector
+  distance is finite. Supplied values that give a sector the lower endpoint
+  $+\infty$ are refused.
+- The full distance is the minimum of the two sector distances, so its
+  endpoints are the minima of the sector endpoints, with the reset
+  $[0, +\infty)$ for an unpriced sector.
+
+Each bullet is sound under the hypothesis that the supplied values are the
+minima. The consumer checks their shape and never computes them. The cell
+moves no state, so well-formedness, determinism, and the structural rows of
+`E-PUNCTURE` are untouched. `machine/test_puncture_hole_price.py` compares
+the claim and each rule with an exhaustive oracle on 400 random states of at
+most five qubits. That is an empirical aid and proves nothing.
+
+The cell does not use the D2 lower bound and does not accept it. The
+four-term expression of `JUDGMENT_LAYER.md` §2f bounds a quantity of a
+punched surface-code patch and is not a hole price in the sense above.
 
 ## 4.30 — `E-EXTEND`: applicability, canonical mint, and the $k$ formula
 
@@ -3319,7 +3748,7 @@ endpoints are supplied only by witnesses that revalidate in the child (the
 ambiguity the §2.9 record's "no generic $k$ or distance formula" rows
 correctly refuse to admit a formula for).
 
-**Distance-loss cell (conditional, 2026-11-26, issue #677).** With
+**Distance-loss cell (conditional, 2026-11-26).** With
 $\Delta \ne \varnothing$ a consumer may supply, for one or both sectors
 $\tau$, a loss $\ell_\tau \in \mathbb{N}$ with an evidence reference,
 read as the hypothesis $d'_\tau \ge d_\tau - \ell_\tau$ about the exact
@@ -3447,9 +3876,14 @@ not have pulled it into the glued $Z$ span. When it is, the witness semantics
 of §2c give $d_Z(C)\le|u|=\min(d_Z(C_A),d_Z(C_B))$, and with the lower bound
 of the repair above, $d_Z(C)=\min(d_Z(C_A),d_Z(C_B))$ for that instance.
 Nothing beyond §2c and the repair is used. What the seam certificate adds is
-the guarantee of survival for a family (planar seams with equal move words)
-without exhibiting the witness; that guarantee is the Theorem 4 / claim 7.4
-hypothesis, and it stays a hypothesis here. The promotion accepted
+a claim of the planar source, that survival holds for a family (planar
+seams with equal move words), made without exhibiting the witness. The
+state model cannot check that claim, since move words and planarity are not
+state data, and the counterexample of §4.33 shows that equal move words
+alone do not imply survival; it is the Theorem 4 / claim 7.4 hypothesis and
+stays a hypothesis here. The consumer therefore takes no endpoint from it
+(`JUDGMENT_LAYER.md` §2e): the per-instance survival check of this
+paragraph is the only route to the upper half. The promotion accepted
 2026-11-10 therefore needs exactly a survival
 statement, which factor representatives remain logical across the seam, and
 that is the content the logical-witness field of
@@ -3457,10 +3891,10 @@ that is the content the logical-witness field of
 (`STATE_MODEL.md` §1, 2026-11-11; `E-GLUE` contract-index row moved to
 `transition-defined`). The consumer realizes the instance route:
 `DistanceLedger.glue` carries both factors' witnesses into the glued child
-and keeps those that revalidate there, so the $X$ and full upper endpoints,
-which the certificate never licenses, come from surviving factor witnesses,
-and a surviving minimum-weight $Z$ witness closes the $Z$ interval without
-the certificate's claim. A factor witness that meets a seam check of the
+and keeps those that revalidate there, so every upper endpoint, the $Z$
+sector's included, comes from surviving witnesses (the certificate licenses
+none), and a surviving minimum-weight $Z$ witness closes the $Z$ interval.
+A factor witness that meets a seam check of the
 opposite sector in an odd number of qubits, or that a seam row turns into a
 stabilizer, is dropped, which is why the factors' witnesses enter the child
 as candidates and never as current witnesses.
@@ -3532,11 +3966,12 @@ while the equality $d_Z(Q)=\min(d_A,d_B)$ remains conditional on
 `AdmissibleSeam` (the upper half), i.e. on survival of the factor
 representative (which the logical-witness field of `STATE_MODEL.md` §1
 carries). It is therefore not discharged by extraction alone; the certificate
-(equal move words) is the evidence the consumer records for the
-`AdmissibleSeam` hypothesis. The instance-wise route remains as
-the decidable per-instance check. The consumer's certificate-gated
-transport is unchanged in behavior; the certificate's role narrows from
-underwriting the equality to attesting admissibility of the seam. No Lean
+(equal move words) is recorded evidence for the family-level reading, not a
+check of `AdmissibleSeam` on the instance. The instance-wise route is the
+decidable per-instance check, and it is the only route by which the
+consumer sets the $Z$ upper endpoint (`JUDGMENT_LAYER.md` §2e): the
+certificate is still required for admission, attests admissibility of the
+seam, and sets no endpoint. No Lean
 statement changes in this extraction; the lower-endpoint, instance-wise
 equality, and class-pair parts of the extracted derivation are mechanized
 (`lean/CodeCalculus/ExactGlue.lean`,
@@ -3551,9 +3986,12 @@ in `Option Nat`; `admissibleSeam_exactDistance?_eq_min` and
 directly from `AdmissibleSeam` without `HasMinLogical` or `LogField`;
 `admissible_carriesMin_glueField` and `admissible_family_glueField_exact`
 bridge `AdmissibleSeam` to the §1a normalized transport `glueField`
-(`WitnessFields.lean`); and `glue_expr_sound_exact_of_admissible` /
-`glue_term_sound_exact_of_admissible` discharge the `hcert` equality premise
-of `Gate6Exact.lean` from `AdmissibleSeam` for $\sigma = Z$. **Recorded
+(`WitnessFields.lean`); and `glue_witness_closes_z_of_admissibleA` /
+`glue_witness_closes_z_of_admissibleB` show that a minimum-weight `Z`
+logical of the lighter factor, lifted into the child and validated there by
+`tightenWitness`, closes the `glueLedger` Z upper endpoint at the exact
+child distance under `AdmissibleSeam`, which is how the consumer reaches
+the instance-wise equality (§2e). **Recorded
 mechanization gap:** the geometric implication that identical
 planar move words `w(c_A) = w(c_B)` (§2e) imply `AdmissibleSeam` is not
 mechanized and is not derivable from the state model, for the reason given
@@ -3653,13 +4091,19 @@ Let $F_m$ be the transformer named in §2b/§2e for move $m$.
  only the two price equalities as hypotheses. The pre-admission refusal,
  everything resets, remains available as the opt-out mode `reset` in
  `machine/priced_calculus.py`.)
+ When $e_q$ lies in the span of the displayed $\tau$-rows, $F$ is the
+ identity on every interval (§4.61, 2026-12-03); soundness is §4.61's
+ Theorem 1, and the identity is monotone. The Lean transformer does not
+ cover this case.
 
 - **`E-PUNCTURE`.** $F$ resets every lower endpoint to $0$ and takes every
  upper endpoint from witnesses valid in the child. Soundness and
  monotonicity are the same as for the reset, using §4.29's two refutations
  (the unnamed-qubit increase $d_X\;1\!\to\!2$ and the deleted-row decrease
  $d_X\;3\!\to\!2$); §4.29 records the reduction to deletions followed by a
- free-qubit removal, whose price is the hole price, not admitted. ∎
+ free-qubit removal, whose price is the hole price. The conditional cell
+ that takes that price as a supplied input (§4.29, *Hole-price cell*,
+ 2026-11-28) is outside this derivation, which covers the unpriced reset. ∎
 
 - **`E-EXTEND`.** With $\Delta=\varnothing$, $F$ carries each lower
  endpoint and rebuilds each upper endpoint from child-valid witnesses only.
@@ -3675,10 +4119,9 @@ Let $F_m$ be the transformer named in §2b/§2e for move $m$.
 
 - **`E-GLUE`.** $F$ takes, in every sector and the full distance, the
  lower endpoint to be the minimum of the two factor ledgers' lower
- endpoints, and takes the Z-sector upper endpoint to be the minimum of the
- two factors' Z upper endpoints under an admissible seam certificate
- (§2e); the X and full upper endpoints are left to witnesses valid in the
- child. Soundness: the glued code is $C_A\oplus C_B$ with the seam checks
+ endpoints, and takes every upper endpoint, the Z sector's included, only
+ from witnesses valid in the child, the factors' witnesses among them once
+ revalidated there (§2e); the seam certificate sets no endpoint. Soundness: the glued code is $C_A\oplus C_B$ with the seam checks
  added (§4.30). Write $L_A^\sigma$ and $L_B^\sigma$ for the factor ledgers'
  lower endpoints in sector $\sigma$, and $L_A$ and $L_B$ for their
  full-distance lower endpoints. In each sector,
@@ -3692,15 +4135,19 @@ Let $F_m$ be the transformer named in §2b/§2e for move $m$.
  bullet stated before 2026-10-29, is false: with no seam checks the glued
  code is the direct sum, whose distance is the factor minimum (a free qubit,
  $d=1$, and the $[[4,2,2]]$ code give $d=1<2$; reproducer
- `Section431GlueStep` in `machine/test_review_228_claude.py`). Under an
- admissible certificate §2e certifies $d_Z(Q)=\min(d_A,d_B)$, and
- $\min(U_A^Z,U_B^Z)$ is an upper bound for that minimum. The X and full
- upper endpoints are justified by witnesses valid in the child.
- Monotonicity: the two minima are monotone in their inputs and the
- witness-based upper rule is monotone (§9.4). The equality
- $d_Z(Q)=\min(d_A,d_B)$ remains a hypothesis of the conditional cell
- (Theorem 4 / claim 7.4 of *composition-distance*), not a theorem of this
- section. ∎
+ `Section431GlueStep` in `machine/test_review_228_claude.py`). Every upper
+ endpoint is the weight of a support that validates as a logical of the
+ glued child in its sector (§2c), so it bounds that sector's distance with
+ no hypothesis; the full upper endpoint is the least sector upper endpoint
+ and bounds $d$. In particular the Z upper endpoint reaches
+ $\min(d_A,d_B)$ only when a minimum-weight factor $Z$ representative
+ revalidates, which is the instance-wise equality of §4.31; equal move
+ words do not imply that (§4.33 counterexample) and set no endpoint.
+ Monotonicity: the lower minimum is monotone in its inputs and the
+ witness-based upper rule is monotone (§9.4). The family-level equality
+ $d_Z(Q)=\min(d_A,d_B)$ for admissible seams remains a hypothesis of the
+ conditional cell (Theorem 4 / claim 7.4 of *composition-distance*), not a
+ theorem of this section, and the transformer's soundness does not use it. ∎
 
 By §8.5, any finite sequence of these transformers is sound whenever each
 step's transformer is. Hence `OBL-GATE6-CSS-EXTENSIONS` is discharged: every
@@ -3892,9 +4339,14 @@ setting that is not admitted. The shortest-path reduction sketched in
 not derived here, and no admitted cell depends on it. The §2e seam
 certificate's equality $d_Z(C) = \min(d_Z(C_A), d_Z(C_B))$ remains a cell
 hypothesis: by (ii) it asserts that a minimum-weight $Z$ class of the
-lighter factor survives the seam, which the certificate guarantees for
-planar seams with equal move words without exhibiting the class, and no
-planar model is part of this derivation. Evidence:
+lighter factor survives the seam. That survival for planar seams with equal
+move words is a claim of the planar source, made without exhibiting the
+class, which the state model cannot check: no planar model is part of this
+derivation, and the counterexample settled below (§4.31: an $X$ seam check on
+all four qubits of two one-row two-qubit factors) can be given equal move
+words. The consumer therefore sets no endpoint from the certificate and
+decides survival per instance by validating a factor representative in the
+child (`JUDGMENT_LAYER.md` §2e). Evidence:
 `machine/experiments/glue_class_pairs.py` enumerates the glued logicals of
 random glues (factors on two to five qubits, zero to three admissible seam
 checks), finds no re-exposed class, and its class-pair formula agreed with
@@ -4582,7 +5034,7 @@ span-membership checks and one phase check ($t = 0$) per displayed row.
  recovering branch 1 at $\pi/4$.)
  3. *Anticommuting generator at an angle $\neq \pi/4$.* Decided at every
  rational angle by Corollary 7.1 below, one test at the added row $s$
- (issue #572; *Angle domain* below). Its reading in a logical frame, where it becomes the source's
+ (*Angle domain* below). Its reading in a logical frame, where it becomes the source's
  eigenvalue condition, is Corollary 9.1; the logical action of an
  accepted gate and its addressability are Lemmas 10 and 11 and the
  definition after them.
@@ -4660,7 +5112,7 @@ $\{Z_3, Z_6\}$ is a nontrivial equal-syndrome family on $C'$ with
 $w_{\max} = 1 < 2$, matching the child's own weakened floor
 $\lceil d(C')/2 \rceil = \lceil 1/2 \rceil = 1$.
 
-**Frame-reading extension (issue #572, `stdCSS-3` / `v0.3.2`).** Dated hand derivation,
+**Frame-reading extension (`stdCSS-3` / `v0.3.2`).** Dated hand derivation,
 2026-11-26. Evidence, not a machine-checked proof. Lemmas 5–7 decide
 $\mathsf{preserves}_U$ from the display alone at every angle in the domain
 of the *Angle domain* paragraph below. Lemmas 8–11
@@ -5115,7 +5567,7 @@ them.
 `machine/test_gate_realization_rows.py` check Lemmas 1, 3, and 4 and the
 `C-ADD-CHECK` and `C-DELETE-CHECK` cells against a state-vector rotation
 oracle and an exact-distance oracle across the two named counterexamples and a
-seeded sweep (seed 452). For issue #572 the same files check Lemmas 6–11,
+seeded sweep (seed 452). For the frame-reading extension the same files check Lemmas 6–11,
 Corollaries 7.1, 9.1, and 10.1, the addressability test, and the
 counterexamples and carries above against state-vector oracles for
 frame-sector preservation, sector phase, conjugation image, and
@@ -5293,7 +5745,7 @@ Dated hand derivation and re-discharge audit, 2026-11-18. Evidence,
 not a machine-checked proof; Gates 2–7 remain unchecked and rung 7
 (`mechanized`) remains open.
 
-**Scope (updated 2026-11-25, issue #657).** The audit below originally
+**Scope (updated 2026-11-25).** The audit below originally
 covered the `stdCSS-3` inventory as it stood on 2026-11-18, and now also
 records every instance-contract obligation (`VERSIONING.md` §4.2) for the
 `v0.3.x` `stdCSS-3` inventory of [`VERSIONING.md`](VERSIONING.md) §5.2:
@@ -5303,7 +5755,9 @@ records every instance-contract obligation (`VERSIONING.md` §4.2) for the
 `L-PAIR-PARTITION` (§4.46), `PP-SCALE` (§4.47), nonabelian group inputs for
 `L-LIFTED`, `L-GROUP-ALGEBRA`, and `L-BALANCED` (§4.44), and the conditional
 constructor distance cells (`OBL-CONDITIONAL-CONSTRUCTOR-CELLS`, §4.45). No
-`discharged-through` value moves.
+`discharged-through` value moves. The `v0.3.2` fold (the
+frame-reading predicates of `JUDGMENT_LAYER.md` §2h, Rows C–F, and Row A's
+any-angle `C-ADD-CHECK` cell) is audited against every item below at §4.53.
 
 Per [`VERSIONING.md`](VERSIONING.md) §4, every release bump creates a
 **re-discharge obligation** for every metatheorem scoped to the operation set:
@@ -5329,8 +5783,9 @@ axis-3 additions), the calculus changed in four places:
  §4, §4.11); `E-PEEL` price cells (§4.28); heuristic statuses `probabilistic`
   and `certificate-checked` (`CLAIMS.md`); gate-realization
  rows $\mathsf{preserves}_U$ and $\omega$ weakening (§2h, §4.37);
- `A-QUOTIENT` monomial-quotient conditional slot (§2i;
- `A-QUOTIENT` remains `taxonomy-only`); and conditional family-level one-shot
+ `A-QUOTIENT` monomial-quotient conditional slot (§2i; `A-QUOTIENT`
+ was `taxonomy-only` at that date, and its CSS-preserving instance was admitted
+ 2026-11-27, §4.58); and conditional family-level one-shot
  level-map transport (§2j, §4.38; no single-state evaluation or
  operation ID).
 
@@ -5353,8 +5808,12 @@ that fragment through `stdCSS-3`:
  (`GraftWellFormedness.lean`) — covering the four non-rebase Gate 6 cells and
  `Command.cnotSwap` through the well-formedness premise their transitions
  carry (so for `Command.cnotSwap`, `wf_of_eval_all` restates `Eval.cnotSwap`'s
- `EncodingWellFormed s'` premise while I1–I5 preservation under invertible $U$
- stays hand-derived at §4.42) — and across all `StateExpr` constructors by
+ `EncodingWellFormed s'` premise, which `wf_cnotSwapState`
+ (`CnotWellFormedness.lean`) derives from the parent's
+ well-formedness and the invertibility of $U$ (§4.42); for `E-LOCAL-HADAMARD`
+ at $T = Q$ and $T = \varnothing$, `E-PUNCTURE`, and `E-PEEL` the premise is
+ derived from the parent's well-formedness in `Gate6WellFormedness.lean`)
+ — and across all `StateExpr` constructors by
  `wf_of_evalExpr` (`ExpandedSoundness.lean`). H-4 capacity restricts the domain
  of minting rules to states with enough unused identifiers; it never alters
  output invariants. `E-SPLIT` (separating deletion, admitted 2026-11-25)
@@ -5452,7 +5911,10 @@ that fragment through `stdCSS-3`:
  in the 70,000-name enumeration.
 9. **`OBL-PRESENTATION-CONJUGATION`** *(explicitly restricted to the five
  kernel primitives and `E-GRAFT`; discharged through `stdCSS-3` on that
- scope).* §4.25 proves transported-command congruence for all five kernel
+ scope. Restated 2026-11-27 by §4.56 as a law about commands, with the
+ relabeling after $m$ restricted to the child's namespace, on the four kernel
+ commands, `E-GRAFT`, `E-SPLIT`, and `P-RELABEL` with a permutation of $Q$;
+ `C-DIRECT-SUM` keeps the expression-level form).* §4.25 proves transported-command congruence for all five kernel
  operations and `E-GRAFT`. Because a qubit relabeling $\sigma$ leaves `used`
  untouched, the H-4 capacity premise is relabeling-invariant, so §4.25 stands
  unchanged. Explicitly restricted away from `P-REBASE`, the other five Gate 6
@@ -5484,15 +5946,17 @@ that fragment through `stdCSS-3`:
  §4.21–§4.22, §4.37, §4.39);
  - `E-GRAFT` and the five unary Gate 6 commands for structural/WF rows and
  $\mathsf{gen}_i$ (§4.11–§4.12, §4.21–§4.22, §4.26–§4.30);
- - `E-GLUE` and all seventeen admitted `stdCSS-3` expression constructors for
+ - `E-GLUE` and all twenty admitted `stdCSS-3` expression constructors for
  structural/WF rows, plus `E-GLUE`'s §4.31/§4.33 unpriced distance lower bound
- (§4.31, §4.33–§4.36, §4.41, §4.43–§4.47: `L-MAPPING-CONE` $n, k, \mathsf{wf}$;
+ (§4.31, §4.33–§4.36, §4.41, §4.43–§4.47, §4.50–§4.52: `L-MAPPING-CONE` $n, k, \mathsf{wf}$;
  `L-EMPTY` $n=0, k=0, \mathsf{wf}$; `L-FREE` $n=|Q|, k=|Q|, \mathsf{wf}$;
  `A-PULLBACK` $n, \mathsf{wf}$; `A-PUSHOUT` $n, \mathsf{wf}$; nonabelian group
  inputs for `L-LIFTED`, `L-GROUP-ALGEBRA`, `L-BALANCED` $n, \mathsf{wf}$ with
  no nonabelian `k` closed form; coset inputs for `L-LIFTED` $n, \mathsf{wf}$
  (§4.49, hand derivation only, outside every Lean `StateExpr` theorem); `L-PAIR-PARTITION` $n, \mathsf{wf}$; `PP-SCALE`
- $n, \mathsf{wf}$; constructors carry no automatic distance rule, §2g);
+ $n, \mathsf{wf}$; `L-BRUHAT` $n, \mathsf{wf}$; `L-MONOMIAL` $n, k = |\Gamma|,
+ \mathsf{wf}$; `L-BOOTSTRAP` $n, \mathsf{wf}$ (§4.50–§4.52, 2026-11-27);
+ constructors carry no automatic distance rule, §2g);
  - `C-COLUMN-CNOT` for structural/WF rows and $\mathsf{gen}_i$ support
  transport ($n' = n$, $k' = k$, $\mathsf{wf}$, and `genCnotSwap`, §4.42; the
  matrix-norm distance window of §2k stays conditional/interval-level outside
@@ -5512,9 +5976,7 @@ that fragment through `stdCSS-3`:
  is an existence record only (`taxonomy-only`); and (d) Lean mechanization
  over the full `stdCSS-3` inventory (including `Command.cnotSwap` — through
  the well-formedness premise `Eval.cnotSwap` carries, so `instCnotSwapWF`
- restates that premise via `wf_of_eval_all` and `eval_cnotSwap_k` relies on
- it, while I1–I5 preservation under invertible $U$ remains hand-derived at
- §4.42 and not mechanized — and every v0.3.x `StateExpr` constructor's
+ restates that premise via `wf_of_eval_all` and `eval_cnotSwap_k` uses the derivation `wf_cnotSwapState` and not that premise, while I1–I5 preservation under invertible $U$ (§4.42) is derived in Lean from the parent's well-formedness by `wf_cnotSwapState` (`CnotWellFormedness.lean`) — and every v0.3.x `StateExpr` constructor's
  structural carry rows) is in
  `lean/CodeCalculus/ExpandedSoundness.lean` (`ext_judgment_soundness_of_term`)
  and `lean/CodeCalculus/ColumnCnot.lean`; Gate 5 was ratified 2026-11-19.
@@ -5757,7 +6219,7 @@ In the Lean encoding (`lean/CodeCalculus/Eval.lean`, `ColumnCnot.lean`),
 invertibility under the single premise `cnotMatrix_ok`, so both malformed and
 singular matrices yield no derivation there.
 
-**Instance-contract obligations (`spec/VERSIONING.md` §4.2, issue #657).**
+**Instance-contract obligations (`spec/VERSIONING.md` §4.2).**
 - *Single-valuedness (`OBL-PRIMITIVE-DETERMINISM`):* For a fixed presented
   state $C$ and invertible matrix $U \in \mathrm{GL}(|Q|, 2)$, $U^{-1}$ and
   $U^{\mathsf{T}}$ are uniquely determined over $\mathbb{F}_2$; every
@@ -5789,10 +6251,7 @@ singular matrices yield no derivation there.
   `instCnotSwapWF` returns that premise through `wf_of_eval_all` (covering
   `Command.cnotSwap` through the well-formedness premise its transition
   carries — a premise restatement rather than a mechanized proof), and
-  `eval_cnotSwap_k` relies on that premise together with the unchanged qubit
-  and displayed-row counts; the theorem that an invertible column map $U$
-  preserves I1–I5 remains the hand derivation above and is not mechanized in
-  Lean. The matrix-norm distance windows of §2k remain conditional/interval
+  `eval_cnotSwap_k` uses the derivation `wf_cnotSwapState` and not that premise; the theorem that an invertible column map $U$ preserves I1–I5 is mechanized as `wf_cnotSwapState` (`lean/CodeCalculus/CnotWellFormedness.lean`), with the introduction lemma `eval_cnotSwap_of_wf`. The matrix-norm distance windows of §2k remain conditional/interval
   rules outside the unconditional L3 slice. $\square$
 
 ## 4.43 Nullary, base, and interface constructors: output well-formedness and parameters (`OBL-WELL-FORMEDNESS-PRESERVATION`)
@@ -6403,10 +6862,10 @@ state-well-formedness level by this section. ∎
 
 ## 4.48 `E-SPLIT`: separating deletion, derived judgments, conditional cell, and instance-contract audit
 
-Dated hand derivation, 2026-11-25 (following the maintainer decision on issue
-#546 admitting the separating deletion `split(Q_A; R)` at `transition-defined`
+Dated hand derivation, 2026-11-25 (following the maintainer decision
+admitting the separating deletion `split(Q_A; R)` at `transition-defined`
 and refusing the two-state projection; derives and records the normative
-counterpart of `design/E_SPLIT_PROPOSAL.md`). Evidence, not a proof-assistant
+counterpart of the `E-SPLIT` design proposal). Evidence, not a proof-assistant
 certificate by itself; mechanized counterparts in `lean/CodeCalculus/`
 (`Term.lean`, `Eval.lean`, `SplitCommand.lean`, `Soundness.lean`,
 `Transport.lean`, `SeamChains.lean`, `ExpandedSoundness.lean`,
@@ -6718,7 +7177,7 @@ re-discharge obligation:
 
 ## 4.49 Coset inputs for `L-LIFTED` (`OBL-COSET-LIFT-INPUTS`, `OBL-WELL-FORMEDNESS-PRESERVATION`)
 
-Dated hand derivation, 2026-11-26 (issue #675). This is evidence, not a
+Dated hand derivation, 2026-11-26. This is evidence, not a
 machine-checked proof: the derivation has no Lean counterpart yet. It covers
 the optional subgroup argument of `lift_G(A, B)` (§2 card).
 
@@ -6844,6 +7303,1783 @@ even, 40 random normalizer-supported inputs, $H = G$ against `hgp`, and the
 malformed cases. These tests are evidence about the transcription, not
 confirmation of the derivation. ∎
 
+## 4.50 `L-BRUHAT`: output well-formedness and parameters (`OBL-BRUHAT-MONOMIAL-BOOTSTRAP`, `OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27. Evidence, not a
+machine-checked proof. It covers `bruhat(M; w₁, …, w_r; p)` (§2 card).
+
+**Classical facts cited.** Three facts about a Coxeter system $(W, S)$ are
+used, each with its citation:
+
+- (F1) *Weyl group and the descent criterion.* Fix a realization of the
+  generalized Cartan matrix $A$, singular or not. Its Weyl group is the
+  Coxeter group whose labels are read from $a_{ij} a_{ji} = 0, 1, 2, 3, \ge 4$
+  as $m_{ij} = 2, 3, 4, 6, \infty$. For $u$ in it, $\ell(s_i u) < \ell(u)$ iff
+  $u^{-1}(\alpha_i)$ is a negative root. A real root and its coroot have the
+  same sign (Kac, *Infinite dimensional Lie algebras*, 3rd ed., §3.10–§3.13
+  and §5.1). Only these statements are used. In particular, injectivity of
+  $u \mapsto u(\varrho)$ on the realization is **not** used. That
+  realization has dimension $2\rho - \mathrm{rank}\,A$, which exceeds $\rho$
+  when $A$ is singular, as it is for every affine type.
+- (F2) *Subword property and strong exchange.* For a reduced word of $w$,
+  $[e, w]$ is the set of products of its subwords, and $u \lessdot w$ iff
+  $u$ is the product of the word with one letter deleted and
+  $\ell(u) = \ell(w) - 1$ (Björner and Brenti, *Combinatorics of Coxeter
+  Groups*, GTM 231, §2.2 for the subword property and §1.4 for strong
+  exchange).
+- (F3) *Thinness.* Every Bruhat interval of length 2 has exactly two
+  elements strictly between its ends (Björner and Brenti, §2.7).
+
+These are classical citations held in this repository, so under FD7 rule B
+the derivation below is `established` relative to them. It does not re-prove
+them.
+
+**The $\rho$ coordinates determine the element.** Let
+$\pi(\lambda) = (\langle \lambda, \alpha_j^\vee \rangle)_{j}$, and choose
+$\varrho$ in the realization with $\pi(\varrho) = (1, \dots, 1)$. Such a
+$\varrho$ exists because the simple coroots are linearly independent. The
+card's weight of $u$ is $\pi(u(\varrho))$, for three reasons:
+
+1. *The coordinates transform among themselves.* Since
+   $s_i \lambda = \lambda - \langle \lambda, \alpha_i^\vee \rangle \alpha_i$
+   and $\langle \alpha_i, \alpha_j^\vee \rangle = a_{ji}$, we get
+   $\pi(s_i \lambda)_j = \pi(\lambda)_j - \pi(\lambda)_i\, a_{ji}$. That is the
+   card's formula, and it reads only $\pi(\lambda)$. So the card's integer
+   computation from $(1, \dots, 1)$ yields $\pi(u(\varrho))$ exactly, with no
+   choice of realization.
+2. *The signs are the descents.* We have
+   $\pi(u(\varrho))_i = \langle \varrho, u^{-1}(\alpha_i^\vee) \rangle$, and
+   $u^{-1}(\alpha_i^\vee)$ is a real coroot: a nonzero integer combination of
+   simple coroots, with coefficients all of one sign. So this coordinate is
+   nonzero, and its sign is that of $u^{-1}(\alpha_i)$. By (F1) it is negative
+   iff $\ell(s_i u) < \ell(u)$.
+3. *Descent recovers the element.* The card's descent procedure reads
+   $\pi(u(\varrho))$ only. It applies $s_i$ for the least $i$ with a negative
+   coordinate, updating the coordinates by step 1. By step 2, each step
+   lowers the length by one. It stops when every coordinate is positive,
+   that is, when no left descent remains, and only the identity has none. So
+   it records $u = s_{i_1} \cdots s_{i_\ell}$ with $\ell = \ell(u)$: a reduced
+   word computed from $\pi(u(\varrho))$ alone.
+
+Hence $u \mapsto \pi(u(\varrho))$ is injective for every admitted Coxeter
+matrix, singular or not. This short argument is derived here, from (F1) only.
+
+**Reducedness and covers.** A supplied word is reduced iff its descent
+word is as long as it is, which is the typing check. By (F2), $D$ is the set
+of subword products, and every cover $b \lessdot c$ with $c \in D$ is
+obtained by deleting one letter from the descent word of $c$. Then $b \in D$,
+since $D$ is down-closed. The lower-cover sets that the card reads are
+therefore those of the Bruhat order restricted to $D$.
+
+**Pairwise even overlap.** Fix an $X$-row $a \in D_{p-1}$ and a $Z$-row
+$c \in D_{p+1}$. Their common qubits are the $b \in D_p$ with
+$a \lessdot b \lessdot c$. If $a \not< c$ there is none. Otherwise $[a, c]$
+has length 2, and by (F3) it has exactly two middle elements. Both lie in $D$,
+since they lie below $c \in D$. So the overlap is $0$ or $2$, which is even.
+The natural rows have pairwise even cross-sector overlap, and the retained
+display of §4.34 is a well-formed state on the fresh namespace
+(`OBL-WELL-FORMEDNESS-PRESERVATION` for this constructor).
+
+**Parameters.** $n = |D_p|$, exactly, by the label layout. $k$ is the rank
+bookkeeping of the display, with no closed form claimed. By the classical fact
+that a single Bruhat interval is the face poset of a regular CW sphere
+(`proposed (classical)`), a single interval gives $k = 0$ in its middle
+degrees, so logical qubits need a union. No distance rule is attached, and a
+distance enters only through §4.45 sourced bounds or validated witnesses. The
+source's weight-reduction method acts on a finished code and is not part of
+this constructor.
+
+**Single-valuedness.** Every choice is fixed by the inputs. The weights, the
+descent words and the cover sets are computed by the procedure above, and the
+elements of each rank are ordered by weight, which by (F1) does not depend on
+the supplied words. Two choices of reduced words for the same generators give
+the same state. The natural rows are listed in the fixed order of the card,
+and the retained display and the canonical mint are those of §4.34
+(`OBL-PRIMITIVE-DETERMINISM`). An expression constructor reads no state, so it
+reads no `steps`.
+
+**Lean.** `StateExpr.bruhat`, `EvalExpr.bruhat`, the state update
+`bruhatState` (`Constructors.lean`), `evalExpr_bruhat_wf` and
+`evalExpr_bruhat_n` (`ConstructorAssembly.lean`), and the kernel-checked
+instances `bruhat_s3_union` and `bruhat_affine_a1`
+(`ConstructorInstances.lean`). The rule carries the commutation of the natural
+rows as a premise (`naturalCommuteBool`), and well-formedness is proved from
+it. The implication from (F3) to commutation, the derivation above, is not
+mechanized.
+
+**Machine evidence.** `bruhat_code` in `machine/constructors.py`, with tests
+in `machine/test_gate7_constructors.py` (`BruhatTests`). The tests check the
+Mahonian rank sizes of $S_4$, thinness on $S_4$, $k = 0$ in every middle
+degree of the full intervals of $A_3$, $B_2$, $G_2$ and the affine
+$\tilde A_1$, and every one of the 276 down-closed unions of two lower
+intervals of $S_4$, of which 26 have $k > 0$ with both sectors present. On
+the affine types $\tilde A_1$, $\tilde A_2$, $\tilde C_2$ and $\tilde G_2$,
+whose Cartan matrices are singular, they check that the weight encoding
+separates exactly the elements that the root-lattice action separates, for
+every element of length at most 6. They are evidence about the transcription,
+not confirmation. ∎
+
+## 4.51 `L-MONOMIAL`: output well-formedness, $n$ and $k$ (`OBL-BRUHAT-MONOMIAL-BOOTSTRAP`, `OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27. Evidence, not a
+machine-checked proof. It covers `monomial(m; Δ; Γ)` (§2 card), the quantum
+code $\mathcal Q(\Delta, \Gamma)$ of Wills, arXiv 2608.24000, section
+*Classical to Quantum Codes*. There the $X$-stabilizer space is $C(\Delta)$
+shortened at $\Gamma$, and the $Z$-stabilizer space is the dual of $C(\Delta)$
+punctured at $\Gamma$.
+
+**Two facts.** For $A \subseteq [m]$, $\mathrm{ev}(x^A)$ is supported on the
+up-set $\{V : A \subseteq V\}$, of size $2^{m - |A|}$. Also
+$\mathrm{ev}(x^A) * \mathrm{ev}(x^B) = \mathrm{ev}(x^{A \cup B})$. Both follow
+directly from $x^A(V) = 1 \iff A \subseteq V$.
+
+**The rows vanish on $\Gamma$.** Let $A \notin \Gamma$. If some
+$V \in \Gamma$ had $A \subseteq V$, then $A \in \Gamma$, because $\Gamma$ is
+a downset. So $\mathrm{ev}(x^A)$ is zero on $\Gamma$, and restricting it to the
+qubits loses no support.
+
+**Pairwise even overlap.** Let $A \in \Delta \setminus \Gamma$ and
+$B \in \Delta^\perp \setminus \Gamma$. By the definition of $\Delta^\perp$,
+$A \cup B \ne [m]$. The overlap of the two rows on the qubits is
+$|\{V \supseteq A \cup B\}| - |\{V \in \Gamma : V \supseteq A \cup B\}|$. The
+second term is $0$, because $A \cup B \supseteq A \notin \Gamma$. The first is
+$2^{m - |A \cup B|}$, which is even because $|A \cup B| < m$. So the natural
+rows have pairwise even cross-sector overlap, and the display is a
+well-formed state (`OBL-WELL-FORMEDNESS-PRESERVATION`).
+
+**Independence, $n$ and $k$.** The monomials are linearly independent
+functions on $\mathbb{F}_2^m$. A combination of the restricted rows that
+vanishes on the qubits also vanishes on $\Gamma$, by the previous paragraph,
+so it vanishes everywhere and is trivial. So the $X$-rows are independent and
+so are the $Z$-rows, and the retained display drops none. With
+$\Gamma \subseteq \Delta \subseteq \Delta^\perp$ and
+$|\Delta^\perp| = 2^m - |\Delta|$ (Wills, Lemma *Dual of Decreasing Monomial
+Codes*; classically Bardet et al., Proposition 6), we get
+$\mathrm{rank}\, X = |\Delta| - |\Gamma|$ and
+$\mathrm{rank}\, Z = 2^m - |\Delta| - |\Gamma|$. With $n = 2^m - |\Gamma|$ this
+gives
+
+$$
+k = n - \mathrm{rank}\, X - \mathrm{rank}\, Z = |\Gamma|,
+$$
+
+exactly. This is an exact structural cell computed from the typed inputs. It
+agrees with the rank bookkeeping of the display, which the consumer computes
+anyway.
+
+**Distance.** The source states
+$d = d_Z = \min_{A \in \Delta^\perp} |\{V \subseteq [m] \setminus A : V \notin
+\Gamma\}|$ (Wills, Proposition *downsets to quantum code*). That derivation is
+not reproduced here, so it is **not** a cell. A user may supply the value as a
+sourced lower bound (§2g, `OBL-PRICED-INPUT-SEMANTICS`), which the consumer
+records and does not check. The source's witness
+$\prod_{i \in A}(1 + x_i)$ restricted to the qubits is a $Z$-type candidate
+that the consumer validates in the constructed state before it sets an upper
+endpoint (`lift_monomial_witnesses`). The machine tests compare the closed
+form with the exact-distance oracle on random small instances. That is
+evidence for the transcription, never a proof of the formula.
+
+**Single-valuedness.** The downsets are the closures of the supplied
+generators. The points, the rows and their order are fixed by the bitmask
+order, and the retained display and the canonical mint are those of §4.34
+(`OBL-PRIMITIVE-DETERMINISM`). No `steps` is read.
+
+**Lean.** `StateExpr.monomial`, `EvalExpr.monomial`, `monomialState`,
+`evalExpr_monomial_wf`, `evalExpr_monomial_n`, and the instance `monomial_m3`.
+As for `L-BRUHAT`, the rule carries commutation as a premise. The implication
+above is not mechanized, and neither is the closed form of $k$.
+
+**Machine evidence.** `monomial_code`, `monomial_distance_formula` and
+`lift_monomial_witnesses` in `machine/constructors.py`, with tests in
+`machine/test_gate7_constructors.py` (`MonomialTests`). ∎
+
+## 4.52 `L-BOOTSTRAP`: the bootstrap equation and output well-formedness (`OBL-BRUHAT-MONOMIAL-BOOTSTRAP`, `OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27. Evidence, not a
+machine-checked proof. It covers `bootstrap(H₁, …, H_p; q, w; sols)` (§2
+card), the $(p, q, w)$ quantum bootstrap product of Li, arXiv 2601.22363, with
+the solutions of the bootstrap equation supplied as typed input.
+
+**The operator algebra.** On the tensor complex, $\delta^i$ acts on factor
+$i$ only. So $\delta^i \delta^j = \delta^j \delta^i$, and
+$\delta^i \delta^i = 0$, because after one application factor $i$ is in
+$C^{(i)}_0$, where $\delta^i$ is zero. Hence $T \mapsto \delta^T$ extends to an
+action of $\mathcal A = \mathbb{F}_2[\delta_1, \dots, \delta_p]/(\delta_i^2)$,
+and $\delta^T \delta^U = \delta^{T \cup U}$ when $T \cap U = \varnothing$, and
+$0$ otherwise.
+
+**The bootstrap equation gives $\partial_1 \partial_2^l = 0$.** On the
+component $I = I_l$, $\partial_2^l = \sum_{U \in P_l} \delta^U$ maps into the
+components $I \setminus U$. A term $\delta^T$ of $\partial_1$ is nonzero on
+$I \setminus U$ only when $T \subseteq I \setminus U$. So on $C_I$,
+
+$$
+\partial_1 \partial_2^l = \sum_{U \in P_l} \sum_{\substack{T \subseteq I \setminus U\\ |T| = q - w}} \delta^{T \cup U}
+= \bigl(R_I[\partial_1] \cdot \textstyle\sum_{U \in P_l} \delta^U\bigr)(\delta),
+$$
+
+the product computed in $\mathcal A$ and then applied. The bootstrap equation
+says that this product is $0$ in $\mathcal A$, so every $\delta^V$ occurs an
+even number of times and the operator is $0$.
+
+**Pairwise even overlap.** The overlap parity of the $X$-row of a basis vector
+$y \in C_w$ and the $Z$-row of a basis vector $z \in C_{I_l}$ is the
+$(y, z)$ entry of $\partial_1 \partial_2^l$ over $\mathbb{F}_2$. By the
+previous paragraph that entry is $0$. So the natural rows have pairwise even
+cross-sector overlap, and the display is a well-formed state
+(`OBL-WELL-FORMEDNESS-PRESERVATION`). The equation is sufficient, not
+necessary: an operator can vanish when some $H_i$ is zero, even though the
+polynomial does not. The card keeps the equation as the premise, as in the
+source.
+
+**Parameters.** $n = \dim C_q = \sum_{|S| = q} \prod_{i \in S} n_i
+\prod_{i \notin S} m_i$, exactly, by the label layout. $k$ is the rank
+bookkeeping of the display. The source states no general formula for $k$ or
+$d$, and none is claimed. No distance rule is attached.
+
+**Special cases (evidence, not cells).** With $p = 2$, $(q, w) = (1, 0)$ and
+the single solution $(\{0, 1\}, \{\{0\}, \{1\}\})$, the evaluation is the
+hypergraph product `hgp(H₁, H₂ᵀ)` up to a relabeling of qubits and rows. The
+tensor complex orients every factor alike, while `L-HGP` transposes its
+second factor. The tests check $n$ and $k$ against `L-HGP` on random inputs,
+the X-cube code ($k = 6L - 3$ for $(3, 2, 0)$ on three cyclic repetition codes
+with two independent solutions), and the 4D toric code ($k = 6$ for $(4, 2, 1)$
+with the four degree-1 solutions). The X-cube and 4D-toric values are
+`proposed (classical)`.
+
+**Single-valuedness.** The basis order and the row order are fixed by the
+card. Duplicate solutions only add rows that the retained display drops. The
+retained display and the canonical mint are those of §4.34
+(`OBL-PRIMITIVE-DETERMINISM`). No `steps` is read.
+
+**Factorization.** This is not an alias of `A-PRODUCT`. The admitted
+`product(e_A, e_B)` is the CSS tensor product of two presented states, while
+the $Z$-checks here come from solutions of the bootstrap equation, which are in
+general not a tensor product of the inputs' checks.
+
+**Lean.** `StateExpr.bootstrap`, `EvalExpr.bootstrap`, whose premises include
+the equation (`bootEquation`) and commutation, `bootState`,
+`evalExpr_bootstrap_wf`, `evalExpr_bootstrap_n`, and the instance
+`bootstrap_hgp_210`. The implication from the equation to commutation is not
+mechanized.
+
+**Machine evidence.** `bootstrap_code` in `machine/constructors.py`, with
+tests in `machine/test_gate7_constructors.py` (`BootstrapTests`). ∎
+
+**Instance-contract audit for §4.50–§4.52 (`VERSIONING.md` §4.2).** Each of
+`L-BRUHAT`, `L-MONOMIAL` and `L-BOOTSTRAP` is a new expression constructor of
+the existing form (§4.1, inventory, patch level).
+
+1. *Taxonomy ID, production, update-ownership row.* The IDs exist
+   (`TAXONOMY.md` §3.8a). The productions are in `TERM_LANGUAGE.md` §1, and
+   the update-ownership rows are in `STATE_MODEL.md` §4, transcribed in
+   `machine/state.json`.
+2. *Card and well-formedness:* the §2 cards and §4.50–§4.52
+   (`OBL-WELL-FORMEDNESS-PRESERVATION`).
+3. *Single-valuedness:* as above (`OBL-PRIMITIVE-DETERMINISM`). Not
+   applicable: `OBL-SKIP-IDENTITY`, since these are not commands.
+4. *Structural carry cells and `OBL-JUDGMENT-SOUNDNESS` rows.* $n$ is exact
+   for all three. $k$ is exact for `L-MONOMIAL` ($|\Gamma|$) and is the rank
+   bookkeeping of the display for the other two. $w$, $\kappa$ and $r$ are
+   recomputed over the constructed display, and the layout cell is the
+   constructor row of `JUDGMENT_LAYER.md` §2d.5. Distance has no automatic
+   cell. The $n$ rows are mechanized (`instBruhatN`, `instMonomialN`,
+   `instBootstrapN` in `ExpandedSoundness.lean`).
+5. *Cell:* not applicable. These are not cells.
+6. *Fragment-restricted metatheorems.* The three productions are
+   `StateExpr` constructors, so `evalExpr_unique`, `wf_of_evalExpr` and
+   `ext_judgment_soundness_of_term` cover them by their new cases. They lie
+   outside the fragments of `OBL-ORDER-INDEPENDENT-DELETION`,
+   `OBL-CROSS-SECTOR-PERMUTATION`, `OBL-FIXED-NAMESPACE-REACHABILITY`,
+   `OBL-PRESENTATION-CONJUGATION`, `OBL-DERIVED-TERM-FACTORIZATION`,
+   `OBL-JUDGMENT-TRANSPORT` and `OBL-PRICED-INTERVAL-SOUNDNESS`, as every
+   expression constructor does.
+
+## 4.53 Metatheorem re-discharge against the frame-reading gate predicates (§2h Rows C–F)
+
+Dated hand-derivation audit, 2026-11-27. Evidence, not a
+machine-checked proof; rung 7 (`mechanized`) stays open for every cell
+audited here.
+
+**What is audited.** The fold of the frame-reading predicates into `stdCSS-3` / `v0.3.2`
+([`VERSIONING.md`](VERSIONING.md) §5.3) added two things that no §4.40
+disposition named: the frame-reading predicates
+$\mathsf{preserves}_U(C\mid F)$, $\mathsf{phase}_U(C\mid F)=z$,
+$\mathsf{image}_U(C;e)\equiv P$, and $\mathsf{addresses}_U(C;F,A)$
+([`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2h, Rows C–F), and the any-angle
+`C-ADD-CHECK` cell of Row A (§4.37, Corollary 7.1), which replaced a
+`not yet defined` branch. Both are axis-3 assertion-language additions. Each
+reads a gate $U$ and, for Rows C–F, a frame $F$ supplied as a parameter of
+the predicate. Neither adds a state field, an equality clause, an invariant,
+a grammar production, a transition, an `Eval` premise, or a taxonomy
+identifier, and neither modifies $C$, a distance interval, or the frame
+(§4.37, last paragraph of *Carry derivations for Rows C–F*).
+
+**The rules in scope.** The L3 rules these additions contribute are of two
+kinds.
+
+- *At-state rules.* At a well-formed CSS state, the predicate is decided by
+  the test of Lemma 7 (Row A), Lemma 9 (Row C), Lemma 10 (Row D), Lemma 11
+  (Row E), or Lemma 7 with case 2 of Lemma 11 (Row F), for rational angles
+  $\theta_j\in\pi\mathbb{Q}$. Frame consistency (F1, F2), the premise of
+  Rows C and D, is decided by the elimination of Lemma 8; well-formedness of
+  the frame (W1, W2), the premise of Rows E and F, is decided as in
+  [`STATE_MODEL.md`](STATE_MODEL.md) §1a.
+- *Carry rules.* The positive cells of the §2h transition tables: Row A at
+  `C-SKIP`, at `C-ADD-CHECK` by Corollary 7.1, at `C-DIRECT-SUM` with the gate
+  supported on one summand, and by composition at `C-SEQUENCE`; Rows C–F at
+  `C-SKIP`, at `C-DIRECT-SUM` with $F_1\oplus F_2$ and $A\subseteq F_1$, at
+  `C-ADD-CHECK` in case 3 of §4.37 (Row C iff Corollary 9.1, Row D with the
+  same $z$), Row E for every kept entry, Row F iff Corollary 7.1, and by
+  composition at `C-SEQUENCE`.
+
+Cells recorded as `[false]` (`C-DELETE-CHECK`; `C-ADD-CHECK` case 2),
+`not yet defined` (`C-ADD-CHECK` case 1; every decision at an irrational
+angle), or `open` (the conjugation image for a target other than $\pm f_e$
+away from $\pi/4$) contribute no rule. `E-GRAFT`, the Gate 6 transitions
+(including `E-SPLIT` and split-subset `E-LOCAL-HADAMARD`), `E-GLUE`,
+`C-COLUMN-CNOT`, and the expression constructors carry no positive cell for
+Row A or Rows C–F (§2h, *Scope of Row A*; §2k records none), so they
+contribute no carry rule either. At their outputs, as at any well-formed CSS
+state, only the at-state rules apply.
+
+**Audit.** Numbering follows §4.40.
+
+1. **`OBL-WELL-FORMEDNESS-PRESERVATION`** *(unaffected).* The additions
+   define no transition, so no output state exists whose invariants need
+   checking. §4.40 item 1 stands.
+2. **`OBL-PRIMITIVE-DETERMINISM`** *(unaffected).* No transition, constructor,
+   or `Eval` rule is added or changed, and the frame is not an input of
+   `Eval`. §4.40 item 2 stands, with its restriction.
+3. **`OBL-SKIP-IDENTITY`** *(unaffected).* The predicates read $Q$, the
+   displayed rows, the gate, and the frame. None reads `steps`
+   ([`STATE_MODEL.md`](STATE_MODEL.md) §5). §4.6 holds verbatim.
+4. **`OBL-SEQUENCE-ASSOCIATIVITY`** *(unaffected).* The proof is parametric
+   in the command language, and the command language is unchanged.
+5. **`OBL-DIRECT-SUM-LAWS`** *(discharged through `stdCSS-3`, extended to Rows
+   C–F).* The laws are literal equalities $\equiv$ of states. Every predicate
+   of Rows A and C–F is a function of the state through $\mathcal{S}(C)$ and
+   $\mathcal{V}(C)$ (carrier `span`), so $\equiv$-equal states give equal
+   verdicts. A frame enters only through the set of its entries: the list
+   order breaks ties in the transport ([`STATE_MODEL.md`](STATE_MODEL.md)
+   §1a) and is read by no predicate. So $F_1\oplus F_2$ and $F_2\oplus F_1$
+   give equal verdicts on $C_1\oplus C_2\equiv C_2\oplus C_1$. The
+   relabeling clause of §4.40 item 5 extends as follows. Let $\sigma$ be a
+   permitted qubit relabeling and $P_\sigma$ the induced permutation unitary.
+   Write $\sigma P=P_\sigma PP_\sigma^\dagger$ for a Pauli operator, $\sigma U$
+   for the gate with generators $\sigma G_j$ and the same signs and angles
+   (so $\sigma U=P_\sigma UP_\sigma^\dagger$), and $\sigma F$ for the frame
+   with entries $(\sigma v_e,\sigma_e,\varepsilon_e)$. Then
+   $\mathcal{S}(\sigma C)=\sigma\mathcal{S}(C)$,
+   $\mathcal{V}(\sigma C)=P_\sigma\mathcal{V}(C)$,
+   $\mathcal{V}_{\sigma F}(\sigma C)=P_\sigma\mathcal{V}_F(C)$, and W1, W2,
+   F1, and F2 are invariant, because $\sigma$ preserves overlaps and spans.
+   Hence $(\sigma U)\mathcal{V}_{\sigma F}(\sigma C)=P_\sigma U\mathcal{V}_F(C)$,
+   which lies in $P_\sigma\mathcal{V}(C)$ iff $U\mathcal{V}_F(C)\subseteq\mathcal{V}(C)$
+   (Row C). $(\sigma U)P_\sigma\psi=P_\sigma U\psi$ gives Row D with the same
+   $z$. $(\sigma U)^\dagger(\sigma f_e)(\sigma U)=\sigma(U^\dagger f_eU)$ gives
+   Row E with target $\sigma P$. Row F is Row A with Row E. So every verdict
+   of Rows A and C–F is invariant under simultaneous relabeling of the state,
+   the gate, the frame, and the target. $\square$
+6. **`OBL-ORDER-INDEPENDENT-DELETION`** *(unaffected).* Its fragment is pure
+   deletion batches. Rows A and C–F carry no positive cell across
+   `C-DELETE-CHECK`, so the annotation-transport clause transports none of
+   them, and at the final state the at-state rules read only that state,
+   which the state-level part shows is order-independent.
+7. **`OBL-CROSS-SECTOR-PERMUTATION`**, 8. **`OBL-FIXED-NAMESPACE-REACHABILITY`**,
+   9. **`OBL-PRESENTATION-CONJUGATION`**, and 10.
+   **`OBL-DERIVED-TERM-FACTORIZATION`** *(unaffected).* Each is a statement
+   about `Eval` on its restricted fragment. No transition, premise, or
+   minting rule changed, so §4.40 items 7–10 stand verbatim.
+11. **`OBL-CERTIFICATE-PATH-KEYING`** *(unaffected).* The additions add no
+    certificate variant and no `certificate-checked` judgment. Their verdicts
+    are `proved` cells decided by exact rational arithmetic (§4.37, *Angle
+    domain*). The frame is a predicate parameter, like the gate, and not a
+    certificate.
+12. **`OBL-JUDGMENT-SOUNDNESS`** *(discharged by hand derivation through
+    `stdCSS-3`, extended to Row A's any-angle cell and Rows C–F; not
+    mechanized).* Every rule in scope derives only true judgments.
+    - *At-state rules.* Each test is an equivalence: Lemma 7 for Row A,
+      Lemma 9 for Row C, Lemma 10 for Row D, Lemma 11 (cases 1 and 2) for
+      Row E, and Lemma 7 with case 2 of Lemma 11 for Row F (*Addressability*,
+      §4.37). Each rests on Lemmas 5, 6, and 8. Lemma 8 also justifies the
+      consistency premise.
+    - *`C-SKIP`.* The state and the frame are unchanged.
+    - *`C-ADD-CHECK`.* Row A by Corollary 7.1. Row C in case 3 by
+      Corollary 9.1. Row D in case 3 because
+      $\mathcal{V}_{F'}(C')\subseteq\mathcal{V}_F(C)$ and a scalar restricts
+      to a subspace. Row E for kept entries because
+      $\mathcal{V}(C')\subseteq\mathcal{V}(C)$, with the transported frame
+      well formed on $C'$ (`STATE_MODEL.md` §1a, transport property 1).
+      Row F from Row A's cell and Row E.
+    - *`C-DIRECT-SUM`.* The tensor factorization of §4.37
+      (*Carry derivations for Rows C–F*).
+    - *`C-SEQUENCE`.* By composition of the step cells, with the frame
+      carried by the transport of §1a.
+
+    The rules that §4.40 item 12 already covered are unchanged. *Explicit
+    restrictions:* no rule exists at irrational angles, for the conjugation
+    image of a target other than $\pm f_e$ away from $\pi/4$, at a child on
+    which the transported frame is not consistent (Rows C and D), or as a
+    carry across `C-DELETE-CHECK`, `E-GRAFT`, the Gate 6 transitions,
+    `E-GLUE`, `C-COLUMN-CNOT`, or an expression constructor. No Lean
+    statement covers Row A or Rows C–F: `ExtDerives` has no rule for them,
+    so `ext_judgment_soundness_of_term` does not reach them.
+13. **`OBL-JUDGMENT-TRANSPORT`** *(discharged through `stdCSS-3` for
+    single-state command sequences, extended to Rows C–F; explicitly
+    restricted).* The positive half composes Row A and Rows C–F along a chain
+    of `C-SKIP` and `C-ADD-CHECK` steps under `C-SEQUENCE`. The frame is
+    carried step by step by the §1a transport. A Row C or Row D claim survives
+    a step only in case 3 of §4.37, and a Row E claim only for entries the
+    transport keeps. Seam composition of two chains is the `C-SEQUENCE` cell
+    at a shared seam state with a shared frame. `C-DIRECT-SUM` enters in
+    expression position only, as in §4.40 item 13. The `W13` half is
+    unaffected: Rows A and C–F add no generator-referencing claim and no
+    distance value. *Explicit restriction:* no Row A or Row C–F claim is
+    transported across `C-DELETE-CHECK`, `E-GRAFT`, a unary Gate 6 command
+    (including `E-SPLIT`), or `C-COLUMN-CNOT`. At the child of such a step
+    the predicate is re-decided by the at-state rules, never carried from the
+    parent.
+14. **`OBL-PRICED-INTERVAL-SOUNDNESS`** *(unaffected).* Rows A and C–F modify
+    no distance interval endpoint, and the consumer ledger does not carry the
+    frame (§2h). §4.40 item 14 stands.
+
+**Consequence.** Every §4.40 metatheorem disposition now names Row A's
+any-angle `C-ADD-CHECK` cell and Rows C–F. Each is either extended to them
+(items 5, 12, 13) or unaffected by them (the others). `discharged-through`
+`stdCSS-3`, the current ordinal, therefore reads on the whole `stdCSS-3` /
+`v0.3.2` inventory, with the restrictions of §4.40 and of this section. The
+no `discharged-through` value is assigned to the Gate 7 reachability results:
+the v0.3.2 statement `OBL-ELEMENTARY-COMPLETENESS` is false, and the distinct
+`OBL-ELEMENTARY-CODE-REACHABILITY` has no such value. This audit ratifies no gate, promotes no claim
+in the `AUTHORITY.md` §B4 sense, and mechanizes nothing. ∎
+
+## 4.54 `L-SHEAF`: output well-formedness and parameters (`OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27. Evidence, not a
+machine-checked proof of the cohomological reading. It covers `L-SHEAF`
+($\mathrm{sheaf}(X, F; i)$), admitted on this date as a `transition-defined`
+expression constructor (§2 card).
+
+**Setting.** Fix the typed inputs of the card: cells $c_0, \ldots, c_{m-1}$
+with dimensions and stalks $F(c_j) = \mathbb{F}_2^{s_j}$, face relations
+$(\sigma, \tau, F_{\sigma \to \tau})$ with $\dim \tau = \dim \sigma + 1$, and a
+degree $i$. Write $C^d$ for the cochain space and $\delta^d$ for the
+coboundary of the card ($\delta^{-1} = 0$ and $C^{-1} = 0$). The natural rows
+are the columns of $\delta^{i-1}$ ($X$) and the rows of $\delta^i$ ($Z$), all
+over the basis of $C^i$, so the natural check matrices are
+$H_X = (\delta^{i-1})^T$ and $H_Z = \delta^i$.
+
+**Orthogonality is the cochain condition.** For a basis vector $x$ of $C^{i-1}$
+and a basis vector $z$ of $C^{i+1}$, the overlap of the natural $X$-row $x$
+with the natural $Z$-row $z$ is, over $\mathbb{F}_2$,
+
+$$
+(H_X H_Z^T)[x, z]
+= \sum_{q} \delta^{i-1}[q, x]\, \delta^i[z, q]
+= (\delta^i \delta^{i-1})[z, x],
+$$
+
+the sum running over the basis vectors $q$ of $C^i$. Hence the natural rows of
+the two sectors have pairwise even overlap if and only if
+$\delta^i \delta^{i-1} = 0$, which is applicability (ii). The Lean rule
+`EvalExpr.sheaf` states the premise in the first form
+(`naturalCommuteBool`); by this identity it is the card's premise, not a
+weakening of it. (For a functorial sheaf on a regular cell complex the
+condition holds in every degree: each entry of $\delta^i \delta^{i-1}$ is a sum
+of $F_{\tau \to \rho} F_{\sigma \to \tau} = F_{\sigma \to \rho}$ over the
+$i$-cells $\tau$ strictly between $\sigma$ and $\rho$, of which there are
+exactly two. That is classical and is **not** used here: the constructor
+checks the condition on its input and reads nothing else of $F$, so an input
+that is not a sheaf but whose two coboundaries compose to zero is accepted, and
+a sheaf presented with an inconsistent restriction map is refused.)
+
+**Output well-formedness.** Every natural row is a subset of
+$Q = \{0, \ldots, \dim C^i - 1\}$. By the retained-display theorem of §4.34
+(`wf_constructedState`), the retained independent display with canonically
+minted identifiers from empty `used` satisfies I1–I5 and ambient containment
+whenever the natural rows of the two sectors have pairwise even overlap, which
+the previous paragraph reduces to applicability (ii)
+(`evalExpr_sheaf_wf` in `ConstructorAssembly.lean`).
+
+**Parameters.** $n = \dim C^i = \sum_{\dim c = i} s_c$ exactly
+(`evalExpr_sheaf_n`). The retained display spans the natural rows of each
+sector, so $\mathrm{rank}\, X = \mathrm{rank}\, H_X = \mathrm{rank}\, \delta^{i-1}$
+and $\mathrm{rank}\, Z = \mathrm{rank}\, \delta^i$, and
+
+$$
+k = \dim C^i - \mathrm{rank}\, \delta^{i-1} - \mathrm{rank}\, \delta^i
+= \dim \ker \delta^i - \dim \operatorname{im} \delta^{i-1}
+= \dim H^i(X; F),
+$$
+
+by rank–nullity for $\delta^i$ and $\operatorname{im} \delta^{i-1} \subseteq
+\ker \delta^i$ (the cochain condition). Lean mechanizes the rank bookkeeping
+(`evalExpr_sheaf_k`: $k$ is $n$ minus the ranks of the two natural-row masks);
+the identification with $\dim H^i$ is this hand step. $w$, $\kappa$, and $r$
+are recomputed over the constructed display (`JUDGMENT_LAYER.md` §2d.5, §2g).
+
+**Single-valuedness.** The state update is a function of the typed inputs: the
+basis order is fixed by the cell list, each coboundary entry is a sum over
+$\mathbb{F}_2$ and so independent of the order of the face relations, and the
+retained display and canonical mint make no choice. `evalExpr_unique` covers
+`StateExpr.sheaf` (`OBL-PRIMITIVE-DETERMINISM`).
+
+**Relation to `L-NESTED-CSS`.** When both coboundary matrices are nonempty,
+the natural rows are those of
+$\mathrm{nested}((\delta^{i-1})^T, \delta^i)$ in the same order, so the two
+evaluations agree row for row (`sheaf_torus2_eq_nested` checks one
+instance). `L-SHEAF` adds the input type and the reading $k = \dim H^i$, not
+a new class of codes.
+
+**Distance cells.** No constructor computes a distance; the ledger starts at
+$[0, +\infty)$ per `JUDGMENT_LAYER.md` §2g. A systolic or expansion bound for a
+sheaf code enters only as a supplied priced hypothesis or a validated witness
+(`OBL-PRICED-INPUT-SEMANTICS`), never as an automatic cell.
+
+**Instance contract (`VERSIONING.md` §4.2).** `L-SHEAF` is a new expression
+constructor of an existing form, admitted as patch-level inventory.
+
+1. *Taxonomy ID, production, update-ownership row.* `L-SHEAF`
+   (`TAXONOMY.md` §1, §3.7d); $e ::= \mathrm{sheaf}(X, F; i)$
+   (`TERM_LANGUAGE.md` §1–§2); `STATE_MODEL.md` §4 and `machine/state.json`.
+2. *Card and well-formedness:* the §2 card and this section
+   (`OBL-WELL-FORMEDNESS-PRESERVATION`; Lean `evalExpr_sheaf_wf`).
+3. *Single-valuedness:* above (`OBL-PRIMITIVE-DETERMINISM`; Lean
+   `evalExpr_unique`). Not applicable: `OBL-SKIP-IDENTITY`, since this is not
+   a command.
+4. *Structural carry cells and `OBL-JUDGMENT-SOUNDNESS` rows.* $n$ exact and
+   $k$ by rank bookkeeping (`JUDGMENT_LAYER.md` §2g; `CLAIMS.md`; Lean
+   `ExtDerives.instSheafN`, `ExtDerives.instSheafK`); $w$, $\kappa$, $r$, and
+   layout as for every constructor (§2d.5); distance has no automatic cell.
+5. *Cell:* not applicable. This is not a cell.
+6. *Fragment-restricted metatheorems.* `StateExpr` has the production
+   `sheaf`, so the Lean statements that quantify over it cover the instance:
+   `evalExpr_unique`, `wf_of_evalExpr`, and `ext_judgment_soundness_of_term`
+   through `instSheafN` and `instSheafK`. It lies explicitly outside the
+   fragments of `OBL-ORDER-INDEPENDENT-DELETION`,
+   `OBL-CROSS-SECTOR-PERMUTATION`, `OBL-FIXED-NAMESPACE-REACHABILITY`,
+   `OBL-PRESENTATION-CONJUGATION`, `OBL-DERIVED-TERM-FACTORIZATION`,
+   `OBL-JUDGMENT-TRANSPORT` and `OBL-PRICED-INTERVAL-SOUNDNESS`, as every
+   expression constructor does (`OBLIGATIONS.md`, *Re-discharge status of
+   metatheorems*).
+
+**Machine evidence.** `sheaf_code` in `machine/constructors.py`, with tests in
+`machine/test_constructors.py` (`SheafConstructorTests`): the constant sheaf
+on the $L \times L$ torus is the toric code ($n = 2L^2$, $k = 2$, exact sector
+distances $L$ for $L = 2, 3$, matching `L-HGP` of two cyclic repetition codes),
+$k$ equals the Betti numbers $1, 2, 1$ in degrees $0, 1, 2$, a rank-2 local
+system with unipotent monodromy gives $k = 1, 2, 1$ against $2, 4, 2$ for the
+constant rank-2 sheaf (as its invariants and coinvariants predict), and a
+broken restriction map is refused. Kernel-checked instances in
+`lean/CodeCalculus/ConstructorInstances.lean` (`sheaf_torus2`,
+`sheaf_twisted2`, `sheaf_torus2_eq_nested`). These are evidence about the
+transcription, not confirmation of the derivation.
+
+The constructor instance of `OBL-WELL-FORMEDNESS-PRESERVATION` is discharged
+by this section for `L-SHEAF`. ∎
+
+## 4.55 `L-CLIFFORD-IMAGE`: output well-formedness and parameters (`OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27 (option 2). Evidence, not a
+machine-checked proof of the Clifford invariance. It covers
+`L-CLIFFORD-IMAGE` ($\mathrm{clifford}(n; b; U; S)$), admitted on this date as a
+`transition-defined` expression constructor (§2 card).
+
+**Setting.** Fix the typed inputs of the card. Let $\mathcal S = \langle g_1, \ldots, g_r \rangle$
+and $\mathcal S' = \langle g'_1, \ldots, g'_r \rangle$ with $g'_t = U g_t$, where $U$
+is the block-diagonal map $\mathbb{F}_2^{2n} \to \mathbb{F}_2^{2n}$ with blocks
+$M_j$. Let $\langle u, v \rangle = \sum_q (u_{x,q} v_{z,q} + u_{z,q} v_{x,q})$ be
+the symplectic form, and $\langle u, v \rangle_b$ its restriction to block
+$j$ in the block coordinates.
+
+(a) *$U$ preserves the form.* Since $\langle u, v \rangle = \sum_j \langle u_j, v_j \rangle_b$
+and $M_j^{\mathsf T} J_b M_j = J_b$ says that $M_j$ preserves $\langle \cdot, \cdot \rangle_b$,
+$\langle Ug, Uh \rangle = \langle g, h \rangle$ for all $g, h$. As $U$ is
+invertible ($M_j^{-1} = J_b M_j^{\mathsf T} J_b$), it preserves dimension.
+
+(b) *Commutation transfers.* By (a), $\langle g_t, g_s \rangle = 0$ iff
+$\langle g'_t, g'_s \rangle = 0$; the parent generators commute iff the image
+generators do.
+
+(c) *The split gives the CSS group.* Under premise (ii) put
+$p_t = (x(g'_t), 0)$ and $q_t = (0, z(g'_t))$. Then $p_t, q_t \in \mathcal S'$ and
+$g'_t = p_t + q_t$. Let $\mathcal C = \langle p_t, q_t : t \rangle$. Then
+$\mathcal C \subseteq \mathcal S'$ by (ii), and $\mathcal S' \subseteq \mathcal C$ because each
+generator $g'_t = p_t + q_t$ lies in $\mathcal C$. Hence $\mathcal C = \mathcal S'$,
+and $\mathcal C$ is the CSS group whose $X$-generators are the natural $X$-rows and
+whose $Z$-generators are the natural $Z$-rows.
+
+(d) *The state is the code.* The state with check matrices $H_X$ and $H_Z$ has
+stabilizer group $\langle (x, 0), (0, z) : x \text{ a row of } H_X, z \text{ a row of } H_Z \rangle$,
+which is $\mathcal C$ by (c). The retained display keeps a row exactly when it
+lies outside the span of the rows of its sector kept before it, which does not
+change the span in either sector (§4.34). So the displayed state carries
+$\mathcal C = \mathcal S'$, and by (a) it is the image of the parent under $U$.
+
+(e) *Well-formedness.* The rows commute, $H_X H_Z^{\mathsf T} = 0$, which is the
+applicability premise (iii) and is exactly the pairwise commutation of the
+pure generators $p_t$ and $q_s$, since $\langle p_t, q_s \rangle = x(g'_t) \cdot z(g'_s)$.
+Premise (iii) with (c) makes $\mathcal C$ abelian (the pure-$X$ elements commute
+with each other, and so do the pure-$Z$ elements), so $\mathcal S'$ is abelian, and
+by (b) so is $\mathcal S$. The output is therefore a well-formed presented CSS state,
+by the general constructed-state theorem (Lean `wf_constructedState` with
+`naturalOrthogonal_of_commuteBool`).
+
+(f) *$n$.* $Q = \{0, \ldots, n - 1\}$ with $n$ the parent's qubit count, exact.
+
+(g) *$k$.* A vector that is both pure-$X$ and pure-$Z$ is $0$, so the pure-$X$
+and pure-$Z$ parts of $\mathcal C$ meet trivially and their sum is direct. Hence
+$\dim \mathcal C = \mathrm{rank}\,H_X + \mathrm{rank}\,H_Z$ and the state's
+$k = n - \mathrm{rank}\,H_X - \mathrm{rank}\,H_Z = n - \dim \mathcal S' = n - \dim \mathcal S = n - \mathrm{rank}\,S$,
+the last equality by (a). This is the parent's $k$, the stabilizer-code $k$ of
+its phase-insensitive generator group. The Lean statement `evalExpr_cliffordImage_k`
+records $k$ in its rank form; the identification with $n - \mathrm{rank}\,S$ is this
+hand derivation and the randomized checks in `machine/test_clifford_image.py`.
+
+(h) *Output is an `L-NESTED-CSS` state.* The natural rows are the rows of
+`L-NESTED-CSS` on $(H_X, H_Z)$, so every evaluation is the nested CSS code of
+its two natural matrices, as every CSS code is (`TAXONOMY.md`, derivation (U)).
+The admission adds an input type, a stabilizer code with declared block
+Cliffords, not a new class of codes.
+
+(i) *Distances are not derived.* For $b = 1$ a single-qubit Clifford preserves
+Pauli weight, so the Pauli distance of the parent and the image agree; for
+$b > 1$ the bounds of `TAXONOMY.md` §4.4 hold conditionally on the Clifford
+type. Neither is a cell here: no automatic distance rule is attached (§2 card).
+
+**Mechanization.** The production `StateExpr.cliffordImage` (`Term.lean`), the
+state update `cliffordImageState` (`Constructors.lean`), and the rule
+`EvalExpr.cliffordImage` (`Eval.lean`) carry premises (i)--(iii) as decidable
+Boolean checks (`cliffordTyped`, `splitBool`, `naturalCommuteBool`). The
+theorems `evalExpr_cliffordImage_wf`, `_n` and `_k` (`ConstructorAssembly.lean`)
+give (e), (f) and the rank form of (g); the judgment-soundness instances
+`instCliffordImageN` and `instCliffordImageK` (`ExpandedSoundness.lean`) carry
+the structural rows under `ext_judgment_soundness_of_term`. The kernel-checked instances
+`clifford_hadamard4` ($n = 4$, $b = 1$, a Hadamard on one qubit taking $XXXZ, ZZZX$
+to the toric pair $XXXX, ZZZZ$, $k = 2$) and `clifford_block4` ($n = 4$, $b = 2$,
+the non-CSS parent $XXXI, ZZIX$ taken by $\mathrm{CNOT} \cdot H_2$ on the second
+block to $XXXX, ZZZZ$, $k = 2$) are generated by
+`machine/experiments/constructor_lean_instances.py`. Python checks, in
+`machine/test_clifford_image.py`, refusals and randomized pullbacks of CSS codes
+under random symplectic blocks, recovering the CSS group with $k = n - \mathrm{rank}$.
+No `sorry` and no axiom is used. The general identity (g) and the distance
+remarks (i) are hand derivations, not Lean theorems.
+
+
+## 4.56 `P-RELABEL` (`OBL-PRESENTATION-CONJUGATION`, `OBL-WELL-FORMEDNESS-PRESERVATION`)
+
+Dated hand derivation, 2026-11-27. This is evidence, not a proof.
+Its Lean counterparts are named at each step. They do not mechanize the
+derivation in full.
+
+**Setting.** $\sigma$ is applicable to $C = (Q, X, Z, \mathsf{pres}, \mathsf{used})$,
+so it is a bijection $Q \to \sigma(Q)$. Write $\sigma C$ for the output of the
+§2 card. For a support $S \subseteq Q$ write $\sigma S$ for its image, and for
+a vector $v \in \mathbb{F}_2^Q$ write $\sigma v$ for the vector on $\sigma(Q)$
+with $(\sigma v)_{\sigma q} = v_q$.
+
+**Lemma A (coordinates).** For every displayed row $r$,
+$\mathrm{vec}_{\sigma(Q)}(\sigma r) = \sigma\,\mathrm{vec}_Q(r)$. For any two
+supports, $|\sigma S \cap \sigma S'| = |S \cap S'|$, and $|\sigma S| = |S|$.
+*Proof.* $\sigma q \in \sigma S$ iff $q \in S$, since $\sigma$ is injective.
+That gives the first claim, and the counts follow because $\sigma$ maps
+$S \cap S'$ bijectively onto $\sigma S \cap \sigma S'$. $\square$ In Lean, the
+namespace is transported position by position, so the two row vectors are
+equal lists (`rowVector_relabel`). The overlap count is
+`supportIntersectionSize_relabel`.
+
+**Well-formedness.** I1: every overlap parity of an $X$-row with a $Z$-row is
+the parent's, by Lemma A. I2: $v \mapsto \sigma v$ is a linear isomorphism, so
+span membership and independence transport in both directions. I3:
+identifiers are untouched, nothing is minted, and $\mathsf{used}$ is unchanged.
+I4: sectors are untouched. I5: the appended `P-RELABEL` record names only
+live and retired identifiers already in $\mathsf{used}$. Supports stay inside
+the new namespace, stay repeat-free (injectivity), and are re-sorted.
+$\square$ This is mechanized as `wf_relabelState` (`GraftWellFormedness.lean`).
+It derives the child's well-formedness from the parent's, so the rule carries
+no well-formedness premise.
+
+**Determinism.** The update is a function of $C$ and $\sigma$ (`eval_unique`).
+It is $\equiv$-input invariant: two $\equiv$-equal inputs have the same
+namespace, rows and `used` as sets, and the update acts row by row.
+
+**Carried properties.** Each of the following is exact.
+
+- $n' = n$, since $\sigma$ is a bijection (`eval_relabel_n`).
+- $k' = k$: the sector ranks are equal by Lemma A.
+- $w' = w$: support sizes are preserved by Lemma A.
+- Tanner connectivity: the Tanner graph of $\sigma C$ is the image of the
+  parent's under $\sigma$ on qubit nodes and the identity on check nodes. It
+  is isomorphic, so the component count carries.
+- $d_X$, $d_Z$, $d$: $v \mapsto \sigma v$ maps the $\sigma$-sector logicals of
+  $C$ bijectively and weight-preservingly onto those of $\sigma C$, since it
+  preserves both spans and every overlap parity.
+- $r$: under the transported layout $\lambda' = \lambda \circ \sigma^{-1}$ on
+  $\sigma(Q)$, every row's diameter is unchanged, so $r' = r$ and layout
+  honesty is preserved. Under any other layout, $r$ is recomputed.
+
+**Ledger.** Every interval endpoint carries. A witness $w$ is carried as
+$\sigma w$ and revalidated in the child. A generator claim
+$\mathsf{gen}_i(r, \tau, S)$ becomes $\mathsf{gen}_{i+1}(r, \tau, \sigma S)$
+(`Derives.genRelabel`). `W13` is untouched, because no identifier is
+retired.
+
+**Conjugation (`OBL-PRESENTATION-CONJUGATION`).** Since `P-RELABEL` is now a
+command, §4.25's transported-command congruence can be stated inside the
+calculus. Let $m$ be a command in the scope below and $\sigma m$ its
+transported command. Every command in the scope fixes the namespace of its
+child from the input and its argument alone, and that namespace is contained
+in the input's: write $Q_m(C) \subseteq Q(C)$ for it. It is $Q(C)$ itself,
+except that $\mathrm{graft}_q$ removes $q$, and a sequence removes what its
+parts remove. The relabeling after $m$ is $\sigma$ restricted to that
+namespace, $\sigma_m = \sigma|_{Q_m(C)}$. Then, for every state $C$ on which
+$\sigma$ is applicable,
+
+$$
+\mathrm{Eval}(m;\ \mathrm{relabel}_{\sigma_m},\, C,\, T) \iff
+\mathrm{Eval}(\mathrm{relabel}_\sigma;\ \sigma m,\, C,\, T).
+$$
+
+For a command that keeps the namespace, $\sigma_m = \sigma$, and the law reads
+$m;\ \mathrm{relabel}_\sigma$ against $\mathrm{relabel}_\sigma;\ \sigma m$.
+The restriction is needed for `E-GRAFT`. Without it the law is **false**. On
+the toric code `hypergraph_product(rep_3, rep_3)` with $q = 0$ and
+$\sigma(p) = p + 100$, the right side evaluates with $n = 17$. On the left
+side, $\mathrm{relabel}_\sigma$ is refused, because its domain is all 18
+qubits and the grafted child has 17.
+
+*Proof.* (⇒) Take $C \xrightarrow{m} C_1 \xrightarrow{\sigma_m} T$. Then
+$Q(C_1) = Q_m(C)$, so $T$ is $\sigma C_1$, the transport of $C_1$ along
+$\sigma$. §4.25 and the clauses below give
+$\mathrm{Eval}(\sigma m, \sigma C, \sigma C_1)$, and $\sigma$ is applicable to
+$C$ by hypothesis. (⇐) Take
+$C \xrightarrow{\sigma} \sigma C \xrightarrow{\sigma m} T$. The backward half
+of §4.25 and the clauses below give some $C_1$ with $\mathrm{Eval}(m, C, C_1)$
+and $T = \sigma C_1$. Since $Q(C_1) = Q_m(C)$, the domain of $\sigma_m$ is
+exactly $Q(C_1)$, so $\mathrm{relabel}_{\sigma_m}$ applies to $C_1$ and gives
+$T$. $\square$
+
+The scope is the four kernel commands `C-SKIP`, `C-ADD-CHECK`,
+`C-DELETE-CHECK` and `C-SEQUENCE`, plus `E-GRAFT` (all by §4.25), `E-SPLIT`,
+and `P-RELABEL` with a permutation of the namespace. `C-DIRECT-SUM` is an
+expression constructor, so $m;\ \mathrm{relabel}_\sigma$ does not parse for
+it, and it enlarges the namespace. It keeps §4.25's expression-level
+congruence and is outside this law.
+
+- **`E-SPLIT`.** It keeps the namespace. The transported command is
+  $\mathrm{split}_{\sigma Q_A; R}$, identifier-stable in $R$.
+  $Q_A \subseteq Q$ iff $\sigma Q_A \subseteq \sigma Q$. Displayedness is
+  identifier-stable. A row crosses $Q_A$ iff its image crosses $\sigma Q_A$, by
+  bijectivity. `deleteAll` commutes with the row-wise transport.
+- **`P-RELABEL` with a permutation $\tau$ of $Q$** (that is, $\tau(Q) = Q$).
+  It keeps the namespace. The transported command is
+  $\mathrm{relabel}_{\sigma\tau\sigma^{-1}}$, whose domain is $\sigma(Q)$.
+  Both sides send label $p$ to $\sigma(\tau(p))$, and each support $S$ to
+  $\sigma\tau S$, so they reach the same state. A $\tau$ with
+  $\tau(Q) \ne Q$ is outside the law: $\sigma$ is not defined on $\tau(Q)$, so
+  the left side is refused.
+
+The following is a separate law about relabelings, not an instance of the
+displayed one. $\mathrm{relabel}_\sigma;\ \mathrm{relabel}_\tau$ has the same
+evaluations as $\mathrm{relabel}_{\tau\circ\sigma}$ whenever
+$\mathrm{dom}(\tau) = \sigma(Q)$, because the image of a sorted image is the
+image. In particular $\mathrm{relabel}_\sigma;\ \mathrm{relabel}_{\sigma^{-1}}$
+has the same evaluations as $\mathrm{skip}$, which is the partial inverse of
+the operation (`TAXONOMY.md` §1.1).
+
+The scope **excludes** `C-COLUMN-CNOT`. Its argument is positional, and a
+$\sigma$ that does not preserve the order of $Q$ conjugates $U$ by the
+re-sorting permutation, which is not stated here. It also excludes
+`E-DECOUPLE`, the other Gate 6 cells, `P-REBASE`, and every expression
+constructor. Those exclusions are `open`, not `false`.
+
+**Mechanization.** The deletion clause is mechanized as a law about commands:
+`relabel_delete_comm`, from the two-way simulation `eval_delete_relabel` /
+`eval_delete_of_relabel` (`Relabel.lean`). Deletion keeps the namespace, so
+no restriction enters it. The `C-SKIP` and `C-SEQUENCE` clauses are mechanized
+for commands that keep the namespace (`relabelConj_skip`, `relabelConj_seq`,
+2026-11-28). The addition, graft, split, and permutation clauses are
+hand-derived only. Lean derives the child's
+well-formedness with no premise (`wf_relabelState`), but its ledger theorems
+use the sound reset for `relabel`, not the exact carry stated under *Ledger*
+above. That carry is hand-derived only. ∎
+
+## 4.57 `E-DECOUPLE` (`OBL-WELL-FORMEDNESS-PRESERVATION`, `OBL-JUDGMENT-SOUNDNESS`)
+
+Dated hand derivation, 2026-11-27. This is evidence, not a proof.
+`design/DECOUPLING_CONSTRUCTOR.md` §4 is the earlier candidate form of the
+same cells.
+
+**Factorization.** By the §2 card, $\mathrm{Eval}(\mathrm{decouple}, C, C')$
+holds iff the typed premises and the certificate hold and
+$\mathrm{Eval}(\mathrm{extend}_{\Delta;\vec a};\ \mathrm{cnotSwap}_{U_\gamma}, C, C')$.
+So well-formedness of $C'$ is that of the two factors (§4.30, §4.42), and
+determinism follows from theirs (`eval_unique`, `eval_deterministic`). The
+ancilla rows always pass the extension's applicability premises: each lives on
+a fresh qubit, so it commutes with every opposite-sector row and lies outside
+its own sector's span.
+
+**$n$ and $k$ (exact).** The extension adds $|\Delta| = |A|\,|G|$ qubits and
+as many rows. Each row is independent of everything before it, because it is
+the only row touching its qubit. So $k$ after the extension is
+$k + |\Delta| - |\Delta| = k$. The column map keeps the namespace and $k$
+(§4.42). Hence $n' = n + |A|\,|G|$ and $k' = k$. Mechanized as
+`eval_decouple_n` and `eval_decouple_k` (`ExpandedSoundness.lean`), from `eval_extend_n`,
+`eval_extend_k`, `eval_cnotSwap_n`, and `eval_cnotSwap_k`.
+
+**Distances (window, not equality).** Write $C^+$ for the extended state.
+
+1. *Ancillas.* Let an ancilla carry the row $X_a$. A $Z$-logical commutes with
+   it, so it avoids $a$. An $X$-logical can be multiplied by $X_a$ to avoid $a$
+   without gaining weight. In both sectors the least-weight logical classes of
+   $C^+$ are those of $C$, so $d_\sigma(C^+) = d_\sigma(C)$. The $Z$ ancilla is
+   the same with the sectors exchanged.
+2. *Circuit.* $\mathrm{cnotSwap}_{U_\gamma}$ is the §4.42 transformation, so
+   $\lceil d_\sigma(C)/\rho_\sigma^- \rceil \le d_\sigma(C') \le
+   \rho_\sigma\, d_\sigma(C)$, with the four norms of `JUDGMENT_LAYER.md` §2k
+   computed from $U_\gamma$. They are decidable from the term and are never
+   supplied.
+
+The full distance follows the sector minima. These are the cells of
+`JUDGMENT_LAYER.md` §2m. They are hand-derived only.
+
+**Displayed properties.** $w$ and the Tanner components are recomputed on the
+output display. The namespace changes, so $r$ needs a layout supplied on
+$Q \cup \Delta$, as for `E-EXTEND` (§4.30).
+
+**Ledger and claims.** Carried rows keep their identifiers, so `W13` is
+unchanged. Generator claims on the output are sourced by the step
+(`Derives.genDecouple`). Parent witnesses are not carried; only child-valid
+witnesses tighten an upper endpoint.
+
+**What the certificate establishes, and what it does not.** On acceptance,
+the output's stabilizer group in each sector is the target display's. The
+consumer may therefore read the output as the target, for example a stack of
+higher-form toric codes with ancillas, together with the exact $n$, $k$ and
+the window above. It establishes nothing about the source paper's criterion
+(translations acting trivially, vanishing gluing). That criterion stays the
+source's account of *when* a certificate exists. Nothing runs the source's
+algorithm. A rejected certificate is a `no_derivation` about that circuit, not
+a claim that the code does not decouple. ∎
+
+## 4.58 `A-QUOTIENT`, CSS-preserving instance (`OBL-WELL-FORMEDNESS-PRESERVATION`, `OBL-JUDGMENT-SOUNDNESS`)
+
+Dated hand derivation, 2026-11-27. This is evidence, not a proof.
+
+**Setting.** $G$ acts freely on $Q$ by permutations. Write $o(q)$ for the orbit
+of $q$ and $\pi_* r$ for the projection of the §2 card.
+
+**Lemma B (projected rows commute).** For an $X$-row $x$ and a $Z$-row $z$,
+$\langle \pi_* x, \pi_* z\rangle$ is even. *Proof.* Modulo 2,
+$\langle \pi_* x, \pi_* z\rangle = \sum_o |x \cap o|\,|z \cap o| =
+\#\{(a, b) : a \in x,\ b \in z,\ b \in o(a)\}$. By freeness each such pair has
+exactly one $g$ with $b = g a$. So the count is
+$\sum_{g \in G} |x \cap g^{-1} z|$, where $g^{-1} z$ is the image of $z$ under
+$g^{-1}$. By $G$-invariance $g^{-1} z$ lies in the $Z$ span. By I1, extended
+bilinearly to the span, every term is even. $\square$ The rule keeps the
+commutation premise explicit, as for `A-PULLBACK` and `A-PUSHOUT`, so it is
+decided rather than assumed. Lemma B says that it never fails once freeness
+and invariance hold.
+
+**Well-formedness.** The output is the retained independent display of
+commuting projected rows on a fresh namespace, with canonically minted
+identifiers. I1–I5 hold by the §4.34 argument for retained displays.
+Mechanized as `evalExpr_quotient_wf` (`ConstructorAssembly.lean`) through
+`wf_constructedState`.
+
+**Determinism.** `evalExpr_unique`. The output depends on the parent display
+order, through which projected rows are retained and which identifiers they
+receive. So, like `A-PRODUCT` and `A-DOUBLE`, it is not $\equiv$-input
+invariant as a display. Its row spaces, $n$, and $k$ are.
+
+**$n$ (exact).** Every orbit has $|G|$ elements by freeness, so
+$n' = |Q|/|G|$. Lean records $n'$ as the number of orbit representatives
+(`evalExpr_quotient_n`).
+
+**$k$ (exact rank bookkeeping).** $k' = n' - \mathrm{rank}\,\pi_* X -
+\mathrm{rank}\,\pi_* Z$, computed on the display. No closed form in $k$ of the
+parent is claimed: the transfer theorem's logical count stays the conditional
+slot of `JUDGMENT_LAYER.md` §2i, with no usable formula. Lean records this
+bookkeeping as `evalExpr_quotient_k_gen`, with the ranks read from the
+projected natural rows.
+
+**$w$ (non-increase), Tanner components, $r$.** A projected support has at
+most the parent's weight, since $|\mathsf{supp}\,\pi_* r| \le |\mathsf{supp}\,r|$
+and retained rows are projected rows. So $w' \le w$, and $w'$ is recomputed
+exactly. Tanner components are recomputed on the display. $r$ needs a layout
+supplied for the quotient namespace (§2d.3).
+
+**Distances.** No automatic cell. The constructed ledger starts at
+$[0, +\infty)$ and rises only through a sourced bound or a validated witness
+(`JUDGMENT_LAYER.md` §2g). The §2i slot stays as it was.
+
+**The instance boundary.** Only CSS-preserving actions are admitted: pure
+permutations, possibly with sector-preserving Cliffords, which act only on
+phases for qubits. Sector-swapping and sector-mixing actions route as
+`TAXONOMY.md` §2.15 records. Non-free actions are `no_derivation`.
+Self-zipping and set-level coequalizers are handled by the separate
+`coequalize(e; f, g)` production (§4.62, admitted 2026-12-03) for
+single-code self-zipping and by `A-PUSHOUT` (§4.43) for two-code coequalizers. ∎
+
+## 4.59 Elementary reachability and completeness boundaries (`OBL-ELEMENTARY-CODE-REACHABILITY`)
+
+Dated hand derivation, 2026-11-28. Theorems 1 and 2, Corollary 1,
+Lemma 1, Lemma 2, Proposition 1, and Proposition 2 are mechanized in
+`lean/CodeCalculus/Reachability.lean`. Theorem 3 and Proposition 5 are
+mechanized in `lean/CodeCalculus/FamilyPaths.lean` (2026-12-02),
+Theorem 3 with one hypothesis that the hand derivation takes from I3 (stated
+after its proof). Proposition 6 is mechanized in
+`lean/CodeCalculus/HgpNonReachability.lean` (2026-12-02),
+Proposition 7 in `lean/CodeCalculus/FamilyTransitions.lean` (2026-12-02),
+and Theorem 4 in `lean/CodeCalculus/ExactReachability.lean`
+(2026-12-02). Propositions 3, 4, and 8, Lemma 3, and Corollary 2
+are hand-derived only. This is evidence in the repository, not a soundness
+result, and it concerns code-level reachability, never distance.
+
+**Setting.** $N = 70{,}000$ is the size of the identifier enumeration
+(`STATE_MODEL.md` I3, capacity premise H-4). For a well-formed state $C$,
+$Q(C)$ is its namespace, $\rho(C)$ is its number of displayed rows, and
+$\mathsf{used}(C)$ is its identifier history. By I2, $\rho(C) = \dim X + \dim Z$.
+Two states *agree on display*, written $C' \simeq C$, when $Q(C') = Q(C)$ as
+sets and the displayed rows of $C'$, read in display order, have the same
+sectors and supports as those of $C$. Agreement on display implies equal row
+spaces in each sector. It ignores identifiers and `used`, so it is weaker than
+`≡`.
+
+The *elementary fragment* $\mathcal{E}$ is the set of commands built by
+`C-SEQUENCE` from `C-SKIP`, `C-DELETE-CHECK`, `C-ADD-CHECK`, `E-PUNCTURE`, and
+`E-EXTEND` with one new qubit and no added row. The *generating fragment*
+$\mathcal{G} \subseteq \mathcal{E}$ omits `C-DELETE-CHECK` and `E-PUNCTURE`.
+
+**Lemma 1.** For every finite identifier history $U$, the canonical mint of
+$U$ has rank at most $|U|$.
+
+*Proof.* The canonical mint is the least rank $c$ not in $U$. Every rank below
+$c$ is in $U$, and these are $c$ distinct elements of $U$, so $c \le |U|$.
+$\square$ (`canonicalMint_le_length`.)
+
+**Lemma 2.** Let $S$ and $S_1, \ldots, S_m$ be supports in a namespace $Q$.
+Then $S$ is in the $\mathbb{F}_2$-span of $S_1, \ldots, S_m$ exactly when some
+index set $J \subseteq \{1, \ldots, m\}$ satisfies, for every $q \in Q$, that
+$q \in S$ if and only if $q$ lies in an odd number of the $S_j$ with
+$j \in J$. The condition reads $Q$ as a set and the rows through their
+supports only. (`inSpanRows_rowVector_iff`, `inSpanRows_transfer`.)
+
+The Lean state holds $Q$ as a list, and `E-EXTEND` re-sorts it. Lemma 2 is what
+lets an independence premise stated over one ordering of $Q$ be read over
+another.
+
+**Theorem 1.** Let $C_1$ and $C_2$ be well-formed with
+$|\mathsf{used}(C_1)| + \rho(C_2) \le N$. Then there are a command
+$m \in \mathcal{E}$ and a well-formed state $T$ with $\mathrm{Eval}(m, C_1, T)$,
+$T \simeq C_2$, and $\mathsf{used}(T)$ equal to $\mathsf{used}(C_1)$ together
+with the $\rho(C_2)$ successive canonical mints over $\mathsf{used}(C_1)$.
+
+*Proof.* The command has four phases.
+
+1. *Delete.* Delete the displayed rows of $C_1$ one at a time. `C-DELETE-CHECK`
+   needs the row displayed and independent. I2 gives independence, and
+   deletion preserves well-formedness (§4.7), so I2 holds at every
+   intermediate state. The phase mints nothing and ends at the check-free
+   state on $Q(C_1)$ with history $\mathsf{used}(C_1)$.
+2. *Puncture.* Puncture the qubits of $Q(C_1)$ one at a time. On a check-free
+   state `E-PUNCTURE` at $q$ needs only $q$ in the namespace, and its output is
+   check-free, so I1–I5 hold vacuously (§4.29). The phase ends at the state
+   with empty namespace, no rows, and history $\mathsf{used}(C_1)$.
+3. *Extend.* Add the qubits of $Q(C_2)$ one at a time by `E-EXTEND` with no
+   added row. The premise is that the new label is not in the namespace, which
+   holds because $Q(C_2)$ has no repeated label. Nothing is minted (§4.30). The
+   phase ends at the check-free state on $Q(C_2)$.
+4. *Add.* Add the rows of $C_2$ in display order. Suppose the first $j$ rows
+   have been added, and let the next row have sector $\sigma$ and support $S$.
+   The support premises of `C-ADD-CHECK` ($S \subseteq Q(C_2)$, no repeats,
+   sorted) hold by the well-formedness of $C_2$. The displayed rows of the
+   opposite sector have the supports of rows of $C_2$, so I1 of $C_2$ gives
+   commutation. The displayed rows of sector $\sigma$ have the supports of a
+   subfamily of the other $\sigma$-rows of $C_2$. I2 of $C_2$ says $S$ is not
+   in the span of all of those, so it is not in the span of the subfamily, and
+   Lemma 2 carries that across the ordering of the namespace. The history has
+   $|\mathsf{used}(C_1)| + j < N$ elements, so by Lemma 1 the mint is inside
+   the enumeration. The addition preserves well-formedness (§4.7).
+
+After $\rho(C_2)$ additions the display agrees with that of $C_2$. $\square$
+(`elementary_transition_complete`, from `delete_all_reach`,
+`puncture_all_reach`, `extend_all_reach`, and `add_all_reach`.)
+
+The feasibility sketch of 2026-11-25 punctures only $Q(C_1) \setminus Q(C_2)$
+and extends only by $Q(C_2) \setminus Q(C_1)$. Both routes are valid. The one
+above is the one mechanized.
+
+**Theorem 2.** Let $C$ be well-formed with $\rho(C) \le N$. Then there are a
+command $m \in \mathcal{G}$ and a well-formed state $T$ with
+$\mathrm{EvalTerm}(m \triangleright \mathrm{empty}, T)$, $T \simeq C$, and
+$\mathsf{used}(T)$ the first $\rho(C)$ ranks of the enumeration.
+
+*Proof.* Phases 3 and 4 of Theorem 1, started at the value of `empty`.
+$\square$ (`elementary_generation_complete`.) The term has $|Q(C)| + \rho(C)$
+atomic commands.
+
+**Corollary 1.** Let $e$ be a state expression whose base states are
+well-formed, with $\mathrm{EvalExpr}(e, C)$ and $\rho(C) \le N$. Then the
+conclusion of Theorem 2 holds for $C$.
+
+*Proof.* $C$ is well-formed (§4.34 to §4.36 and the later constructor
+derivations; `wf_of_evalExpr`). $\square$ (`constructor_reachable`.) So the
+output of every admitted constructor is generated from `empty` by elementary
+moves, up to $\simeq$. This is not a factorization of the constructor in the
+sense of `OBL-DERIVED-TERM-FACTORIZATION`, since the identifiers differ.
+
+**The v0.3.2 statement is false.** `OBL-ELEMENTARY-COMPLETENESS`, as recorded
+in `stdCSS-3` / `v0.3.2`, listed the fragment without `C-SKIP`. Every command
+of $\mathcal{G}$ without
+`C-SKIP` strictly increases $|Q| + \rho$ (`generating_noSkip_grows`), so none
+evaluates `empty` to a state that agrees on display with the empty code
+(`empty_needs_skip`). The original clause 1 is therefore false at $n = 0$.
+The two clauses proved below belong to the distinct obligation
+`OBL-ELEMENTARY-CODE-REACHABILITY`; they also replace exact $Q$, $X$, and $Z$
+equality with agreement on display.
+
+**Theorem 3.** Say that a closed term *expresses* the class of
+its value under $\simeq$. The closed terms $m \triangleright \mathrm{empty}$
+with $m \in \mathcal{G}$ express exactly the well-formed presented CSS states
+with at most $N$ displayed rows, and no closed term of the admitted language
+expresses anything else.
+
+*Proof.* Theorem 2 gives one inclusion. For the other, every value of a
+closed term is well-formed (`OBL-WELL-FORMEDNESS-PRESERVATION`), and its
+displayed rows carry distinct identifiers of the enumeration by I3, so it has
+at most $N$ of them. $\square$
+
+In Lean the first sentence of the theorem is `expressivity`: for a well-formed
+$C$, some term $m \triangleright \mathrm{empty}$ with $m \in \mathcal{G}$ has a
+value that agrees with $C$ on display exactly when $\rho(C) \le N$. The second
+is `expressivity_of_term`, from `evalTerm_rows_le`. The Lean well-formedness
+predicate does not bound identifier ranks, so "identifiers of the enumeration"
+enters as a hypothesis: the identifier history of the value of the term's
+expression lies below $N$. Every command preserves that
+(`eval_used_within_capacity`), and it holds for `empty`. It is not derived in
+Lean for the other expression constructors, whose rules carry a mint-capacity
+premise from which it should follow.
+
+The capacity bounds are these. Clause 1 needs $\rho(C) \le N$, which every
+well-formed state satisfies. Clause 2 needs
+$|\mathsf{used}(C_1)| + \rho(C_2) \le N$. That bound is necessary when $C_1$
+is check-free: by Proposition 1 below, a state reached from $C_1$ keeps
+$\mathsf{used}(C_1)$, and each of its rows was minted along the way, outside
+$\mathsf{used}(C_1)$ and inside the enumeration. When $C_1$ displays rows that
+$C_2$ also displays, a shorter path may need fewer mints, and no bound for
+that case is claimed.
+
+**Proposition 1.** For every command $m$ of the admitted
+language, $\mathrm{Eval}(m, C, T)$ implies
+$\mathsf{used}(C) \subseteq \mathsf{used}(T)$.
+
+*Proof.* By induction on the derivation. Each transition either leaves `used`
+unchanged or appends its mints (§2 cards). $\square$ (`used_subset_of_eval`,
+over every `Command` constructor.)
+
+**Proposition 2.** If $\mathrm{Eval}(m, C_1, T)$
+and $T \equiv C_2$, then $\mathsf{used}(C_1) \subseteq \mathsf{used}(C_2)$.
+In particular there are well-formed states $C_1 \simeq C_2$ such that no
+command evaluates $C_1$ to a state `≡` to $C_2$.
+
+*Proof.* The first claim is Proposition 1 with the `used` clause of `≡`
+(`equiv_reach_needs_used`). For the second, add a check to the free code on
+one qubit and delete it. The result has no rows and history $\{a_1\}$, the
+free code has no rows and empty history, and the two agree on display.
+$\square$ (`exact_reachability_fails`, with the empty namespace.)
+
+The inclusion is necessary, not sufficient: a target row must also carry the
+identifier the canonical mint produces at the step that adds it. Theorem 4
+characterizes the `≡`-reachable pairs for the elementary fragment.
+
+**Theorem 4 (2026-12-02).** An identifier is its rank in the
+enumeration of `STATE_MODEL.md` I3, and "smaller" compares ranks. Let $C_1$
+and $C_2$ be well-formed. There are a command $m \in \mathcal{E}$ and a state
+$T$ with $\mathrm{Eval}(m, C_1, T)$ and $T \equiv C_2$ if and only if the
+following three conditions hold.
+
+1. $\mathsf{used}(C_1) \subseteq \mathsf{used}(C_2)$.
+2. Every identifier of $\mathsf{used}(C_2) \setminus \mathsf{used}(C_1)$ has
+   rank below $N$, and every smaller identifier is in $\mathsf{used}(C_2)$.
+3. Every displayed row of $C_2$ whose identifier is in $\mathsf{used}(C_1)$ is
+   a displayed row of $C_1$, with the same identifier, sector, and support.
+
+Conditions 1 and 2 say that $\mathsf{used}(C_2) \setminus \mathsf{used}(C_1)$
+is the set of the first $j$ canonical mints over $\mathsf{used}(C_1)$, for
+$j$ its size, all inside the enumeration. No condition relates $Q(C_1)$ to
+$Q(C_2)$.
+
+*Proof.* Necessity. Call the three conditions, read between a source $S$ and
+a result $T$ of an evaluation, the invariant. It holds between a state and
+itself, and it is transitive: if $x \in \mathsf{used}(T)$ is not in
+$\mathsf{used}(S)$, then either $x$ is in the history of the intermediate
+state, and the first evaluation supplies the bound and the smaller
+identifiers, or it is not, and the second does; a row of $T$ with identifier
+in $\mathsf{used}(S)$ is a row of the intermediate state and then of $S$.
+`C-DELETE-CHECK` and `E-PUNCTURE` keep `used` and remove rows, and `E-EXTEND`
+with no added row keeps both. `C-ADD-CHECK` appends the canonical mint $c$ of
+$\mathsf{used}(S)$, which is below $N$ by the capacity premise, has every
+smaller identifier in $\mathsf{used}(S)$, and is not in $\mathsf{used}(S)$,
+so the added row is not one whose identifier is in $\mathsf{used}(S)$. By
+induction the invariant holds along every command of $\mathcal{E}$, and the
+three clauses of `≡` carry it from $T$ to $C_2$.
+
+Sufficiency. Assume the three conditions. The command has four phases, and
+every state it passes through is well-formed.
+
+1. *Delete.* Delete each displayed row of $C_1$ that is not a displayed row
+   of $C_2$ (I2 gives the premise). The rows that remain are the rows common
+   to both displays.
+2. *Extend.* Extend by each label of $Q(C_2)$ that is not in the namespace.
+   The display is unchanged, and a display stays well-formed over a larger
+   namespace: I2 over the larger namespace restricts to I2 over the smaller
+   one, because no row has a label outside the smaller one (Lemma 2).
+3. *Puncture.* Puncture each label of the namespace that is not in $Q(C_2)$.
+   Every remaining row is a row of $C_2$, so its support lies in $Q(C_2)$ and
+   no puncture removes it. The state now has the namespace of $C_2$, the rows
+   common to both displays, and the history $\mathsf{used}(C_1)$. By
+   condition 3 its rows are exactly the rows of $C_2$ whose identifier is in
+   its history.
+4. *Mint.* Repeat while some identifier of $\mathsf{used}(C_2)$ is missing
+   from the history $U$ of the current state $S$. Let $c$ be the canonical
+   mint of $U$ and $y$ a missing identifier. Then $c \le y$, since every
+   identifier smaller than $c$ is in $U$. By condition 2, $y < N$ and every
+   identifier smaller than $y$ is in $\mathsf{used}(C_2)$, so $c < N$ and
+   $c \in \mathsf{used}(C_2)$. If a displayed row $r$ of $C_2$ has identifier
+   $c$, apply `C-ADD-CHECK` with its sector and support. The premises hold:
+   the support lies in $Q(C_2)$; it has even overlap with the opposite-sector
+   rows of $S$, which are rows of $C_2$ (I1 of $C_2$); and it is outside the
+   span of the same-sector rows of $S$, which are rows of $C_2$ other than
+   $r$ (I2 of $C_2$, a span of a subset being inside the span of the set).
+   The added row is $r$. Otherwise no row of $C_2$ has identifier $c$. Extend
+   by a label $q$ outside the namespace, add the $X$-check $\{q\}$, which
+   commutes with every row and is independent of them because no row
+   contains $q$, and puncture $q$. The namespace and the display are those of
+   $S$, and the history has gained $c$. In both cases the rows of the new
+   state are again the rows of $C_2$ whose identifier is in its history, and
+   the canonical mint has strictly increased, so the loop ends after at most
+   $N$ rounds.
+
+When the loop ends the state has the namespace of $C_2$, a history equal to
+$\mathsf{used}(C_2)$ as a set (condition 1 and the loop's exit), and the rows
+of $C_2$ whose identifier is in that history, which are all of them. So it is
+`≡` to $C_2$. $\square$ (`exact_reach_iff`; necessity
+`exact_reach_necessary`, sufficiency `exact_reach_sufficient`.)
+
+Three points the statement settles. The order of the identifiers among the
+newly added rows adds no constraint beyond condition 2, since the rows of a
+well-formed target can be added in any order. A retained row is never
+punctured, since its support lies in $Q(C_2)$. An identifier of
+$\mathsf{used}(C_2)$ that no row of $C_2$ carries is minted and retired on a
+scratch qubit, which is always available. The theorem is about
+$\mathcal{E}$ only: a command that changes a row while keeping its
+identifier is outside it.
+
+**Proposition 5.** For an integer $c \ge 0$, let $\mathrm{CSS}_{\ge c}$ be the
+set of well-formed states with at least $c$ qubits (`TAXONOMY.md`, derivation
+(U)). Let $C_1$ and $C_2$ be in $\mathrm{CSS}_{\ge c}$ with
+$|\mathsf{used}(C_1)| + \rho(C_2) \le N$. Then the command $m$ of Theorem 1 can
+be chosen so that every state its evaluation passes through, after each atomic
+command, is in $\mathrm{CSS}_{\ge c}$.
+
+*Proof.* Reorder the phases of Theorem 1: delete the rows of $C_1$, extend by
+the qubits of $Q(C_2) \setminus Q(C_1)$, puncture the qubits of
+$Q(C_1) \setminus Q(C_2)$, then add the rows of $C_2$. The premises are those
+checked in Theorem 1, since the extension and puncture phases act on
+check-free states. The namespace is $Q(C_1)$ through the deletions, contains
+$Q(C_1)$ through the extensions, contains $Q(C_2)$ through the punctures, and
+is $Q(C_2)$ through the additions, so it never has fewer than $c$ labels.
+Every intermediate state is well-formed. $\square$
+
+Proposition 5 is mechanized as `elementary_transition_inside` and, with the
+threshold $c$, `elementary_transition_inside_ge` (`FamilyPaths.lean`). The
+states an evaluation passes through are those of `Trace`, one per atomic
+command. The Lean statement is that each of them is well-formed and has at
+least as many qubits as $C_1$ or as $C_2$. The identification of a family with
+$\mathrm{CSS}_{\ge c}$ is derivation (U), which is hand-derived, so no
+family-level row is machine-checked by it. It makes each family that derivation (U)
+identifies with some $\mathrm{CSS}_{\ge c}$ transition complete for the
+elementary fragment (`TAXONOMY.md`, *Family-internal transition
+completeness*).
+
+**Proposition 6 (2026-11-29).** The HGP family $F_{\text{L-HGP}}$
+is not transition complete for the elementary fragment $\mathcal{E}$.
+
+*Proof.* Let $C_1$ be the value of $\mathrm{hgp}([1], [1])$: by the `L-HGP`
+card, $Q = \{0, 1\}$, one $X$-row and one $Z$-row, each with support
+$\{0, 1\}$. Let $C_2$ be the value of $\mathrm{hgp}([0], [0])$: the
+check-free state on $Q$. Both are members. We show that every atomic command
+of $\mathcal{E}$ other than `C-SKIP` that applies to $C_1$ yields a state
+outside the family, so every $\mathcal{E}$-path inside the family from $C_1$
+evaluates to $C_1$ itself, whose row spaces are not those of $C_2$.
+
+Membership on $n$ qubits needs an input with $n_1 n_2 + m_1 m_2 = n$ and
+$m_i, n_i \ge 1$, so every member has $n \ge 2$, and for $n = 2$ the inputs
+are the four pairs of $1 \times 1$ matrices. Their values have $X$ and $Z$
+row spaces of equal rank (both $0$ for $([0], [0])$; $\{0\}$ and $\{1\}$,
+$\{1\}$ and $\{0\}$, and $\{0,1\}$ twice, each of rank 1, for the other
+three).
+
+- `C-DELETE-CHECK` removes one of the two rows. The result has row spaces of
+  ranks 1 and 0 on two qubits, so it is not a member.
+- `C-ADD-CHECK` has no instance. The only nonzero vector of
+  $\mathbb{F}_2^{Q}$ that commutes with the row $\{0, 1\}$ is $\{0, 1\}$
+  itself, which lies in the span of either sector, so the premise $r \notin X$
+  (resp. $r \notin Z$) fails.
+- `E-PUNCTURE` leaves one qubit, and no member has fewer than two.
+- `E-EXTEND` by one new qubit $p$ and no row gives a state on three qubits
+  whose $X$ and $Z$ row spaces are each spanned by one vector of weight 2.
+  Every member on three qubits has $(n_1 n_2, m_1 m_2) \in \{(1, 2), (2, 1)\}$.
+  For $(n_1, n_2, m_1, m_2) = (1, 1, 2, 1)$ the value has two independent
+  $X$-rows when $H_2 = [1]$, and $X$-rows supported on the single left qubit
+  when $H_2 = [0]$; for $(1, 1, 1, 2)$ the same holds with the sectors
+  exchanged and $H_1$ in place of $H_2$. For $(2, 1, 1, 1)$ the value has two
+  independent $Z$-rows when $H_2 = [1]$, and $Z$-rows supported on the single
+  right qubit when $H_2 = [0]$; for $(1, 2, 1, 1)$ the same holds for the
+  $X$-rows with $H_1$ in place of $H_2$. In every case some sector has rank 2
+  or a span containing no vector of weight 2, so the state is not a member,
+  under any bijection of the qubits.
+
+$\square$ The result is code-level: it holds for every presentation of
+$C_1$, since both of its sectors have rank 1 and so a single possible
+display. The finite cases are also checked by exhaustive enumeration in
+`machine/experiments/hgp_transition_search.py` (`machine/test_hgp_transition_search.py`).
+Mechanized as `hgp_not_elementary_transition_complete`
+(`lean/CodeCalculus/HgpNonReachability.lean`, 2026-12-02): no elementary
+command evaluates the value of $\mathrm{hgp}([1],[1])$ to a state with the code
+of $\mathrm{hgp}([0],[0])$ while every state of its `Trace` is a member. The
+Lean membership predicate `HgpMember` is the code-level one of `TAXONOMY.md`:
+some `hgp` input evaluates to a state that a bijection of the qubits carries,
+row space by row space, onto the given one. The finite cases are a
+kernel-checked `decide` over the 26 binary matrices with at most two rows and
+two columns (`hgp_small_sigs`), and the script above is a cross-check of that
+enumeration, not part of the proof. The counterexample is the smallest
+member, of $k = 0$. Whether the family is transition complete on the members
+with $k \ge 1$, or on those above some size, is not settled here; the same
+script finds members of every size up to six from which no path of deletions
+and punctures alone reaches a check-free state inside the family, which is
+evidence about such restricted statements and not a refutation of them.
+Corollary 2 below refutes both restricted statements.
+
+**Restricted statements.** For a family $F$ and a subset $F' \subseteq F$,
+say that $F'$ is transition complete for $\mathcal{E}$ when every two members
+of $F'$ are joined by an $\mathcal{E}$-path that passes only through members
+of $F'$. Such a path is an $\mathcal{E}$-path inside $F$. So two members of
+$F'$ that are joined by no $\mathcal{E}$-path inside $F$ refute the statement
+for $F'$.
+
+A state is *check-free* when it displays no row, so that both of its row
+spaces are zero.
+
+**Lemma 3 (2026-12-02).** Let $C$ be a member of the HGP family
+$F_{\text{L-HGP}}$ or of the lifted family $F_{\text{L-LIFTED}}$. Then the
+$X$ row space of $C$ is zero if and only if its $Z$ row space is zero.
+
+*Proof.* A bijection of the qubits maps a zero row space to a zero row space,
+so by the definition of membership it is enough to treat the value of a
+well-typed input. The row space of a sector of that value is the span of the
+natural rows of the sector, since the retained display spans what the natural
+rows span (§4.34). So a sector's row space is zero exactly when every natural
+row of the sector has empty support.
+
+For $\mathrm{hgp}(H_1, H_2)$, the natural $X$-row $(a, j)$ has support
+$\{(i, j) : H_1[a, i] = 1\} \cup \{(a, b) : H_2[b, j] = 1\}$. If
+$H_1[a, i] = 1$, the row $(a, j)$ contains the left qubit $(i, j)$ for each
+of the $n_2 \ge 1$ values of $j$. If $H_2[b, j] = 1$, the row $(a, j)$
+contains the right qubit $(a, b)$ for each of the $m_1 \ge 1$ values of $a$.
+So every natural $X$-row is empty exactly when $H_1 = 0$ and $H_2 = 0$. The
+natural $Z$-row $(i, b)$ has support
+$\{(i, j) : H_2[b, j] = 1\} \cup \{(a, b) : H_1[a, i] = 1\}$, and the same
+argument with $n_1 \ge 1$ and $m_2 \ge 1$ gives that every natural $Z$-row is
+empty exactly when $H_1 = 0$ and $H_2 = 0$.
+
+For $\mathrm{lift}_G(A, B)$, the natural $X$-row $(a, j, h)$ carries row $h$
+of $L(A[a, i])$ on the left block $(i, j)$ and row $h$ of $R(B[b, j]^{*})$ on
+the right block $(a, b)$. Each pair $(a, i)$ and each pair $(b, j)$ occurs in
+some natural $X$-row, the matrix dimensions being at least 1. So every natural
+$X$-row is empty exactly when $L(A[a, i]) = 0$ for all $a$ and $i$ and
+$R(B[b, j]^{*}) = 0$ for all $b$ and $j$. The natural $Z$-row $(i, b, h)$
+carries row $h$ of $R(B[b, j])$ and row $h$ of $L(A[a, i]^{*})$, so every
+natural $Z$-row is empty exactly when $R(B[b, j]) = 0$ and
+$L(A[a, i]^{*}) = 0$ for all indices. By the `L-LIFTED` card,
+$L(x^{*}) = L(x)^{T}$ and $R(y^{*}) = R(y)^{T}$, and a matrix is zero exactly
+when its transpose is. The two conditions are therefore the same. With a
+subgroup argument the matrices are $L_H$ and $R_H$ of §4.49, which satisfy
+the same two transpose identities, and the argument is unchanged. There
+$L_H(x)$ can be zero for $x \ne 0$, which is why the condition is stated on
+the matrices and not on $A$ and $B$. $\square$
+
+**Proposition 7 (2026-12-02).** Let $F$ be a set of well-formed
+states in each of which the $X$ row space is zero if and only if the $Z$ row
+space is zero. Let $C_1 \in F$ be check-free. Then every state that an
+$\mathcal{E}$-path inside $F$ from $C_1$ passes through is check-free. So
+$C_1$ is joined inside $F$ to no member that has a nonzero row space.
+
+*Proof.* Let $T$ be a check-free state and apply one atomic command of
+$\mathcal{E}$ to it. `C-SKIP` returns $T$. `C-DELETE-CHECK` has no instance,
+since $T$ displays no row. `E-PUNCTURE` and `E-EXTEND` with no added row
+display no row. `C-ADD-CHECK` in sector $\sigma$ displays exactly one row, so
+its child has a nonzero $\sigma$ row space and a zero row space in the other
+sector, and it is not in $F$. By induction on the atomic commands of the
+path, every state the path passes through is check-free. The path ends at a
+state with the row spaces of its target, so the target is check-free.
+$\square$
+
+Proposition 7 is mechanized as `not_joined_of_rowless`
+(`lean/CodeCalculus/FamilyTransitions.lean`), over `Trace`, with the
+hypothesis on $F$ stated on displayed rows (`SectorsTogether`). Lemma 3, which
+supplies that hypothesis for two families, is not mechanized, so no
+family-level row is machine-checked.
+
+**Corollary 2 (2026-12-02).** Fix $n_0 \ge 0$. Neither the HGP
+family nor the lifted family is transition complete for $\mathcal{E}$, and
+neither is its subset of members with $k \ge 1$, its subset of members with
+at least $n_0$ qubits, or the intersection of those two subsets.
+
+*Proof.* For $n \ge 2$ the check-free state on $n$ qubits is the value of
+$\mathrm{hgp}(H_1, H_2)$ with $H_1$ the zero matrix of size $1 \times (n-1)$
+and $H_2 = [0]$, since $n_1 n_2 + m_1 m_2 = (n - 1) + 1$. It has $k = n$. For
+$p \ge 2$ let $R_p$ be the $(p-1) \times p$ matrix whose row $a$ has ones in
+columns $a$ and $a + 1$. The value $S_p$ of $\mathrm{hgp}(R_p, R_p)$ has
+$p^2 + (p-1)^2$ qubits, displays rows, and has $k = 1$ by the closed form
+$k = (n_1 - r_1)(n_2 - r_2) + (m_1 - r_1)(m_2 - r_2)$ with $r_1 = r_2 = p - 1$
+(`hgpState_k_closed`, `lean/CodeCalculus/ClosedK.lean`). Choose
+$n \ge \max(n_0, 2)$ and $p$ with $p^2 + (p-1)^2 \ge n_0$. The check-free
+state on $n$ qubits and $S_p$ are members of the HGP family with $k \ge 1$ and
+at least $n_0$ qubits. Over the trivial group `lift` is `hgp` (the `L-LIFTED`
+card), so both are members of the lifted family. By Lemma 3 each family
+satisfies the hypothesis of Proposition 7, so the two states are joined by no
+$\mathcal{E}$-path inside either family. $\square$
+
+**The balanced family.** Lemma 3 fails for $F_{\text{L-BALANCED}}$. Take
+$G = \mathbb{Z}_2$, $H_1$ the $2 \times 1$ matrix of ones with the generator
+exchanging its two rows, and $H_2 = [1\ 1]$ with the generator exchanging its
+two columns. Both are equivariant. The left pairs $(0, 0)$ and $(0, 1)$ form
+one orbit and the right pairs $(0, 0)$ and $(1, 0)$ form one orbit, so
+$n = 2$. The pairs $(a, j)$ form the two orbits $\{(0,0), (1,1)\}$ and
+$\{(0,1), (1,0)\}$, and by the `L-BALANCED` card each gives the natural
+$X$-row that contains both qubits. The pairs $(i, b)$ form the single orbit
+$\{(0, 0)\}$, and $\zeta(0, 0)$ meets each qubit orbit in two qubits, so the
+natural $Z$-row is empty. The value has the single $X$-row $\{0, 1\}$ and no
+$Z$-row. So Proposition 7 does not apply to the balanced family. The
+counterexample of Proposition 6 does not transfer either: deleting the
+$Z$-row of the value of $\mathrm{hgp}([1], [1])$ leaves that same state, a
+balanced member. Transition completeness of the balanced family for
+$\mathcal{E}$ is `open`. `machine/experiments/family_transition_checks.py`
+enumerates the balanced products over $\mathbb{Z}_2$ of matrices with at most
+two rows and two columns: they give 5 of the 9 CSS codes on two qubits up to
+a bijection, 2 of them with exactly one sector displayed. A bounded
+enumeration is evidence about the family. It does not decide membership of
+the remaining codes, since a larger group or larger matrices may give them,
+and it is neither a proof nor a refutation of the statement.
+
+**Proposition 8 (2026-12-02).** Let $F_c$ be the family of an
+expression constructor $c$ that takes states as inputs (`TAXONOMY.md`,
+*Family-internal transition completeness*).
+
+1. Every well-formed state with at least one qubit is in
+   $F_{\text{A-CONCAT}}$.
+2. Every well-formed state is in $F_{\text{A-PRODUCT}}$.
+3. Every member of $F_{\text{A-DOUBLE}}$ has an even number of qubits, and
+   $F_{\text{A-DOUBLE}}$ is not transition complete for $\mathcal{E}$.
+
+*Proof.* Write $I$ for the value of $\mathrm{free}(\{0\})$: one qubit, no
+row, $k = 1$.
+
+1. Let $O$ be well-formed on $N \ge 1$ qubits and take
+   $\mathrm{concat}(O, I; \vec B)$ with $\vec B$ the singletons of the labels
+   of $O$ in increasing order. Here $n_{\mathrm{in}} = k_{\mathrm{in}} = 1$,
+   and the representatives of the one logical are the $X$-vector $\{0\}$ and
+   the $Z$-vector $\{0\}$. By the `A-CONCAT` card the output has the qubits
+   $0, \ldots, N - 1$, copy $j$ at label $j$, no inner row, and for each row
+   $h$ of $O$ the row of the same sector whose support is the set of $j$ with
+   the label of $B_j$ in $h$. That is $O$ under the bijection that sends the
+   label of $B_j$ to $j$.
+2. Let $A$ be well-formed and take $\mathrm{product}(A, I)$. Here
+   $m_X^B = m_Z^B = 0$ and $n_B = 1$, so by the `A-PRODUCT` card the qubits
+   are the pairs $(i, 0)$ and $n = n_A$. The natural $X$-rows are one per
+   $X$-row $x$ of $A$, with support the pairs $(i, 0)$ for $i \in x$, and the
+   natural $Z$-rows are one per $Z$-row $z$ of $A$, with support the pairs
+   $(i, 0)$ for $i \in z$. That is $A$ under the bijection that sends $i$ to
+   $(i, 0)$.
+3. By the `A-DOUBLE` card $n = 2 n_C$. For $m \in \{1, 2\}$ the value of
+   $\mathrm{double}(\mathrm{free}(\{0, \ldots, m - 1\}))$ with the empty
+   wiring is the check-free state on $2m$ qubits, so the check-free states on
+   2 and on 4 qubits are members. An atomic command of $\mathcal{E}$ changes
+   the number of qubits by at most one: `E-EXTEND` adds one, `E-PUNCTURE`
+   removes one, and the others keep the namespace. An $\mathcal{E}$-path from
+   the first state to the second therefore passes through a state on 3
+   qubits, which is not a member. $\square$
+
+Every output of an expression constructor is a well-formed state, so by
+items 1 and 2 $F_{\text{A-PRODUCT}} = \mathrm{CSS}_{\ge 0}$, and
+$F_{\text{A-CONCAT}}$ is $\mathrm{CSS}_{\ge 1}$ or $\mathrm{CSS}_{\ge 0}$
+according to whether the empty state with the empty block list is an input.
+The card admits it, since the empty list partitions the empty namespace, and
+the consumer refuses an empty block list. In either case Proposition 5 makes
+the family transition complete for $\mathcal{E}$ under the H-4 capacity
+bound. The finite checks of items 1 to 3 are in
+`machine/experiments/family_transition_checks.py`
+(`machine/test_family_transition_checks.py`).
+
+**Judgment completeness.** Fix a property $P$ of `JUDGMENT_LAYER.md` §7.1 and a
+set $\mathcal{T}$ of closed terms. The rule system is *complete for $P$ on
+$\mathcal{T}$* when, for every $t \in \mathcal{T}$ with value $T$, every true
+claim about $P(T)$ in the assertion language has a derivation that uses no
+supplied hypothesis. It is *relatively complete* when the derivation may use
+supplied priced hypotheses that are true.
+
+**Proposition 3.** The `stdCSS-3` rule system, as of 2026-11-28, is not
+complete for the sector distances on any $\mathcal{T}$ that contains a term
+ending in an unpriced `C-DELETE-CHECK`.
+
+*Proof.* The value has a sector distance, so a true claim of its exact value
+exists. No rule concludes an exact post-deletion distance without a supplied
+price (`JUDGMENT_LAYER.md` §2 carry table and §3; the cell is `unavailable`).
+$\square$
+
+This is the recorded `unavailable` cell read as a completeness statement. It
+says that no derivation closes in this rule system, not that none could in a
+later one (`JUDGMENT_LAYER.md` §4).
+
+**Proposition 4.** Read the capacity $N$ as a parameter. Let $D$ be a sound
+rule system for lower-bound claims $d_\sigma(t) \ge w$ on closed terms $t$,
+where $d_\sigma$ is a sector distance, whose derivations can be checked in
+time polynomial in the size of $t$ and of the derivation. If $D$ is complete
+on the terms $m \triangleright \mathrm{empty}$ with $m \in \mathcal{G}$, with
+derivations of size polynomial in the size of the term, then
+$\mathrm{NP} = \mathrm{coNP}$.
+
+*Proof.* Let $H$ be a binary matrix with independent rows and $w$ a positive
+integer. The state $C_H$ whose rows of one sector are the rows of $H$, with no
+row of the other sector, is well-formed. By Theorem 2 it is the value of a
+term $t_H$ computed in polynomial time. The logical representatives of the
+sector with no rows are the nonzero vectors of $\ker H$, so the corresponding
+sector distance is at least $w + 1$ exactly when $\ker H$ has no nonzero
+vector of weight at most $w$. Deciding whether such a vector exists is
+NP-complete (Vardy, 1997; `design/PRIOR_ART.md`), and restricting to
+independent rows does not change the kernel. A system $D$ as in the statement
+would give polynomial certificates for the complement. $\square$
+
+At the fixed $N = 70{,}000$ the set of terms is finite and Proposition 4 says
+nothing. It is recorded as the reason a complete lower-bound calculus with
+short derivations is not a target, not as a property of `stdCSS-3`.
+
+**The boundary.**
+
+| Claims | Completeness |
+| --- | --- |
+| generator claims $\mathsf{gen}_i(r, \sigma, S)$ at a displayed row | complete on chains of single steps over the kernel, `E-GRAFT`, and the five unary Gate 6 moves (`derives_gen_of_displayed`, `ext_derives_gen_of_displayed`) |
+| generator claims at a retired identifier | no denotation, so no true claim is missed (the `W13` half) |
+| derived properties with no opacity ($n$, $k$, $w$, $\kappa$, well-formedness) | the value is a function of the evaluated state; a derivation exists wherever the instance row does, and the rows missing for the 2026-11-26 and 2026-11-27 admissions are tracked as open work |
+| exact sector distance after an unpriced move | not complete (Proposition 3); `unavailable` by design |
+| distance lower bounds in general | not complete with short derivations unless $\mathrm{NP} = \mathrm{coNP}$ (Proposition 4) |
+| exact distance relative to supplied prices | `open`: no derivation shows that true exact prices make the exact distance derivable across every admitted move |
+
+**What this does not establish.** No distance-preserving path: the
+intermediate states of Theorem 1 are check-free, where the distance is at
+most 1. No family-internal path for
+HGP, lifted, or balanced codes (`TAXONOMY.md`, *Family-internal transition
+completeness*).
+No statement about bounded-weight codes. No change to any judgment cell, and
+no `discharged-through` value for a soundness metatheorem. ∎
+
+## 4.60 Covers of two-block codes (`L-GROUP-ALGEBRA`, logical dimension)
+
+Dated hand derivation, 2026-12-03. It is evidence in the
+repository, not a machine-checked proof, and it concerns $k$ only: no
+distance statement is derived. It applies to `L-GROUP-ALGEBRA` on finite
+abelian groups. No `A-DOUBLE` evaluation appears in it.
+
+**Setting.** Let $G$ be a finite abelian group with $\ell = |G|$, let
+$R = \mathbb{F}_2[G]$ be its group algebra, and let $a, b \in R$. The code
+$\mathrm{twoblock}_G(a, b)$ has $n = 2\ell$ and
+$k = 2(\ell - \mathrm{rank}[L(a) \mid L(b)])$ (§4.34). The column space of
+$[L(a) \mid L(b)]$ is the image of the map $R^2 \to R$ that sends $(u, v)$ to
+$au + bv$, which is the ideal $(a, b)$ of $R$. So
+
+$$
+    k = 2 \dim_{\mathbb{F}_2} R / (a, b). \qquad (1)
+$$
+
+A *cover* of $G$ is a surjective homomorphism $\varphi : G' \to G$ of finite
+abelian groups, with kernel $K$. It extends linearly to a surjective algebra
+homomorphism from $R' = \mathbb{F}_2[G']$ onto $R$, also written $\varphi$.
+Write $I_K$ for the ideal of $R'$ generated by the elements $1 + g$ with
+$g \in K$. A *lift* of $(a, b)$ is a pair $a', b' \in R'$ with
+$\varphi(a') = a$ and $\varphi(b') = b$. For $G = \mathbb{Z}_l \times \mathbb{Z}_m$
+with generators $x$ and $y$, a cover $G' = \mathbb{Z}_{N} \times \mathbb{Z}_{M}$
+with $l \mid N$ and $m \mid M$, and $\varphi$ the reduction of exponents, the
+*same-support lift* writes each term $x^p y^q$ of $a$ or $b$, with
+$0 \le p < l$ and $0 \le q < m$, as the same monomial in $R'$. This is the
+lift that the challenge's cover screens use.
+
+**Lemma 1.** The kernel of $\varphi : R' \to R$ is $I_K$, and $I_K$ is
+generated by the elements $1 + g$ with $g$ in any generating set of $K$.
+
+*Derivation.* $\varphi(1 + g) = 0$ for $g \in K$, so $I_K$ lies in the kernel.
+Choose one element $g_h$ of each fiber $\varphi^{-1}(h)$, for $h \in G$. An
+element $g$ of that fiber is $g_h c$ with $c \in K$, and
+$g + g_h = g_h (1 + c) \in I_K$. So every $u \in R'$ is congruent modulo
+$I_K$ to $\sum_{h} \epsilon_h g_h$, where $\epsilon_h \in \mathbb{F}_2$ is
+the parity of the number of terms of $u$ in the fiber of $h$, and
+$\varphi(u) = \sum_h \epsilon_h h$. If $\varphi(u) = 0$, every $\epsilon_h$
+is $0$ and $u \in I_K$. For the second claim, let $J$ be the ideal generated
+by the elements $1 + c$ with $c$ in a generating set of $K$. The identities
+$1 + c c' = (1 + c) + c (1 + c')$ and $1 + c^{-1} = c^{-1} (1 + c)$ show that
+the set of $g \in K$ with $1 + g \in J$ is closed under products and
+inverses, so it is $K$, and $J = I_K$. ∎
+
+**Proposition 1.** Let $\varphi : G' \to G$ be a cover with kernel $K$,
+$(a', b')$ a lift of $(a, b)$, and $k$ and $k'$ the logical dimensions of
+$\mathrm{twoblock}_G(a, b)$ and $\mathrm{twoblock}_{G'}(a', b')$. Then
+
+$$
+    k' = k + 2 \dim_{\mathbb{F}_2} \big( (a', b') + I_K \big) / (a', b').
+$$
+
+In particular $k' \ge k$, and $k' = k$ exactly when $1 + g \in (a', b')$ for
+every $g$ in a generating set of $K$.
+
+*Derivation.* By Lemma 1, $\varphi$ induces an isomorphism $R' / I_K \to R$
+that carries the image of $(a', b')$ onto $(a, b)$, so $R / (a, b)$ is
+isomorphic to $R' / ((a', b') + I_K)$. By (1) for both codes,
+$k' - k = 2 \big( \dim R' / (a', b') - \dim R' / ((a', b') + I_K) \big)$,
+which is twice the dimension in the display. That quotient is zero exactly
+when $I_K \subseteq (a', b')$, which by Lemma 1 holds exactly when the stated
+generators lie in $(a', b')$. ∎
+
+For the free $\mathbb{Z}_2$ cover
+$\mathbb{Z}_{2l} \times \mathbb{Z}_m \to \mathbb{Z}_l \times \mathbb{Z}_m$,
+$K$ is generated by $x^l$, so $k' = k$ exactly when $1 + x^l$ lies in the
+ideal $(a', b')$ of $\mathbb{F}_2[x, y] / (x^{2l} - 1, y^m - 1)$. In $R$
+itself $1 + x^l = 0$, so the condition is read in the cover's ring. It holds
+for every lift, not only the same-support lift.
+
+**Proposition 2.** Let $l$, $m$, and $s$ be odd,
+$G = \mathbb{Z}_l \times \mathbb{Z}_m$, $G' = \mathbb{Z}_{sl} \times \mathbb{Z}_{sm}$,
+and $(a', b')$ the same-support lift of $(a, b)$. Let $\overline{\mathbb{F}}$
+be an algebraic closure of $\mathbb{F}_2$ and, for odd $N$, let
+$\mu_N \subseteq \overline{\mathbb{F}}$ be the group of $N$-th roots of unity,
+which has $N$ elements. An element of $R$ is a polynomial in $x$ and $y$ taken
+modulo $x^l - 1$ and $y^m - 1$, so it has a well-defined value at each point
+of $\mu_l \times \mu_m$. Let $T \subseteq \mu_l \times \mu_m$ be the set of
+points where $a$ and $b$ both vanish, let
+$T' \subseteq \mu_{sl} \times \mu_{sm}$ be the same set for $a'$ and $b'$,
+and let $\Delta Z = T' \setminus T$. Then $k = 2|T|$, $k' = 2|T'|$,
+$T \subseteq T'$, and
+
+$$
+    k' = k + 2 |\Delta Z|.
+$$
+
+*Derivation.* For odd $N$ the polynomial $x^N - 1$ has $N$ distinct roots in
+$\overline{\mathbb{F}}$, because its derivative $N x^{N-1} = x^{N-1}$ has no
+root in common with it. By the Chinese remainder theorem, evaluation is an
+isomorphism of $\overline{\mathbb{F}}$-algebras from
+$\overline{\mathbb{F}} \otimes R$ onto the algebra of functions
+$\mu_l \times \mu_m \to \overline{\mathbb{F}}$. In that algebra the ideal
+generated by two functions is the set of functions that vanish wherever both
+do, so the quotient by the ideal generated by $a$ and $b$ has dimension
+$|T|$. Base change preserves dimension and commutes with the quotient, so
+$\dim_{\mathbb{F}_2} R / (a, b) = |T|$, and $k = 2|T|$ by (1). The same
+argument on $G'$ gives $k' = 2|T'|$. A point of $\mu_l \times \mu_m$ lies in
+$\mu_{sl} \times \mu_{sm}$, and $a'$ and $b'$ are the same polynomials as $a$
+and $b$, so $T \subseteq T'$, and $|T'| = |T| + |\Delta Z|$. ∎
+
+Proposition 2 is the cover dimension law of the qLDPC challenge's spectral
+screen, which attributes it to an external paper that was not read for this
+section; the derivation above does not depend on it. The equality case
+$\Delta Z = \varnothing$ is the *dimension-static* cover.
+
+**Scope.** Proposition 1 has no parity hypothesis. Proposition 2 needs $l$
+and $m$ odd: on an even grid $x^l - 1$ has repeated roots, evaluation is not
+injective, and the number of distinct common zeros undercounts $k$. For the
+base $a = x^3 + y + y^2$, $b = y^3 + x + x^2$ on
+$\mathbb{Z}_6 \times \mathbb{Z}_6$, $k = 12$, while $a$ and $b$ vanish
+together at the $4$ points of $\mu_3 \times \mu_3$ where both coordinates
+are primitive cube roots, and $2 \times 4 = 8$. Neither proposition says
+anything about distance, and the distances of a cover depend on the lift.
+The cover is the evaluation of the `L-GROUP-ALGEBRA` card on $G'$, not an
+evaluation of `A-DOUBLE` on the base: the natural $X$-rows of
+$\mathrm{twoblock}_G(a, b)$ are independent exactly when $k = 0$, so by the
+comparison in §4.35 the free $\mathbb{Z}_2$ cover of a base with $k \ge 1$
+carries rows that the double of its display does not.
+
+*Evidence.* `machine/experiments/group_cover_k.py` compares both propositions
+with the matrix-rank $k$ of the consumer's `two_block_code`. On 202 free
+$\mathbb{Z}_2$ covers (two bases from the challenge fieldnotes and 200 random
+weight-3 bases with $k \ge 1$ on grids up to $8 \times 8$), $k'$ equals the
+right side of Proposition 1 in every case, and $k' = k$ exactly when
+$1 + x^l \in (a', b')$; $k$ grows in 18 of them, among them the
+$[[108, 8, 10]]$ base on $\mathbb{Z}_9 \times \mathbb{Z}_6$, whose cover has
+$k' = 12$. On 61 odd covers with $s = 3$ and $k' \ge 1$, $k = 2|T|$,
+$k' = 2|T'|$, and
+Proposition 2 hold in every case; 12 are dimension-static, among them the
+$[[90, 8, 10]]$ base on $\mathbb{Z}_{15} \times \mathbb{Z}_3$, and $k$ grows
+in the other 49. `machine/test_group_cover_k.py` runs a reduced sweep and the
+even-grid count above. Agreement is evidence, never confirmation.
+
+## 4.61 `E-PEEL` at a qubit whose unit vector lies in the selected row space (`OBL-GATE6-CSS-EXTENSIONS`)
+
+Dated hand derivation, 2026-12-03. This is evidence in the
+repository, not a machine-checked proof. The statements are replayed against
+the exhaustive oracle on random codes of at most 8 qubits by
+`machine/experiments/disentangling_peel.py` and
+`machine/test_disentangling_peel.py`, and that agreement is evidence, not
+confirmation.
+
+**Setting.** Let $C$ be a well-formed state, $\tau\in\{X,Z\}$ a sector with
+opposite sector $\sigma$, and $q\in Q(C)$. Write $S_\tau$ and $S_\sigma$ for
+the row spaces of the displayed $\tau$- and $\sigma$-rows, $e_q$ for the unit
+vector of $\mathbb{F}_2^{Q}$ at $q$, and, as in §4.28,
+$L_\tau(C)=S_\sigma^\perp\setminus S_\tau$ and
+$L_\sigma(C)=S_\tau^\perp\setminus S_\sigma$ for the parent's $\tau$- and
+$\sigma$-logicals. The avoidance minimum $w_{\mathrm{avoid},\tau}(q)$ and the
+exposure price $w_{\mathrm{expose},\sigma}(q)$ are those of §4.28. The premise
+of this section is
+
+$$
+    e_q\in S_\tau. \tag{U}
+$$
+
+It reads the display alone: (U) holds exactly when appending $e_q$ to the
+displayed $\tau$-rows leaves their rank unchanged, which elimination over
+$\mathbb{F}_2$ decides (`peel_unit_in_span`, `machine/intervals.py`). No
+distance and no supplied input enters it.
+
+**Lemma 1.** *Under (U), every vector of $S_\tau^\perp$ has $q$-coordinate
+$0$. In particular no displayed $\sigma$-row and no parent $\sigma$-logical
+contains $q$, and $w_{\mathrm{expose},\sigma}(q)=+\infty$.*
+
+*Proof.* By (U), $S_\tau^\perp\subseteq e_q^\perp=\{v : v_q=0\}$. The
+displayed $\sigma$-rows lie in $S_\tau^\perp$ by I1, and
+$L_\sigma(C)\subseteq S_\tau^\perp$ by definition. The exposure price is a
+minimum over the parent $\sigma$-logicals $u$ with $u_q=1$, which form the
+empty set. $\square$
+
+**Lemma 2.** *Under (U) and $k(C)\ge 1$,
+$w_{\mathrm{avoid},\tau}(q)=d_\tau(C)$.*
+
+*Proof.* The avoidance minimum is a minimum over a subset of $L_\tau(C)$, so
+it is at least $d_\tau(C)$. Let $v\in L_\tau(C)$ have $v_q=1$. Lemma 1 puts
+every $\sigma$-row at $q$-coordinate $0$, so $e_q\in S_\sigma^\perp$ and
+$v+e_q\in S_\sigma^\perp$. Since $v\notin S_\tau$ and $e_q\in S_\tau$,
+$v+e_q\notin S_\tau$. Hence $v+e_q$ is a $\tau$-logical avoiding $q$ of
+weight $|v|-1$. A minimum-weight $\tau$-logical therefore avoids $q$, and the
+avoidance minimum equals $d_\tau(C)$. $\square$
+
+**Theorem 1.** *Let $\mathrm{E\text{-}PEEL}(q,\tau,r)$ be applicable at $C$,
+with result $C'$. Under (U), $k(C')=k(C)$, $d_\tau(C')=d_\tau(C)$,
+$d_\sigma(C')=d_\sigma(C)$, and $d(C')=d(C)$.*
+
+*Proof.* $k(C')=k(C)$ is §4.28. When $k(C)=0$, both states have no logicals
+and every distance is $+\infty$ on both sides. Otherwise §4.28 gives
+$d_\tau(C')=w_{\mathrm{avoid},\tau}(q)$ and
+$d_\sigma(C')=\min(d_\sigma(C),w_{\mathrm{expose},\sigma}(q))$, which
+Lemma 2 and Lemma 1 turn into $d_\tau(C)$ and $d_\sigma(C)$. The full
+distance is the minimum of the two sector distances. $\square$
+
+The peeled row $r$ need not be $e_q$ itself. On $Q=\{0,1,2,3\}$ with $X$
+rows $\{0,1,2\}$ and $\{1,2\}$ and $Z$ row $\{1,2,3\}$, the vector $e_0$ is
+the sum of the two $X$ rows, only $\{0,1,2\}$ contains $0$, and the peel at
+$0$ in sector $X$ keeps $(d_X,d_Z)=(2,1)$. Without (U) the theorem fails:
+§4.28's witness has $e_2\notin S_Z$ and its peel moves $(d_X,d_Z)$ from
+$(2,1)$ to $(1,2)$.
+
+**The cell.** By Theorem 1 the transformer carries every interval unchanged:
+the two sector intervals and the full-distance interval of the parent are
+the child's, and child-valid witnesses may tighten the upper endpoints as for
+every move. It is sound because each parent interval contains the parent's
+exact value, which Theorem 1 equates with the child's, and it is monotone
+because it is the identity on intervals. Against the unpriced §4.28 carry it
+keeps the selected sector's upper endpoint and the opposite sector's lower
+endpoint, which that carry resets and lowers by one. A supplied `peel_price`
+is refused under (U): the cell needs no price, and a finite exposure price
+contradicts Lemma 1. Without the parent state the consumer cannot read (U)
+and applies the §4.28 rule, which is sound and weaker.
+
+**Corollary 1.** *Let (U) hold, let $R_1,\dots,R_m$ be the displayed
+$\tau$-rows in the order the `P-REBASE` card fixes, and let $c\in
+\mathbb{F}_2^m$ satisfy $\sum_j c_jR_j=e_q$. There is $j_0$ with $c_{j_0}=1$
+and $q\in R_{j_0}$. Let $M\in\mathrm{GL}(m,2)$ have row $j_0$ equal to $c$,
+row $i$ equal to $e_i+c$ for every other $i$ with $q\in R_i$, and row $i$
+equal to $e_i$ otherwise. Then $\mathrm{rebase}_{\tau;M}$ followed by
+$\mathrm{E\text{-}PEEL}$ at $q$ of the rebased row $e_q$ preserves $k$, both
+sector distances, and the full distance, and every surviving row's support
+is a subset of the support of a parent row.*
+
+*Proof.* The $q$-coordinate of $\sum_j c_jR_j$ is $1$, so some $j$ with
+$c_j=1$ has $q\in R_j$. Replacing row $j_0$ of the identity by $c$ is
+invertible because $c_{j_0}=1$, and adding the new row $j_0$ to row $i$ is
+invertible, so $M\in\mathrm{GL}(m,2)$. The rebased rows are $e_q$, $R_i+e_q$
+for the other rows through $q$, and the rows avoiding $q$; only $e_q$
+contains $q$, so the peel's unique-touch premise holds, and its zero-check
+guard cannot bind (§4.28). `P-REBASE` leaves $S_\tau$ unchanged (§4.26), so
+(U) holds after it, and Theorem 1 applies to the peel. Its interval
+transformer is the identity (§4.26), so the composite carries every interval
+unchanged. The surviving $\tau$-rows are $R_i+e_q=R_i\setminus\{q\}$ and
+the rows avoiding $q$, and the $\sigma$-rows are unchanged by Lemma 1.
+$\square$
+
+In particular no row gains weight, and no row's diameter rises in the
+restricted layout (`JUDGMENT_LAYER.md` §2d). This is the $|S|=1$ case of the
+challenge's disentangling move (recorded in the `qldpc-challenge` board repository):
+its step "add $S$ into every other row meeting $a$" is the rebase
+$R_i\mapsto R_i+e_q$, and its CNOT fan-out from $a$ to $T\setminus\{a\}$ is
+over the empty set.
+
+**`E-GRAFT` does not apply.** Under (U) no displayed $\sigma$-row contains
+$q$ (Lemma 1), and the `E-GRAFT` card (§2) requires the grafted qubit to
+belong to at least one opposite-sector row. Every instance of (U) is outside
+the graft's domain, so the cell is not a record under `E-GRAFT`.
+
+**Proposition 1.** *Let $S=e_a+e_b\in S_\tau$ with $a\ne b$ and $e_a\notin
+S_\tau$. Consider the move that rebases so that $S$ is displayed and every
+other $\tau$-row $R$ through $a$ becomes $R+S$, applies the column map of the
+CNOT fan-out from $a$ to $b$ (`C-COLUMN-CNOT`, §4.42), under which $S$
+becomes $e_a$ and every $\sigma$-row containing $b$ toggles $a$, and peels
+the row $e_a$ at $a$. The move preserves $k$, and every surviving row's
+weight is at most the weight of the parent row it comes from.*
+
+*Proof.* A row $R$ through $a$ becomes $R+S$, which drops $a$ and toggles
+$b$, so its weight changes by $-2$ or $0$. The $\tau$-rows avoiding $a$ are
+left alone by the rebase and by the fan-out, which changes a $\tau$-row only
+at $b$ and only when the row contains $a$. A $\sigma$-row meets $S$ evenly by
+I1, so it contains both $a$ and $b$ or neither, and the fan-out removes $a$
+from it or leaves it alone. After the fan-out $e_a$ is displayed, so the
+peel is under (U): it removes the row $e_a$, shortens no $\sigma$-row
+(Lemma 1), and keeps $k$ (§4.28). `P-REBASE` and `C-COLUMN-CNOT` keep $k$
+(§4.26, §4.42). $\square$
+
+Proposition 1 concerns weights only. The final peel is priced exactly by
+Theorem 1, so any distance change of the move is the fan-out's, which the
+`C-COLUMN-CNOT` window of `JUDGMENT_LAYER.md` §2k bounds without fixing. The
+distance is not preserved: on $Q=\{0,\dots,4\}$ with $X$ rows
+$\{0,2,3,4\}$, $\{0,1,2,4\}$, and $\{1,4\}$ and $Z$ row $\{0,1,2,3,4\}$, the
+move with $S=\{0,2\}$ lowers $d$ from $2$ to $1$. In the 222 random instances
+the script draws with its default seed (at most 8 qubits), the distance fell
+twice and never rose. That it cannot rise
+is not claimed. For $|S|\ge3$ the rebased rows can gain weight, and nothing
+is claimed.
+
+**Cross-check against the challenge's $[[944,105,4]]$.** At
+`../qldpc-challenge` commit `d099b6e37e36a37cdf9566276ac5c45700a7f37a`, no
+qubit of `codes/957-105-4.json` or of `codes/944-105-4.json` satisfies (U)
+in either sector (`ChallengeInstanceTests`, run when `QLDPC_CHALLENGE_DIR`
+names a checkout). The reduction's endpoints are therefore outside this
+section. The note does not record the intermediate states of its 13 moves,
+so whether any of them had $|S|=1$ is unknown. Its distance $4$ is the
+note's random-search reading, not a consequence of Theorem 1. Each move ends
+in a peel that Theorem 1 prices exactly, and the distance change of a move
+with $|S|\ge2$ is its fan-out's.
+
+**What this does not establish.** No distance statement for $|S|\ge2$, no
+exact price for `C-COLUMN-CNOT`, and no change to the unpriced §4.28 carry
+when (U) fails. ∎
+
 ## Disposition (2026-11-10)
 
 The following were accepted for work in v0.2 and are not discharged by this
@@ -6869,6 +9105,44 @@ disposition:
 - **Sector-swap exploitation**: consumer support for
  `E-LOCAL-HADAMARD` (`T=Q`) targeting, plus a derived cell if needed.
 
+## 4.62 `A-QUOTIENT`, self-zipping coequalizer instance (`OBL-WELL-FORMEDNESS-PRESERVATION`, `OBL-JUDGMENT-SOUNDNESS`)
+
+Dated hand derivation, 2026-12-03. This is evidence, not a proof.
+
+**Setting.** $C = (Q, X, Z, \mathsf{pres}, \mathsf{used})$ is a well-formed CSS
+state and $\mathsf{pairs} = [(q_1, q_2), \dots] \subseteq Q \times Q$ represents
+parallel maps $f, g : I \to Q$. Let $\sim$ be the smallest equivalence relation on
+$Q$ generated by $q_1 \sim q_2$ for $(q_1, q_2) \in \mathsf{pairs}$, with classes
+$Q/\!\sim$ ordered by least element and relabeled $0, \dots, n' - 1$.
+
+**Well-formedness.** Under the explicit applicability premise $\pi_* X \perp \pi_* Z$,
+the output is the retained independent display of commuting projected rows on
+$Q' = \{0, \dots, n' - 1\}$ with canonically minted identifiers from empty `used`.
+I1–I5 hold by the §4.34 argument for retained displays, mechanized as
+`evalExpr_coequalize_wf` (`ConstructorAssembly.lean`) via `wf_constructedState`.
+
+**Determinism.** `evalExpr_unique`. Like `quotient(e; α)` and `A-PUSHOUT`, the
+retained display depends on parent display order, while its row spaces, $n'$, and
+$k'$ are invariant.
+
+**$n$ (exact).** $n' = |Q/\!\sim|$, the number of equivalence classes
+(`evalExpr_coequalize_n` in Lean).
+
+**$k$ (exact rank bookkeeping).** $k' = n' - \mathrm{rank}\,\pi_* X -
+\mathrm{rank}\,\pi_* Z$, computed on the retained display.
+
+**$w$ (non-increase), Tanner components, $r$.** Each projected support satisfies
+$|\mathsf{supp}\,\pi_* r| \le |\mathsf{supp}\,r|$ because each qubit in $\mathsf{supp}(r)$
+maps to at most one class, so $w' \le w$ carries and $w'$ is recomputed exactly.
+Tanner components are recomputed on the display; $r$ requires a supplied honest
+layout on $Q'$ (`JUDGMENT_LAYER.md` §2d.3).
+
+**Distances.** No automatic distance cell is admitted. Like `quotient(e; α)`
+(§4.58), the constructed ledger starts at $[0, +\infty)$ and rises only through
+a sourced lower bound or a validated witness (`JUDGMENT_LAYER.md` §2g). The
+1-complex homological separation bound $d(Q) \ge \min(d_A, \Delta(f, g))$
+(`TAXONOMY.md` §2.15) stays a candidate with no conditional cell admitted here. ∎
+
 ## 5. What the semantics deliberately does not do
 
 - **It does not compute distance.** The transition relation has no exact-distance
@@ -6878,7 +9152,8 @@ disposition:
 - **It does not exhibit a residual.** An inapplicable command has no derivation;
  the semantics is big-step, so nothing says *where* a sequence got stuck.
 - **It does not read `steps`.** No premise and no judgment consults provenance.
-- **It does not quotient by presentation.** `P-RELABEL` is a congruence to be
+- **It does not quotient by presentation.** `P-RELABEL` is a command (admitted
+ 2026-11-27, §4.56), and its commutation with the other commands is a law to be
  *proved* (`OBL-PRESENTATION-CONJUGATION`), not a built-in equality.
 
 ## 6. What this document does not claim

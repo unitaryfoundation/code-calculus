@@ -25,6 +25,9 @@ import CodeCalculus.TermSoundness
 import CodeCalculus.Gate6Soundness
 import CodeCalculus.SplitHadamard
 import CodeCalculus.ExactPeel
+import CodeCalculus.CnotWellFormedness
+import CodeCalculus.Gate6WellFormedness
+import CodeCalculus.GateRealization
 import CodeCalculus.ExactDirectSum
 import CodeCalculus.ExactPermute
 import CodeCalculus.ExactGraft
@@ -35,11 +38,20 @@ import CodeCalculus.ExactGlueDistance
 import CodeCalculus.ExactGlueSurvival
 import CodeCalculus.ExpandedSoundness
 import CodeCalculus.ColumnCnot
+import CodeCalculus.Relabel
+import CodeCalculus.ExtendDistanceLoss
+import CodeCalculus.DerivesTranslation
+import CodeCalculus.Reachability
+import CodeCalculus.FamilyPaths
+import CodeCalculus.HgpNonReachability
+import CodeCalculus.FamilyTransitions
+import CodeCalculus.ExactReachability
 import CodeCalculus.LogicalWitness
 import CodeCalculus.WitnessFields
 import CodeCalculus.FuturePiFields
 import CodeCalculus.AdmissibleSeamFamily
 import CodeCalculus.Gate6Exact
+import CodeCalculus.PricedExact
 import CodeCalculus.GlueExtraction
 import CodeCalculus.CertificateChecker
 import CodeCalculus.CertificateInstances
@@ -80,12 +92,14 @@ Checks, at build time, the trust basis that `lean/README.md` records:
   is `denoteExpr`, `denote`, one of their generated auxiliaries, or a theorem
   whose statement mentions one of them.
 * No constant depends on `sorryAx`.
-* The only axioms beyond `propext`, `Quot.sound`, and `Classical.choice` are
-  the `native_decide` axioms generated for `rankOf_identifierAt` (`State.lean`).
+* No constant depends on an axiom other than `propext`, `Quot.sound`, and
+  `Classical.choice`. In particular no `native_decide` axiom is accepted.
 
 A violation is an elaboration error, so `lake build` fails. The summary line
-the command logs names the constants that depend on `Classical.choice`, so a
-reader can see the confinement set without running `#print axioms`. -/
+the command logs counts the constants that depend on no axiom, on `propext`,
+and on `Quot.sound`, and names the constants that depend on
+`Classical.choice`, so a reader can see the confinement set without running
+`#print axioms`. -/
 
 open Lean Elab Command
 
@@ -100,12 +114,6 @@ def isDenotation (env : Environment) (n : Name) : Bool :=
     | some ci => (ci.type.getUsedConstants).any (fun c => roots.contains c)
     | none => false
 
-/-- The constants whose generated `native_decide` axioms the trust basis accepts. -/
-def nativeDecideSites : List Name := [``CodeCalculus.rankOf_identifierAt]
-
-def isAcceptedNative (a : Name) : Bool :=
-  nativeDecideSites.any (fun s => s.isPrefixOf a)
-
 def isStandard (a : Name) : Bool :=
   a == ``propext || a == ``Quot.sound || a == ``Classical.choice
 
@@ -115,14 +123,19 @@ elab "#audit_trust_basis" : command => do
   let mut unconfined : Array Name := #[]
   let mut sorried : Array Name := #[]
   let mut nonstandard : Array (Name × Name) := #[]
-  let mut natives : Array Name := #[]
   let mut total : Nat := 0
+  let mut propextUsers : Nat := 0
+  let mut quotUsers : Nat := 0
+  let mut axiomFree : Nat := 0
   for (n, _) in env.constants.map₁.toList do
     let some idx := env.getModuleIdxFor? n | continue
     let modName := env.header.moduleNames[idx.toNat]!
     unless (`CodeCalculus).isPrefixOf modName || (`CodeCalculus).isPrefixOf n do continue
     total := total + 1
     let axs ← collectAxioms n
+    if axs.isEmpty then axiomFree := axiomFree + 1
+    if axs.contains ``propext then propextUsers := propextUsers + 1
+    if axs.contains ``Quot.sound then quotUsers := quotUsers + 1
     for a in axs do
       if a == ``Classical.choice then
         choiceUsers := choiceUsers.push n
@@ -131,15 +144,13 @@ elab "#audit_trust_basis" : command => do
         sorried := sorried.push n
       else if isStandard a then
         pure ()
-      else if isAcceptedNative a then
-        unless natives.contains a do natives := natives.push a
       else
         nonstandard := nonstandard.push (n, a)
   let sortNames (xs : Array Name) : Array Name :=
     xs.qsort (fun a b => a.toString < b.toString)
   logInfo m!"trust basis: {total} constants in CodeCalculus modules; \
-    {choiceUsers.size} depend on Classical.choice: {sortNames choiceUsers}; \
-    accepted native_decide axioms: {natives}"
+    {axiomFree} depend on no axioms, {propextUsers} on propext, {quotUsers} on Quot.sound; \
+    {choiceUsers.size} depend on Classical.choice: {sortNames choiceUsers}"
   unless unconfined.isEmpty do
     throwError "Classical.choice is not confined to the denotation: {sortNames unconfined}"
   unless sorried.isEmpty do

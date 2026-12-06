@@ -189,15 +189,79 @@ theorem identifierCharsAt?_past : identifierCharsAt? totalIdentifiers = none := 
 
 theorem rankOfChars?_rejects_leading_zero : rankOfChars? ['a', '0', '1'] = none := by decide
 
+/-- Boolean check that the decimal rendering of each of `1, …, n` parses
+    back to the same number. -/
+def digitsRoundTripBelow : Nat → Bool
+  | 0 => true
+  | n + 1 =>
+      decide (digitsToNat? (Nat.toDigits 10 (n + 1)) = some (n + 1)) && digitsRoundTripBelow n
+
+set_option maxRecDepth 100000 in
+/-- The check holds for every index of a block. The kernel evaluates the
+    10000 cases; no axiom is used. -/
+theorem digitsRoundTripBelow_block : digitsRoundTripBelow 10000 = true := by
+  decide +kernel
+
+theorem digitsRoundTrip_of_below : ∀ n, digitsRoundTripBelow n = true →
+    ∀ i, i < n → digitsToNat? (Nat.toDigits 10 (i + 1)) = some (i + 1)
+  | 0, _, i, hi => absurd hi (Nat.not_lt_zero i)
+  | n + 1, h, i, hi => by
+      have h' : (decide (digitsToNat? (Nat.toDigits 10 (n + 1)) = some (n + 1)) &&
+          digitsRoundTripBelow n) = true := h
+      rw [Bool.and_eq_true] at h'
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hlt | heq
+      · exact digitsRoundTrip_of_below n h'.2 i hlt
+      · rw [heq]
+        exact of_decide_eq_true h'.1
+
 /-- The round trip: every valid rank renders to a name that parses back to
-    the same rank. Proved by `native_decide`, so the theorem depends on the
-    per-theorem `native_decide` axiom
-    (`rankOf_identifierAt._native.native_decide.ax_1_1`) in addition to
-    `propext`: the statement is checked by the Lean compiler, not by the
-    kernel. -/
+    the same rank. The rank splits into a block and an index. The block's
+    prefix character is looked up by cases on the seven blocks, and the
+    index's digits parse back by `digitsRoundTripBelow_block`, which the
+    kernel evaluates. The proof depends on `propext` and `Quot.sound` only
+    (until 2026-11-28 it was `native_decide`). -/
 theorem rankOf_identifierAt :
     ∀ r, r < totalIdentifiers → rankOf? (identifierCharsAt? r) = some r := by
-  native_decide
+  intro r hr
+  have htot : totalIdentifiers = 70000 := rfl
+  rw [htot] at hr
+  have hb : r / 10000 < 7 := by omega
+  have hi : r % 10000 < 10000 := Nat.mod_lt r (by decide)
+  have hdig := digitsRoundTrip_of_below 10000 digitsRoundTripBelow_block (r % 10000) hi
+  have hchars : ∀ (p : Char) (b : Nat), identifierPrefixChars[b]? = some p → r / 10000 = b →
+      identifierPrefixChars.findIdx? (· == p) = some b →
+      rankOf? (identifierCharsAt? r) = some r := by
+    intro p b hp hbr hfind
+    have h1 : identifierCharsAt? r = some (p :: Nat.toDigits 10 (r % 10000 + 1)) := by
+      unfold identifierCharsAt? identifierBlock identifierIndex identifiersPerBlock
+      rw [hbr, hp]
+    rw [h1]
+    show (match identifierPrefixChars.findIdx? (· == p) with
+      | none => none
+      | some block =>
+          match digitsToNat? (Nat.toDigits 10 (r % 10000 + 1)) with
+          | none => none
+          | some idx =>
+              if Nat.toDigits 10 (r % 10000 + 1) = Nat.toDigits 10 idx ∧ 1 ≤ idx ∧
+                  idx ≤ identifiersPerBlock then
+                some (block * identifiersPerBlock + (idx - 1))
+              else none) = some r
+    rw [hfind, hdig]
+    show (if Nat.toDigits 10 (r % 10000 + 1) = Nat.toDigits 10 (r % 10000 + 1) ∧
+        1 ≤ r % 10000 + 1 ∧ r % 10000 + 1 ≤ 10000 then
+      some (b * 10000 + (r % 10000 + 1 - 1)) else none) = some r
+    rw [ite_eq_left ⟨rfl, Nat.succ_le_succ (Nat.zero_le _), hi⟩]
+    have hrank : b * 10000 + (r % 10000 + 1 - 1) = r := by omega
+    rw [hrank]
+  match hq : r / 10000, hb with
+  | 0, _ => exact hchars 'a' 0 rfl hq rfl
+  | 1, _ => exact hchars 'b' 1 rfl hq rfl
+  | 2, _ => exact hchars 'c' 2 rfl hq rfl
+  | 3, _ => exact hchars 'd' 3 rfl hq rfl
+  | 4, _ => exact hchars 'e' 4 rfl hq rfl
+  | 5, _ => exact hchars 'p' 5 rfl hq rfl
+  | 6, _ => exact hchars 'q' 6 rfl hq rfl
+  | n + 7, h => exact absurd h (by omega)
 
 /-- Pointwise form of `rankOf_identifierAt`. -/
 theorem rankOf_identifierAt_of_lt (r : Nat) (hr : r < totalIdentifiers) :
@@ -369,11 +433,8 @@ def wellFormedBool (s : CodeState) : Bool :=
 -- `q1`), so the Lean identifier type and the machine's enumeration are in
 -- step. The character-level round trip is now proved by `rankOf_identifierAt`
 -- (and its pointwise form `rankOf_identifierAt_of_lt`): every valid rank
--- renders to a name that parses back to the same rank. The proof is by
--- `native_decide`, which carries the per-theorem
--- `rankOf_identifierAt._native.native_decide.ax_1_1` axiom in addition to
--- `propext`; the statement is checked by the Lean compiler, not by the
--- kernel. This discharges `the issue tracker` item 8 and the 2026-10-22
+-- renders to a name that parses back to the same rank. The proof is checked
+-- by the kernel and depends on `propext` and `Quot.sound` only. This discharges `the issue tracker` item 8 and the 2026-10-22
 -- diary gate on fixture conformance.
 
 end CodeCalculus

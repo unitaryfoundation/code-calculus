@@ -12,7 +12,9 @@ import unittest
 
 from machine.oracle import exact_distances
 from machine.planner import (
+    DEFAULT_INFORMATION_SET_TRIALS,
     DEFAULT_SUPPORT_BUDGET,
+    _support_search_config,
     DEFAULT_SUPPORT_MAX_WEIGHT,
     bounded_sector_search,
     bounded_support_search,
@@ -261,6 +263,56 @@ class PlanIntegrationTests(unittest.TestCase):
         for candidate in found["candidates"]:
             self.assertEqual(candidate["support_search"]["max_weight"], 2)
             self.assertEqual(candidate["ledger"].sector["X"].upper, 1)
+
+
+def _hgp_rep(length):
+    from machine.constructors import hypergraph_product
+    H = [[1 if c in (r, r + 1) else 0 for c in range(length)]
+         for r in range(length - 1)]
+    return hypergraph_product(H, H)[0]
+
+
+class InformationSetStageTests(unittest.TestCase):
+    """The second stage reaches witnesses the enumeration cannot."""
+
+    def test_off_by_default_on_a_direct_call(self):
+        record = bounded_support_search(_hgp_rep(5))
+        self.assertIsNone(record["information_set"])
+        for side in ("X", "Z"):
+            self.assertIsNone(record["witnesses"][side])
+
+    def test_finds_the_distance_the_enumeration_cannot_reach(self):
+        state = _hgp_rep(7)  # [[85, 1, 7]]
+        record = bounded_support_search(state, information_set_trials=16)
+        for side in ("X", "Z"):
+            found = record["witnesses"][side]
+            self.assertEqual(found["procedure"], "information set")
+            self.assertEqual(found["value"], 7)
+            self.assertTrue(validate_witness(state, side, tuple(found["support"]),
+                                             found["value"]))
+            by_sector = record["by_sector"][side]
+            # The enumeration's exhausted region is unchanged by the stage.
+            self.assertLess(by_sector["exhaustive_weight"], 7)
+            self.assertIn("information-set sampling", by_sector["status"])
+        self.assertEqual(record["information_set"]["trials"], 16)
+        self.assertIn("never a lower endpoint", record["licenses"])
+
+    def test_skipped_when_the_enumeration_closed_every_sector(self):
+        record = bounded_support_search(four_qubit_state(),
+                                        information_set_trials=16)
+        self.assertIsNone(record["information_set"])
+
+    def test_plan_turns_the_stage_on(self):
+        self.assertEqual(_support_search_config(True),
+                         {"information_set_trials": DEFAULT_INFORMATION_SET_TRIALS})
+        self.assertEqual(_support_search_config({"budget": 3}),
+                         {"budget": 3,
+                          "information_set_trials": DEFAULT_INFORMATION_SET_TRIALS})
+        self.assertEqual(_support_search_config({"information_set_trials": 0}),
+                         {"information_set_trials": 0})
+        self.assertIsNone(_support_search_config(False))
+        with self.assertRaises(Malformed):
+            bounded_support_search(four_qubit_state(), information_set_trials=-1)
 
 
 if __name__ == "__main__":

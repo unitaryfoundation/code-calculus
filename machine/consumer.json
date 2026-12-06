@@ -21,6 +21,7 @@
   },
   "initialization": {
    "lower_bounds": "Optional explicit inputs with source references; the consumer does not verify their truth.",
+   "document_lower_bound": "Off unless the caller asks (on for a parent-pool record loaded through ledger_from_record). A challenge document's distance.lower_bound with tier exact or lower_bounded is a supplied input whose source states what was read (field, tier, slug), not a certificate; it raises d and both sector lower endpoints and combines with explicit inputs by max. A bound under any other tier is ignored. A certified tier without a nonnegative integer bound, or tier exact with a bound other than distance.d, is malformed (spec/JUDGMENT_LAYER.md sections 2b and 2c).",
    "upper_bounds": "Validate each supplied logical witness against the imported state, then use its weight.",
    "full_distance": "d = min(d_X, d_Z)."
   }
@@ -55,6 +56,19 @@
    ],
    "claimed_rule": "w_expose,sigma(q) = min { |z| - 1 : z a parent opposite-sector logical with z_q = 1 } (+inf if none), the exposure price of section 2c bound to the peel; then d_sigma' = min(d_sigma, w_expose) and the opposite sector's interval becomes [min(L_sigma, w_expose), min(U_sigma, w_expose)]. w_avoid,tau(q) = min { |v| : v a parent selected-sector logical with v_q = 0 }, the avoidance minimum of section 2c; then d_tau' = w_avoid exactly. The full distance is min of the two sector intervals.",
    "consumer_check": "Require a nonnegative integer w_expose and/or a positive integer w_avoid, and a nonempty evidence reference; do not validate the underlying minima. A w_avoid below the carried selected-sector lower bound contradicts the sound carry and is refused (no derivation), never widened.",
+   "source": "spec/JUDGMENT_LAYER.md \u00a72c"
+  },
+  "puncture_price": {
+   "for": "E-PUNCTURE at q (OPERATIONAL_SEMANTICS.md section 4.29, Hole-price cell, 2026-11-28). Per-sector minima of the reduction, each optional, at least one present.",
+   "fields": [
+    "w_avoid_X",
+    "w_hole_X",
+    "w_avoid_Z",
+    "w_hole_Z",
+    "evidence"
+   ],
+   "claimed_rule": "With C_q the parent with every row through q deleted: w_avoid,sigma(q) = min { |v| : v a parent sigma-logical with v_q = 0 }, and w_hole,sigma(q) = min { |v| : v a sigma-logical of C_q with v_q = 0 that is not a parent sigma-logical }, each +inf for an empty set. Then d'_sigma = min(w_avoid, w_hole). With both supplied the sector interval is that point; with w_hole alone it is [min(L_sigma, w_hole), w_hole]; with w_avoid alone it is [0, w_avoid]. The full distance takes the endpoint-wise minimum of the two sector intervals, an unpriced sector contributing [0, +inf).",
+   "consumer_check": "Require each supplied value to be a positive integer or the string 'inf', and a nonempty evidence reference; do not validate the minima. Refused (no derivation) when a w_avoid is below the carried sector lower endpoint, when a finite value is supplied and the child has k = 0, when a priced sector lower endpoint is infinite and the child has k > 0, and when a child-valid witness falls below a priced lower endpoint.",
    "source": "spec/JUDGMENT_LAYER.md \u00a72c"
   },
   "extend_distance_loss": {
@@ -107,12 +121,12 @@
     "move_word_B",
     "evidence"
    ],
-   "claimed_rule": "admissible iff move_word_A == move_word_B (identical move words over {U,D,L,R}^*); then d_Z(Q) = min(d_A, d_B)",
+   "claimed_rule": "admissible iff move_word_A == move_word_B (identical move words over {U,D,L,R}^*); then d_Z(Q) >= min(d_A, d_B), and d_Z(Q) = min(d_A, d_B) exactly when AdmissibleSeam holds (a factor Z logical of weight min(d_A, d_B) is still a Z logical of the glued child). The Z upper endpoint is set only from a factor representative that validates in the glued child, never from the certificate: equal move words are recorded evidence for the family-level reading of OPERATIONAL_SEMANTICS.md §4.31, not a guarantee of survival (§4.33 counterexample).",
    "consumer_check": "Require a single move_word string (or an equal pair move_words) and a nonempty evidence reference. The consumer does not validate the underlying move words; it checks only shape and admissibility equality.",
    "source": "spec/JUDGMENT_LAYER.md §2e"
   },
   "monomial_quotient_transfer": {
-   "for": "A-QUOTIENT monomial-quotient specialization (TAXONOMY.md §2.15, JUDGMENT_LAYER.md §2i). A-QUOTIENT stays taxonomy-only at rung 1.",
+   "for": "A-QUOTIENT monomial-quotient specialization (TAXONOMY.md §2.15, JUDGMENT_LAYER.md §2i). The CSS-preserving instance is the admitted production quotient(e; alpha) since 2026-11-27; this transfer cell stays a conditional slot.",
    "fields": [
     "k_quotient",
     "tate_new_logicals",
@@ -122,7 +136,7 @@
     "source"
    ],
    "claimed_rule": "Records existence of Hsin's §3.3 conditional transfer-theorem slot with no usable automatic distance bound or k formula beyond §2c/§2g defaults; parent logicals descend along pi, Tate cohomology counts new logicals, and distance bounds require sourced inputs or validated child witnesses.",
-   "consumer_check": "Checked on the consumer side (A-QUOTIENT has no admitted calculus transition): require a free group action and sector-preserving single-qudit Cliffords only (machine/quotient_specialization.py); reject fixed points, sector-swapping Cliffords (route to E-LOCAL-HADAMARD / deferred general-stabilizer extended-state layer), and sector-mixing Cliffords. Require a nonempty source string for any supplied count or lower bound; never compute distances.",
+   "consumer_check": "Checked on the consumer side (the same check is the applicability premise of quotient(e; alpha)): require a free group action and sector-preserving single-qudit Cliffords only (machine/quotient_specialization.py); reject fixed points, sector-swapping Cliffords (route to E-LOCAL-HADAMARD / deferred general-stabilizer extended-state layer), and sector-mixing Cliffords. Require a nonempty source string for any supplied count or lower bound; never compute distances.",
    "source": "spec/JUDGMENT_LAYER.md §2i"
   },
   "conditional_constructor_cell": {
@@ -141,7 +155,7 @@
    "source": "spec/JUDGMENT_LAYER.md §2g.1"
   },
   "split_block_intervals": {
-   "for": "E-SPLIT (separating deletion, admitted 2026-11-25, issue #546; OPERATIONAL_SEMANTICS.md section 4.48). Optional restriction-display distance intervals for one or both sectors X and Z.",
+   "for": "E-SPLIT (separating deletion, admitted 2026-11-25; OPERATIONAL_SEMANTICS.md section 4.48). Optional restriction-display distance intervals for one or both sectors X and Z.",
    "fields": [
     "evidence",
     "X (optional object with A and B intervals)",
@@ -186,11 +200,11 @@
    "source": "spec/JUDGMENT_LAYER.md §2b"
   },
   "E-PEEL": {
-   "rule": "Admitted 2026-11-06 and sharpened 2026-11-10 on the §4.28 relations d_tau' = w_avoid,tau(q) >= d_tau (selected sector: the lightest parent tau logical avoiding q) and d_sigma' = min(d_sigma, w_expose,sigma(q)) (opposite sector: the graft's exposure relation at m = 1), so d_sigma - 1 <= d_sigma' <= d_sigma. Unpriced: the selected sector's lower endpoint carries and its upper resets to +inf; the opposite sector's lower endpoint carries less one (floored at 0) and its upper endpoint carries; the full distance takes the minimum of the two sector endpoints (d' = min(d_tau', d_sigma')). The comparison d' vs. d is bounded in neither direction (§4.28's witness), but d' >= d - 1. Priced (conditional_inputs.peel_price): w_expose moves the opposite sector's endpoints to [min(L, w), min(U, w)] as the graft price does, and w_avoid pins the selected sector to [w_avoid, w_avoid]; a w_avoid below the carried selected lower bound is refused. The pre-admission refusal (everything resets) remains available as the opt-out mode reset in machine/priced_calculus.py. Witnesses are kept only where they revalidate in the child.",
+   "rule": "Admitted 2026-11-06 and sharpened 2026-11-10 on the §4.28 relations d_tau' = w_avoid,tau(q) >= d_tau (selected sector: the lightest parent tau logical avoiding q) and d_sigma' = min(d_sigma, w_expose,sigma(q)) (opposite sector: the graft's exposure relation at m = 1), so d_sigma - 1 <= d_sigma' <= d_sigma. Unpriced: the selected sector's lower endpoint carries and its upper resets to +inf; the opposite sector's lower endpoint carries less one (floored at 0) and its upper endpoint carries; the full distance takes the minimum of the two sector endpoints (d' = min(d_tau', d_sigma')). The comparison d' vs. d is bounded in neither direction (§4.28's witness), but d' >= d - 1. Priced (conditional_inputs.peel_price): w_expose moves the opposite sector's endpoints to [min(L, w), min(U, w)] as the graft price does, and w_avoid pins the selected sector to [w_avoid, w_avoid]; a w_avoid below the carried selected lower bound is refused. The pre-admission refusal (everything resets) remains available as the opt-out mode reset in machine/priced_calculus.py. When the parent state is supplied and e_q lies in the span of the displayed tau-rows (a rank test on the display, peel_unit_in_span), every interval carries unchanged and a supplied peel_price is refused (OPERATIONAL_SEMANTICS.md §4.61, 2026-12-03). Witnesses are kept only where they revalidate in the child.",
    "source": "spec/JUDGMENT_LAYER.md §2b"
   },
   "E-PUNCTURE": {
-   "rule": "Reset every endpoint to (0, +inf) in both sectors and the full distance (OPERATIONAL_SEMANTICS.md §4.29): a refusal by design, not an impossibility. The unnamed free-qubit instance (puncturing qubit 2 of Q={0,1,2} with the Z display {0,1}) raises the X distance 1->2, showing that the direction of change depends on the deleted qubit and the induced stabilizer update; no universal <= or >= claim is derivable for either sector or the full distance, and no cell carrying an endpoint is admitted. The reduction recorded 2026-11-10 (§4.29): a puncture is the deletion of every row touching q followed by the removal of the then-free qubit q, so each sector distance of the child is the lightest q-free logical of that intermediate code, min(w_avoid,sigma(q) over the parent's logicals, w_hole,sigma(q) over the operators the deleted rows expose); the increase example (d_X 1 -> 2) and a decrease example (Z rows {0,1},{1,2}, puncture 2: d_X 3 -> 2) refute every unpriced direction. Hole-punch pricing is blocked on the D2 lower bound: no price cell or fixture enters until it lands, and the full hole-punch price is unavailable (spec/JUDGMENT_LAYER.md §2f, hole-punch records). Witnesses are kept only where they revalidate in the child.",
+   "rule": "Reset every endpoint to (0, +inf) in both sectors and the full distance (OPERATIONAL_SEMANTICS.md §4.29): a refusal by design, not an impossibility. The unnamed free-qubit instance (puncturing qubit 2 of Q={0,1,2} with the Z display {0,1}) raises the X distance 1->2, showing that the direction of change depends on the deleted qubit and the induced stabilizer update; no universal <= or >= claim is derivable for either sector or the full distance, and no cell carrying an endpoint is admitted. The reduction recorded 2026-11-10 (§4.29): a puncture is the deletion of every row touching q followed by the removal of the then-free qubit q, so each sector distance of the child is the lightest q-free logical of that intermediate code, min(w_avoid,sigma(q) over the parent's logicals, w_hole,sigma(q) over the operators the deleted rows expose); the increase example (d_X 1 -> 2) and a decrease example (Z rows {0,1},{1,2}, puncture 2: d_X 3 -> 2) refute every unpriced direction. Under a supplied puncture_price hypothesis the priced sector takes the interval the two minima give (§4.29, Hole-price cell, 2026-11-28). The geometric hole-punch price is blocked on the D2 lower bound, no cell reads a patch geometry, and the full hole-punch price is unavailable (spec/JUDGMENT_LAYER.md §2f, hole-punch records). Witnesses are kept only where they revalidate in the child.",
    "source": "spec/JUDGMENT_LAYER.md §2b"
   },
   "E-EXTEND": {
@@ -198,12 +212,20 @@
    "source": "spec/JUDGMENT_LAYER.md §2b"
   },
   "E-GLUE": {
-   "rule": "Evaluator transition admitted (OPERATIONAL_SEMANTICS.md §4.31); the ledger transport is the §2e/§2f conditional cell. Lower endpoints: in every sector and the full distance, the minimum of the two factor ledgers' lower endpoints (the glued code is the direct sum with seam checks added; the direct sum's sector distances are the factor minima and adding a check never lowers a distance, so each glued distance is at least the minimum of the factor distances, OPERATIONAL_SEMANTICS.md §4.31). Upper endpoints: only the Z sector's, as the minimum of the two factors' Z upper endpoints, and only under an admissible seam certificate (identical move words with an evidence reference, §2e); the X and full upper endpoints are left to witnesses valid in the child: both factors' witnesses are carried into the glued child and kept only where they revalidate there (a factor witness meeting an opposite-sector seam check in an odd number of qubits, or turned into a stabilizer by a seam row, is dropped), so a surviving minimum-weight Z witness closes the Z interval without the certificate's claim (OPERATIONAL_SEMANTICS.md section 4.31, instance-wise equality, 2026-11-10). The consumer's ledger transport requires an admissible certificate and otherwise has no derivation, although §2f records the lower endpoints as sound without one. No scalar relation d = min(d_A, d_B) is admitted, and the logical-witness and boundary/edge-label fields are defined as future-Pi type sketches (STATE_MODEL.md §1/§1a).",
+   "rule": "Evaluator transition admitted (OPERATIONAL_SEMANTICS.md §4.31); the ledger transport is the §2e/§2f conditional cell. Lower endpoints: in every sector and the full distance, the minimum of the two factor ledgers' lower endpoints (the glued code is the direct sum with seam checks added; the direct sum's sector distances are the factor minima and adding a check never lowers a distance, so each glued distance is at least the minimum of the factor distances, OPERATIONAL_SEMANTICS.md §4.31). Upper endpoints: in every sector and the full distance, the Z sector's included, only from witnesses valid in the child: both factors' witnesses are carried into the glued child and kept only where they revalidate there (a factor witness meeting an opposite-sector seam check in an odd number of qubits, or turned into a stabilizer by a seam row, is dropped), so a surviving minimum-weight factor Z representative closes the Z interval at min(d_A, d_B) (OPERATIONAL_SEMANTICS.md section 4.31, instance-wise equality, 2026-11-10); with no revalidated witness, or no child state, an upper endpoint stays +inf. The seam certificate (identical move words with an evidence reference, §2e) sets no endpoint. The consumer's ledger transport requires an admissible certificate and otherwise has no derivation, although §2f records the lower endpoints as sound without one. No scalar relation d = min(d_A, d_B) is admitted, and the logical-witness and boundary/edge-label fields are defined as future-Pi type sketches (STATE_MODEL.md §1/§1a).",
    "source": "spec/JUDGMENT_LAYER.md §2f"
   },
   "C-COLUMN-CNOT": {
    "rule": "Sector endpoints transform by the computed window [ceil(L_sigma / rho_sigma^-), rho_sigma U_sigma] using the four norms of U in GL(Q, 2); full-distance endpoints follow the sector minima. Witnesses are not carried automatically and must be transported by the sector map and revalidated in the child (spec/OPERATIONAL_SEMANTICS.md §4.42).",
    "source": "spec/JUDGMENT_LAYER.md §2k"
+  },
+  "P-RELABEL": {
+   "rule": "Every interval endpoint carries exactly; each witness support is transported along sigma and revalidated in the child (spec/OPERATIONAL_SEMANTICS.md §4.56).",
+   "source": "spec/JUDGMENT_LAYER.md §2n"
+  },
+  "E-DECOUPLE": {
+   "rule": "Ancillas leave both sector distances unchanged; sector endpoints then transform by the C-COLUMN-CNOT window [ceil(L_sigma / rho_sigma^-), rho_sigma U_sigma] with the four norms computed from U_gamma over Q union Delta; full-distance endpoints follow the sector minima; parent witnesses are not carried (spec/OPERATIONAL_SEMANTICS.md §4.57).",
+   "source": "spec/JUDGMENT_LAYER.md §2m"
   },
   "E-SPLIT": {
    "rule": "Unpriced: reset lower endpoints to zero in every sector and the full distance; carry parent upper endpoints by t-fold deletion non-increase (d'_sigma <= d_sigma, d' <= d) and tighten with surviving or new child-valid witnesses; exact unpriced distances are unavailable (spec/OPERATIONAL_SEMANTICS.md §4.48). Priced (conditional_inputs.split_block_intervals): for each supplied sector sigma, [min(L_A, L_B), min(U_A, U_B, U_sigma)] from restriction-display intervals [L_A, U_A] and [L_B, U_B]; when both X and Z are supplied, full distance takes the endpoint-by-endpoint minimum intersected with parent U.",
@@ -286,7 +308,7 @@
    "predicate": "preserves_U(C): for U = prod_j exp(i eps_j theta_j G_j) with pairwise commuting Hermitian Pauli generators G_j, whether U maps the codespace V(C) into itself (carrier: span; CSS displays only).",
    "carry_rules": {
     "C-SKIP": "carries",
-    "C-ADD-CHECK": "adding row s: carries iff Phi_J(s)(l) = sum_{j in J(s)} eps_j theta_j l_j is in pi Z for every sign pattern l in Lambda(S(C'), J(s)), the eigenvalue patterns of the generators anticommuting with s that occur on V(C') (Corollary 7.1, OPERATIONAL_SEMANTICS.md §4.37); instances: every G_j commuting with s (carries at every angle) and all angles pi/4 (carries iff V_s is in S(C')). Before issue #572 the non-pi/4 anticommuting branch was not yet defined; decided for rational angles theta_j = a_j pi (a_j rational) by exact rational arithmetic over at most 2^|J(s)| sign patterns and membership tests; not yet defined as a decision for other angles",
+    "C-ADD-CHECK": "adding row s: carries iff Phi_J(s)(l) = sum_{j in J(s)} eps_j theta_j l_j is in pi Z for every sign pattern l in Lambda(S(C'), J(s)), the eigenvalue patterns of the generators anticommuting with s that occur on V(C') (Corollary 7.1, OPERATIONAL_SEMANTICS.md §4.37); instances: every G_j commuting with s (carries at every angle) and all angles pi/4 (carries iff V_s is in S(C')). Before the frame-reading extension the non-pi/4 anticommuting branch was not yet defined; decided for rational angles theta_j = a_j pi (a_j rational) by exact rational arithmetic over at most 2^|J(s)| sign patterns and membership tests; not yet defined as a decision for other angles",
     "C-DELETE-CHECK": "does not carry (false; counterexample on two qubits in OPERATIONAL_SEMANTICS.md §4.37); the child's own Lemma 7 test over its remaining rows decides it at every rational angle",
     "C-DIRECT-SUM": "carries when U is supported on one summand",
     "C-SEQUENCE": "carries by composition of the step cells"

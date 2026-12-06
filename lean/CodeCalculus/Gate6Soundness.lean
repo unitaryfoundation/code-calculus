@@ -76,10 +76,12 @@ hypotheses; the per-cell instances `rebase_transformer_sound_exact`,
 `peel_transformer_sound_exact` carry none.
 
 What this module does not do. It does not change any cell's evidence status
-or ladder rung: the cells remain conditional on their hypotheses (the seam
-certificate and the Theorem 4 / claim 7.4 equality for `E-GLUE`'s Z upper
-endpoint, which enters as the hypothesis `hcert`), and discharge is not
-promotion. It does not state the `E-GLUE` logical-witness prerequisite
+or ladder rung: the cells remain conditional on their hypotheses, and
+discharge is not promotion. `E-GLUE`'s seam certificate is an admission
+premise of the consumer and sets no endpoint, so `glueLedger` takes no
+hypothesis about the glued distance: its upper endpoints are `+∞` until a
+witness validated in the child lowers them (`tightenWitness`,
+`PricedExact.lean`; `GlueExtraction.lean` for the factor witnesses). It does not state the `E-GLUE` logical-witness prerequisite
 (`TAXONOMY.md` §2.10). It proves theorems about the transcribed transformers
 and nothing about the calculus beyond them (README *Status*).
 -/
@@ -155,15 +157,16 @@ def peelLedger (τ : Sector) (L : DistanceLedger) (expose avoid : Option Nat) :
       , z := peelSelected L.z avoid }
 
 /-- §4.32's `E-GLUE` transformer (`JUDGMENT_LAYER.md` §2b, §2e): every lower
-    endpoint is the minimum of the two factor ledgers' lower endpoints; the
-    Z upper endpoint is the minimum of the two factors' Z upper endpoints
-    under an admissible seam certificate; the X and full upper endpoints are
-    left to witnesses valid in the child. -/
-def glueLedger (A B : DistanceLedger) (certified : Bool) : DistanceLedger :=
+    endpoint is the minimum of the two factor ledgers' lower endpoints, and
+    every upper endpoint, the Z sector's included, is `+∞`. As in
+    `DistanceLedger.glue` (`machine/intervals.py`), upper endpoints come only
+    from witnesses validated in the glued child, which is a separate step
+    (`tightenWitness`, `PricedExact.lean`); the seam certificate is an
+    admission premise and sets no endpoint. -/
+def glueLedger (A B : DistanceLedger) : DistanceLedger :=
   { full := Interval.mk (minOpt A.full.lower B.full.lower) none
   , x := Interval.mk (minOpt A.x.lower B.x.lower) none
-  , z := Interval.mk (minOpt A.z.lower B.z.lower)
-      (if certified then minOpt A.z.upper B.z.upper else none) }
+  , z := Interval.mk (minOpt A.z.lower B.z.lower) none }
 
 /-- §4.27(b)'s split-subset `E-LOCAL-HADAMARD` transformer: the full interval
     carries (`d' = d`), and each sector interval is the full lower endpoint
@@ -196,7 +199,7 @@ def splitLedgerUnpriced (L : DistanceLedger) : DistanceLedger :=
 /-- The §4.32/§4.48 transformers for the unary Gate 6 moves; every other
     command keeps its `propagateCmd` transport. The `T = ∅` Hadamard is the
     identity on state and ledger (`TERM_LANGUAGE.md` §2, §4.27). The
-    split-subset Hadamard (`0 < |T| < |Q|`, issue #571) takes `splitLedger`:
+    split-subset Hadamard (`0 < |T| < |Q|`) takes `splitLedger`:
     the full interval carries and both sector lower endpoints become the
     full lower endpoint (§4.27(b)). -/
 def propagateGate6 (m : Command) (s s' : CodeState) (L : DistanceLedger) (H : Hyp) :
@@ -415,10 +418,8 @@ theorem glue_lower_le (δ : CodeState → ExactDist)
     sum of the factors with the seam checks added: the direct-sum law
     (`hdirect`, as in `directSum_sound`) puts every distance of the sum at
     the factor minimum, and the addition law (`hadd`) keeps every lower
-    endpoint valid along the seam sequence. The Z upper endpoint uses the
-    seam certificate's equality `d_Z = min(d_A, d_B)` as the hypothesis
-    `hcert`, which is the cell hypothesis of `JUDGMENT_LAYER.md` §2e, not a
-    theorem of this module. -/
+    endpoint valid along the seam sequence. Every upper endpoint is `+∞`,
+    so no hypothesis about the glued distance is needed. -/
 theorem glue_transformer_sound (δ : CodeState → ExactDist)
     (hdirect : ∀ a b, δ (directSumState a b) =
         ExactDist.mk (minOpt (δ a).full (δ b).full)
@@ -431,22 +432,14 @@ theorem glue_transformer_sound (δ : CodeState → ExactDist)
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (hQ : DisjointList sA.Q sB.Q) (hU : DisjointList sA.used sB.used)
     (h : Eval (glueCommand seams) (directSumState sA sB) s')
-    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B)
-    (certified : Bool)
-    (hcert : certified = true → (δ s').z = minOpt (δ sA).z (δ sB).z) :
-    LedgerSound (δ s') (glueLedger A B certified) := by
+    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B) :
+    LedgerSound (δ s') (glueLedger A B) := by
   have hwf0 : EncodingWellFormed (directSumState sA sB) :=
     directSum_wellFormed sA sB hwfA hwfB hQ hU
   obtain ⟨hsf, hsx, hsz⟩ := directSum_sound δ hdirect A B sA sB hA hB
   obtain ⟨hf, hx, hz⟩ := glue_lower_le δ hadd seams hwf0 h
-  refine ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
-    ⟨leOpt_trans hsz.1 hz, ?_⟩⟩
-  cases certified with
-  | false => exact leOpt_none _
-  | true =>
-      show leOpt (δ s').z (minOpt A.z.upper B.z.upper)
-      rw [hcert rfl]
-      exact minOpt_monotone hA.2.2.2 hB.2.2.2
+  exact ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
+    ⟨leOpt_trans hsz.1 hz, leOpt_none _⟩⟩
 
 /-- The same, read off the closed term: an `E-GLUE` evaluation is the term
     `⟨glueCommand seams, directSum (base A) (base B)⟩` of the existing
@@ -464,10 +457,8 @@ theorem glue_term_sound (δ : CodeState → ExactDist)
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (h : EvalTerm { command := glueCommand seams
                   , expr := StateExpr.directSum (StateExpr.base sA) (StateExpr.base sB) } s')
-    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B)
-    (certified : Bool)
-    (hcert : certified = true → (δ s').z = minOpt (δ sA).z (δ sB).z) :
-    LedgerSound (δ s') (glueLedger A B certified) := by
+    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B) :
+    LedgerSound (δ s') (glueLedger A B) := by
   cases h with
   | eval hexpr heval =>
       cases hexpr with
@@ -475,7 +466,6 @@ theorem glue_term_sound (δ : CodeState → ExactDist)
           cases h1
           cases h2
           exact glue_transformer_sound δ hdirect hadd hwfA hwfB hQ hU heval A B hA hB
-            certified hcert
 
 /-! ## The combined statement, in the shape of `priced_interval_soundness` -/
 
@@ -549,6 +539,8 @@ theorem gate6_interval_soundness
     | addStab sector support => exact kernel _ hEval hH rfl
     | graft q τ ids => exact kernel _ hEval hH rfl
     | cnotSwap U => exact kernel _ hEval hH rfl
+    | relabel sig => exact kernel _ hEval hH rfl
+    | decouple L q A gates TX TZ => exact kernel _ hEval hH rfl
     | seq m1 m2 => exact kernel _ hEval hH rfl
     | rebase σ M =>
         exact rebase_transformer_sound δ (hrebase σ M s s' hwf hEval) L hSound
@@ -692,6 +684,8 @@ theorem propagateGate6_monotone (m : Command) (s s' : CodeState) (H : Hyp)
   | addStab sector support => exact propagateCmd_monotone _ s s' H L1 L2 h
   | graft q τ ids => exact propagateCmd_monotone _ s s' H L1 L2 h
   | cnotSwap U => exact propagateCmd_monotone _ s s' H L1 L2 h
+  | relabel sig => exact propagateCmd_monotone _ s s' H L1 L2 h
+  | decouple L q A gates TX TZ => exact propagateCmd_monotone _ s s' H L1 L2 h
   | seq m1 m2 => exact propagateCmd_monotone _ s s' H L1 L2 h
   | rebase σ M => exact h
   | hadamard T =>
@@ -736,14 +730,11 @@ theorem propagateGate6K_monotone (m : Command) (s s' : CodeState) (H : Hyp)
 
 /-- The `E-GLUE` transformer is monotone in both factor ledgers (§9.4). -/
 theorem glueLedger_monotone {A1 A2 B1 B2 : DistanceLedger}
-    (hA : A1.refines A2) (hB : B1.refines B2) (certified : Bool) :
-    (glueLedger A1 B1 certified).refines (glueLedger A2 B2 certified) := by
-  refine ⟨⟨minOpt_monotone hA.1.1 hB.1.1, leOpt_refl none⟩,
+    (hA : A1.refines A2) (hB : B1.refines B2) :
+    (glueLedger A1 B1).refines (glueLedger A2 B2) :=
+  ⟨⟨minOpt_monotone hA.1.1 hB.1.1, leOpt_refl none⟩,
     ⟨minOpt_monotone hA.2.1.1 hB.2.1.1, leOpt_refl none⟩,
-    ⟨minOpt_monotone hA.2.2.1 hB.2.2.1, ?_⟩⟩
-  cases certified with
-  | false => exact leOpt_refl none
-  | true => exact minOpt_monotone hA.2.2.2 hB.2.2.2
+    ⟨minOpt_monotone hA.2.2.1 hB.2.2.1, leOpt_refl none⟩⟩
 
 /-- The §4.32 transformers are at least as precise as the widened transport
     of `propagateCmd` on every command: equal on the kernel, the graft, and
@@ -766,6 +757,8 @@ theorem propagateGate6_refines_propagateCmd (m : Command) (s s' : CodeState)
   | addStab sector support => exact DistanceLedger.refines_refl _
   | graft q τ ids => exact DistanceLedger.refines_refl _
   | cnotSwap U => exact DistanceLedger.refines_refl _
+  | relabel sig => exact DistanceLedger.refines_refl _
+  | decouple L q A gates TX TZ => exact DistanceLedger.refines_refl _
   | seq m1 m2 => exact DistanceLedger.refines_refl _
 
 /-! ## The §4.26, §4.27, and §4.30 relations for the exact distance

@@ -1,12 +1,12 @@
-"""Symplectic inner inputs for `A-CONCAT` (issue #573).
+"""Symplectic inner inputs for `A-CONCAT`.
 
 Evidence for a decision, not an admitted rule. The tests pin what the
-CSS-composite guard does on the two inner codes the issue names, on CSS
+CSS-composite guard does on the two inner codes under consideration, on CSS
 inner codes written symplectically, and on the one way a non-CSS inner
 code can pass the guard. Agreement of the guard with the block condition
 on random inputs is evidence for the derivation in
-`design/A_CONCAT_SYMPLECTIC_INNER_PROPOSAL.md` (development repository
-only), not a proof of it.
+a development design note on symplectic inner codes (not part of this
+repository), not a proof of it.
 """
 
 import random

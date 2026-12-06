@@ -1026,6 +1026,216 @@ theorem wf_graft_of_eval {q : Nat} {σ : Sector} {ids : List Nat} {s t : CodeSta
     rw [hst]
     exact wf_graftState s q σ ids hwf hq htouch hlen hnodup hids hk
 
+/-! ### `P-RELABEL` preserves well-formedness (§4.56)
+
+`relabelState` transports the namespace position by position, so every row
+vector over the child namespace is the parent's (`rowVector_relabel`); I2 and
+every span statement transport verbatim, and I1 because the overlap count of
+two transported supports is the parent's. -/
+
+/-- A map whose image list has no repeats identifies no two members. -/
+theorem eq_of_map_nodup {α β : Type} (f : α → β) : ∀ {l : List α},
+    (l.map f).Nodup → ∀ {a b : α}, a ∈ l → b ∈ l → f a = f b → a = b
+  | [], _, _, _, ha, _, _ => nomatch ha
+  | x :: xs, hnd, a, b, ha, hb, hf => by
+      rw [List.map_cons, List.nodup_cons] at hnd
+      rcases List.mem_cons.mp ha with hax | ha'
+      · rcases List.mem_cons.mp hb with hbx | hb'
+        · rw [hax, hbx]
+        · have hmem : f x ∈ xs.map f := by
+            rw [← hax, hf]
+            exact List.mem_map.mpr ⟨b, hb', rfl⟩
+          exact absurd hmem hnd.1
+      · rcases List.mem_cons.mp hb with hbx | hb'
+        · have hmem : f x ∈ xs.map f := by
+            rw [← hbx, ← hf]
+            exact List.mem_map.mpr ⟨a, ha', rfl⟩
+          exact absurd hmem hnd.1
+        · exact eq_of_map_nodup f hnd.2 ha' hb' hf
+
+/-- A map injective on a repeat-free list keeps it repeat-free. -/
+theorem nodup_map_of_injOn {α β : Type} (f : α → β) : ∀ {l : List α},
+    (∀ a ∈ l, ∀ b ∈ l, f a = f b → a = b) → l.Nodup → (l.map f).Nodup
+  | [], _, _ => List.nodup_nil
+  | x :: xs, hinj, hnd => by
+      rw [List.nodup_cons] at hnd
+      rw [List.map_cons, List.nodup_cons]
+      refine ⟨?_, nodup_map_of_injOn f (fun a ha b hb =>
+        hinj a (List.mem_cons_of_mem _ ha) b (List.mem_cons_of_mem _ hb)) hnd.2⟩
+      intro hmem
+      obtain ⟨y, hy, hfy⟩ := List.mem_map.mp hmem
+      have hyx := hinj y (List.mem_cons_of_mem _ hy) x (List.mem_cons.mpr (Or.inl rfl)) hfy
+      rw [hyx] at hy
+      exact hnd.1 hy
+
+/-- With repeat-free sources, `lookup` returns a listed pair's image. -/
+theorem lookup_of_mem_nodup : ∀ (σ : List (Nat × Nat)) (p : Nat × Nat),
+    (σ.map Prod.fst).Nodup → p ∈ σ → σ.lookup p.1 = some p.2
+  | [], _, _, h => nomatch h
+  | (a, b) :: rest, p, hnd, h => by
+      rw [List.map_cons, List.nodup_cons] at hnd
+      rcases List.mem_cons.mp h with heq | hmem
+      · subst heq
+        show (match a == a with
+          | true => some b
+          | false => List.lookup a rest) = some b
+        rw [show (a == a) = true from Nat.beq_refl a]
+      · have hk : p.1 ≠ a := by
+          intro hka
+          exact hnd.1 (hka ▸ List.mem_map.mpr ⟨p, hmem, rfl⟩)
+        have ih := lookup_of_mem_nodup rest p hnd.2 hmem
+        show (match p.1 == a with
+          | true => some b
+          | false => List.lookup p.1 rest) = some p.2
+        rw [beq_false_of_ne hk]
+        exact ih
+
+theorem relabelLabel_of_mem {σ : List (Nat × Nat)} (hnd : (σ.map Prod.fst).Nodup)
+    {p : Nat × Nat} (hp : p ∈ σ) : relabelLabel σ p.1 = p.2 := by
+  unfold relabelLabel
+  rw [lookup_of_mem_nodup σ p hnd hp]
+  rfl
+
+/-- Under `relabel_ok`, `σ` identifies no two qubits of the namespace. -/
+theorem relabelLabel_inj {s : CodeState} {σ : List (Nat × Nat)} (hok : relabel_ok s σ)
+    {a b : Nat} (ha : a ∈ s.Q) (hb : b ∈ s.Q)
+    (h : relabelLabel σ a = relabelLabel σ b) : a = b := by
+  obtain ⟨hk, hv, hdom⟩ := hok
+  obtain ⟨pa, hpa, hpa1⟩ := List.mem_map.mp ((hdom a).mpr ha)
+  obtain ⟨pb, hpb, hpb1⟩ := List.mem_map.mp ((hdom b).mpr hb)
+  rw [← hpa1, ← hpb1, relabelLabel_of_mem hk hpa, relabelLabel_of_mem hk hpb] at h
+  have hp : pa = pb := eq_of_map_nodup Prod.snd hv hpa hpb h
+  rw [← hpa1, ← hpb1, hp]
+
+/-- A transported support contains a transported qubit exactly when the
+    parent support contains the qubit. -/
+theorem relabel_contains {s : CodeState} {σ : List (Nat × Nat)} (hok : relabel_ok s σ)
+    {sup : List Nat} (hsup : ∀ q ∈ sup, q ∈ s.Q) {q : Nat} (hq : q ∈ s.Q) :
+    (sortNat (sup.map (relabelLabel σ))).contains (relabelLabel σ q) = sup.contains q := by
+  apply Bool.eq_iff_iff.mpr
+  rw [List.contains_iff_mem, List.contains_iff_mem, (sortNat_perm _).mem_iff]
+  constructor
+  · intro h
+    obtain ⟨q', hq', heq⟩ := List.mem_map.mp h
+    rw [relabelLabel_inj hok (hsup q' hq') hq heq] at hq'
+    exact hq'
+  · intro h
+    exact List.mem_map.mpr ⟨q, h, rfl⟩
+
+/-- The row vector of a transported row over the transported namespace is
+    the parent's row vector over the parent namespace. -/
+theorem rowVector_relabel {s : CodeState} {σ : List (Nat × Nat)} (hok : relabel_ok s σ)
+    {r : Row} (hr : ∀ q ∈ r.support, q ∈ s.Q) :
+    rowVector (s.Q.map (relabelLabel σ)) (relabelRow σ r) = rowVector s.Q r := by
+  unfold rowVector
+  rw [List.map_map]
+  apply List.map_congr_left
+  intro q hq
+  exact relabel_contains hok hr hq
+
+/-- Span membership transports along the relabeling. -/
+theorem inSpanRows_relabel {s : CodeState} {σ : List (Nat × Nat)} (hok : relabel_ok s σ)
+    {rows : List Row} (hrows : ∀ r ∈ rows, ∀ q ∈ r.support, q ∈ s.Q) (v : List Bool) :
+    inSpanRows (s.Q.map (relabelLabel σ)) (rows.map (relabelRow σ)) v ↔
+      inSpanRows s.Q rows v := by
+  unfold inSpanRows
+  have hvec : (rows.map (relabelRow σ)).map (rowVector (s.Q.map (relabelLabel σ))) =
+      rows.map (rowVector s.Q) := by
+    rw [List.map_map]
+    apply List.map_congr_left
+    intro r hr
+    exact rowVector_relabel hok (hrows r hr)
+  rw [hvec, List.length_map, List.length_map]
+
+/-- The overlap count of two transported supports is the parent's. -/
+theorem supportIntersectionSize_relabel {s : CodeState} {σ : List (Nat × Nat)}
+    (hok : relabel_ok s σ) {a b : List Nat} (ha : ∀ q ∈ a, q ∈ s.Q) (hb : ∀ q ∈ b, q ∈ s.Q) :
+    supportIntersectionSize (sortNat (a.map (relabelLabel σ))) (sortNat (b.map (relabelLabel σ))) =
+      supportIntersectionSize a b := by
+  rw [supportIntersectionSize_eq_length_filter, supportIntersectionSize_eq_length_filter,
+    ((sortNat_perm _).filter _).length_eq, List.filter_map, List.length_map]
+  congr 1
+  apply List.filter_congr
+  intro q hq
+  exact relabel_contains hok hb (ha q hq)
+
+/-- The rows of a well-formed state live on its namespace. -/
+theorem wf_support_sub {s : CodeState} (hwf : EncodingWellFormed s) :
+    ∀ r ∈ s.rows, ∀ q ∈ r.support, q ∈ s.Q := by
+  intro r hr q hq
+  have h := List.all_eq_true.mp hwf.2.2.2.1 r hr
+  exact List.contains_iff_mem.mp (List.all_eq_true.mp h q hq)
+
+/-- `P-RELABEL` preserves well-formedness (`OBL-WELL-FORMEDNESS-PRESERVATION`,
+    §4.56): derived from the parent, not a premise of the rule. -/
+theorem wf_relabelState {s : CodeState} {σ : List (Nat × Nat)} (hwf : EncodingWellFormed s)
+    (hok : relabel_ok s σ) : EncodingWellFormed (relabelState s σ) := by
+  have hsub := wf_support_sub hwf
+  obtain ⟨hQ, hids, hused, _, hnd, _, hI1, hI2⟩ := hwf
+  have hidsEq : (s.rows.map (relabelRow σ)).map Row.id = s.rows.map Row.id := by
+    rw [List.map_map]
+    rfl
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact nodup_map_of_injOn _ (fun a ha b hb h => relabelLabel_inj hok ha hb h) hQ
+  · show ((s.rows.map (relabelRow σ)).map Row.id).Nodup
+    rw [hidsEq]
+    exact hids
+  · show ((s.rows.map (relabelRow σ)).map Row.id).all (fun id => s.used.contains id) = true
+    rw [hidsEq]
+    exact hused
+  · apply List.all_eq_true.mpr
+    intro r hr
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+    apply List.all_eq_true.mpr
+    intro q hq
+    have hq' : q ∈ sortNat (a.support.map (relabelLabel σ)) := hq
+    rw [(sortNat_perm _).mem_iff] at hq'
+    clear hq
+    have hq := hq'
+    obtain ⟨q0, hq0, rfl⟩ := List.mem_map.mp hq
+    exact List.contains_iff_mem.mpr (List.mem_map.mpr ⟨q0, hsub a ha q0 hq0, rfl⟩)
+  · apply List.all_eq_true.mpr
+    intro r hr
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+    have hnda : a.support.Nodup := of_decide_eq_true (List.all_eq_true.mp hnd a ha)
+    apply decide_eq_true
+    exact (sortNat_perm _).nodup_iff.mpr
+      (nodup_map_of_injOn _ (fun x hx y hy h =>
+        relabelLabel_inj hok (hsub a ha x hx) (hsub a ha y hy) h) hnda)
+  · apply List.all_eq_true.mpr
+    intro r hr
+    obtain ⟨a, _, rfl⟩ := List.mem_map.mp hr
+    exact decide_eq_true (sortNat_sorted _)
+  · intro rX rZ hX hZ hsX hsZ
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hX
+    obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hZ
+    show supportIntersectionSize (sortNat (a.support.map (relabelLabel σ)))
+      (sortNat (b.support.map (relabelLabel σ))) % 2 = 0
+    rw [supportIntersectionSize_relabel hok (hsub a ha) (hsub b hb)]
+    exact hI1 a b ha hb hsX hsZ
+  · intro r hr
+    have hids' : ((relabelState s σ).rows.map Row.id).Nodup := by
+      show ((s.rows.map (relabelRow σ)).map Row.id).Nodup
+      rw [hidsEq]
+      exact hids
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hr
+    rw [independentGenerator_iff _ hids' _ hr]
+    have h := (independentGenerator_iff s hids a ha).mp (hI2 a ha)
+    intro hspan
+    apply h
+    have hfilter : (s.rows.map (relabelRow σ)).filter (fun r' =>
+          r'.sector = (relabelRow σ a).sector ∧ r'.id ≠ (relabelRow σ a).id) =
+        (s.rows.filter (fun r' => r'.sector = a.sector ∧ r'.id ≠ a.id)).map (relabelRow σ) := by
+      rw [List.filter_map]
+      rfl
+    have hspan' : inSpanRows (s.Q.map (relabelLabel σ))
+        ((s.rows.filter (fun r' => r'.sector = a.sector ∧ r'.id ≠ a.id)).map (relabelRow σ))
+        (rowVector (s.Q.map (relabelLabel σ)) (relabelRow σ a)) := by
+      rw [← hfilter]
+      exact hspan
+    rw [rowVector_relabel hok (hsub a ha)] at hspan'
+    exact (inSpanRows_relabel hok (fun r hr => hsub r (List.mem_filter.mp hr).1) _).mp hspan'
+
 /-- Well-formedness is preserved by every evaluation of every command: skip
     trivially, deletion, addition, and the graft by their lemmas, sequencing by
     composition, and the Gate 6 cells by the premise their transitions carry.
@@ -1054,5 +1264,9 @@ theorem wf_of_eval_all {m : Command} {s t : CodeState} (h : Eval m s t)
   | split _ _ _ _ _ heq =>
     rw [heq]
     exact wf_deleteAll _ _ hwf
+  | relabel hok heq =>
+    rw [heq]
+    exact wf_relabelState hwf hok
+  | decouple _ _ _ _ _ ih => exact ih hwf
 
 end CodeCalculus

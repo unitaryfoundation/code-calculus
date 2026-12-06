@@ -20,6 +20,14 @@ _Avoid_: construction as an undifferentiated synonym for every operation.
 An operation that modifies an existing CSS code's stabilizers, qubits, interfaces, or related structure to form a new CSS code. Its defining input is an existing code state.
 _Avoid_: layout change when the stabilizer code itself is unchanged.
 
+**Local (operation)**:
+In [`spec/TAXONOMY.md`](TAXONOMY.md) §*Local/global operation classification*, a single-step elementary command or one-qubit/one-check Gate 6 cell (`C-SKIP`, `C-DELETE-CHECK`, `C-ADD-CHECK`, `E-PEEL`, `E-PUNCTURE`, `E-EXTEND`). Boundary cases: `E-PEEL` and `E-PUNCTURE` are `local` (acting at one qubit and its incident checks), and `E-EXTEND` is `local` (an elementary extension step, although it may add several qubits and rows).
+_Avoid_: using `local` to mean geometric locality (`locality class`).
+
+**Global (operation)**:
+In [`spec/TAXONOMY.md`](TAXONOMY.md) §*Local/global operation classification*, a whole-code constructor (`L-*`), combinator (`A-*`), or whole-state/whole-sector transformation (`C-DIRECT-SUM`, `C-SEQUENCE`, `P-RELABEL`, `P-REBASE`, `E-GRAFT`, `E-GLUE`, `E-SPLIT`, `E-LOCAL-HADAMARD`, `C-COLUMN-CNOT`, `E-DECOUPLE`, `PP-SCALE`). Boundary case: `E-GRAFT` is `global` because it rewrites the residual row space across the state.
+_Avoid_: using `global` to mean "non-local in a layout".
+
 **Standard CSS state**:
 A finite qubit namespace together with binary X- and Z-type stabilizer row spaces satisfying X orthogonal to Z. The calculus does not impose X intersection Z equals zero; valid CSS-generated stabilizer groups may contain Y-type products.
 

@@ -38,7 +38,7 @@ class LeanFixtureCoverageTests(unittest.TestCase):
         # 119-qubit, 85-row state whose `inSpanRowsBool` independence check
         # would enumerate 2^45 coefficient vectors, so it needs a
         # bitmask-based independence test before it can be replayed. The
-        # supplementary probes W25 to W29 are transcribed since issue #529.
+        # supplementary probes W25 to W29 are transcribed.
         r = lfc.coverage_report()
         self.assertEqual(r["lean_uncovered_fixtures"], ["W24"])
 

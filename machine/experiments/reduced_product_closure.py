@@ -88,6 +88,12 @@ def close(full, sector_x, sector_z):
     )
 
 
+# Targets whose verdicts the closure is checked against.  A target is a
+# distance to reach, so it is a positive integer: `DistanceLedger.decide`
+# refuses 0.
+TARGETS = tuple(range(1, 9))
+
+
 def _verdict(full, sector_x, sector_z, target):
     return DistanceLedger(full, {"X": sector_x, "Z": sector_z}).decide(target)
 
@@ -135,7 +141,7 @@ def run(report):
             "d_X": closed[1].as_json(),
             "d_Z": closed[2].as_json(),
         }
-        for target in range(0, 9):
+        for target in TARGETS:
             before = _verdict(full, sector_x, sector_z, target)
             after = _verdict(*closed, target)
             if before != after:
@@ -183,9 +189,9 @@ def run(report):
     return {
         "experiment": "reduced-product interval closure",
         "status": "non-normative consumer experiment; not soundness evidence",
-        "source": "machine/experiments/issue21_challenge_replay.json",
+        "source": "machine/experiments/pinned_challenge_replay.json",
         "pinned_commit": report.get("qldpc_commit"),
-        "targets_tested": list(range(0, 9)),
+        "targets_tested": list(TARGETS),
         "trace_steps": len(rows),
         "traces": [
             {key: value for key, value in row.items() if key != "intervals"}
@@ -208,7 +214,7 @@ def main(argv=None):
     parser.add_argument(
         "--report",
         default=str(ROOT / "machine" / "experiments" /
-                    "issue21_challenge_replay.json"),
+                    "pinned_challenge_replay.json"),
         help="pinned replay report to read",
     )
     parser.add_argument(

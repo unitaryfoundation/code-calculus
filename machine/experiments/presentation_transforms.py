@@ -42,7 +42,7 @@ def two_layer_sharpness() -> int:
 
 
 # ---------------------------------------------------------------------------
-# Issue #538: CNOT-disguised direct sums and depth-one equality judgments.
+# CNOT-disguised direct sums and depth-one equality judgments.
 # Judgment records that preserve the depth and sector hypotheses. These are
 # consumer-side records: they track hypotheses and never model a generic CNOT
 # layer as zero-price. They admit no calculus rule.

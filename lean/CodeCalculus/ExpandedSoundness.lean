@@ -8,6 +8,7 @@ import CodeCalculus.ConstructorOverlap
 import CodeCalculus.ConcatRetention
 import CodeCalculus.BalancedOverlap
 import CodeCalculus.ConstructorRankNatural
+import CodeCalculus.CnotWellFormedness
 
 namespace CodeCalculus
 
@@ -17,13 +18,21 @@ namespace CodeCalculus
 Completes the Lean mechanization of `spec/OPERATIONAL_SEMANTICS.md` §4.11
 (`OBL-JUDGMENT-SOUNDNESS`) across the expanded operation set:
 
-* **All ten `Command` constructors:** the kernel commands (`skip`, `delete`,
-  `addStab`, `seq`), the admitted conditional graft (`graft`), and all five
-  unary Gate 6 CSS-level extensions (`rebase`, `hadamard`, `peel`, `puncture`,
-  `extend`).
-* **All thirteen `StateExpr` constructors:** `base`, `C-DIRECT-SUM`, `E-GLUE`,
-  and the ten admitted typed constructors (`hgp`, `lift`, `twoblock`, `concat`,
-  `product`, `double`, `balanced`, `tanner`, `tile`, `nested`).
+* **Every `Command` constructor** (fourteen as of 2026-11-28): the kernel
+  commands (`skip`, `delete`, `addStab`, `seq`), the admitted conditional graft
+  (`graft`), the five unary Gate 6 CSS-level extensions (`rebase`, `hadamard`,
+  `peel`, `puncture`, `extend`), and the later admissions `cnotSwap`, `split`,
+  `relabel`, and `decouple`. Each has `n`, `k`, and well-formedness rows.
+  Distance rows exist only where the header below says so: `relabel` and
+  `decouple` have none.
+* **Every `StateExpr` constructor** (twenty-nine as of 2026-11-28): `base`,
+  `C-DIRECT-SUM`, `E-GLUE`, and the admitted typed constructors. Each but `base` has an
+  `n` row. Each has a `k` row except `liftTable`, `twoblockTable`,
+  `balancedTable`, `ppScale`, and `double` with a nonempty wiring. For
+  `hgp`, `lift`, `product`, `nested`, `pairPartition`, `pullback`, `pushout`,
+  `quotient`, `bruhat`, `monomial`, and `bootstrap` the `k` row reads `k` as
+  `n` minus the ranks of the natural rows (`stateK_constructedState`), which
+  is rank bookkeeping and not a closed form.
 * **Extended-natural distance domain (`ExtNat = ℕ ∪ {+∞}`):** `Soundness.lean`
   keeps its `Nat`-valued distance measure (with sentinel `|Q| + 1`) because its
   distance rows only compare states on one fixed namespace. Over
@@ -65,9 +74,12 @@ Completes the Lean mechanization of `spec/OPERATIONAL_SEMANTICS.md` §4.11
   stated over that reading. `ExpandedSoundness.lean` is the mechanization of
   §4.11 over the expanded operation set (`ExtDerives` over
   `ExtNat = ℕ ∪ {+∞}`), covering cross-namespace rows and the `+∞` value.
-  No formal translation theorem between the two is mechanized; the kernel
-  rows of `Derives` correspond row-for-row to the kernel rows of
-  `ExtDerives`.
+  Every row of `Derives` is a row of `ExtDerives` with the same premises,
+  except `min_le_left` and `min_le_right`, which here need both arguments to
+  denote. `Derives.toExt` (`DerivesTranslation.lean`) is the translation of
+  derivations, and `derives_sound_ext` obtains the truth of a translated
+  `Derives` derivation from `ext_judgment_soundness`. The statement to cite
+  as the mechanized form of §4.11 is `ext_judgment_soundness_of_term`.
 
 The main closed-term models predicate is `TermModels dMeasure term t a`: it
 packages `EvalExpr term.expr init`, `Trace term.command init trace t`, and
@@ -465,22 +477,102 @@ theorem eval_cnotSwap_n {U : List (List Bool)} {s t : CodeState}
   rw [eval_cnotSwap_eq h]
   rfl
 
-/-- `C-COLUMN-CNOT` preserves `k` (§4.42): `Q` and displayed row count are
-    unchanged, and both input and output states are well-formed (relying on
-    the `EncodingWellFormed s'` premise carried by `Eval.cnotSwap`). -/
+/-- The column map of an invertible `U` preserves `k` on a well-formed state
+    (§4.42): `Q` and the displayed row count are unchanged, and the child is
+    well formed by `wf_cnotSwapState`. -/
+theorem stateK_cnotSwapState (s : CodeState) (U : List (List Bool))
+    (hwf : EncodingWellFormed s) (hok : cnotMatrix_ok U s.Q.length) :
+    stateK (cnotSwapState s U) = stateK s := by
+  have hQ : (cnotSwapState s U).Q.length = s.Q.length := rfl
+  have hR : (cnotSwapState s U).rows.length = s.rows.length := by
+    show (s.rows.map (cnotSwapRow s.Q U)).length = s.rows.length
+    exact List.length_map _
+  have hs := stateK_add_rows_length s hwf
+  have ht := stateK_add_rows_length (cnotSwapState s U) (wf_cnotSwapState s U hwf hok)
+  omega
+
+/-- `C-COLUMN-CNOT` preserves `k` (§4.42). The proof reads the invertibility
+    premise of `Eval.cnotSwap` and not its output well-formedness premise. -/
 theorem eval_cnotSwap_k {U : List (List Bool)} {s t : CodeState}
     (h : Eval (Command.cnotSwap U) s t) (hwf : EncodingWellFormed s) :
     stateK t = stateK s := by
   cases h with
-  | cnotSwap _ hs' hwf' =>
+  | cnotSwap hok hs' _ =>
       subst hs'
-      have hQ : (cnotSwapState s U).Q.length = s.Q.length := rfl
-      have hR : (cnotSwapState s U).rows.length = s.rows.length := by
-        show (s.rows.map (cnotSwapRow s.Q U)).length = s.rows.length
+      exact stateK_cnotSwapState s U hwf hok
+
+theorem relabelState_Q_length (s : CodeState) (σ : List (Nat × Nat)) :
+    (relabelState s σ).Q.length = s.Q.length := List.length_map _
+
+/-- `n` carries exactly across an evaluation of `relabel`. -/
+theorem eval_relabel_n {σ : List (Nat × Nat)} {s t : CodeState}
+    (h : Eval (Command.relabel σ) s t) : t.Q.length = s.Q.length := by
+  cases h with
+  | relabel _ hs' => rw [hs']; exact relabelState_Q_length s σ
+
+/-- `k` carries exactly across an evaluation of `relabel` (§4.56): the
+    namespace and the displayed row count are unchanged, and both states are
+    well-formed (`wf_relabelState`). -/
+theorem eval_relabel_k {σ : List (Nat × Nat)} {s t : CodeState}
+    (h : Eval (Command.relabel σ) s t) (hwf : EncodingWellFormed s) :
+    stateK t = stateK s := by
+  cases h with
+  | relabel hok hs' =>
+      subst hs'
+      have hQ := relabelState_Q_length s σ
+      have hR : (relabelState s σ).rows.length = s.rows.length := by
+        show (s.rows.map (relabelRow σ)).length = s.rows.length
         exact List.length_map _
       have hs := stateK_add_rows_length s hwf
-      have ht := stateK_add_rows_length (cnotSwapState s U) hwf'
+      have ht := stateK_add_rows_length (relabelState s σ) (wf_relabelState hwf hok)
       omega
+
+/-- `n' = n + |Δ|` (§4.57): the ancilla extension adds `|Δ|` qubits and the
+    column map keeps the namespace. -/
+theorem eval_decouple_n {L : List Nat} {q : Nat} {A : List Sector} {gates : List TorusGate}
+    {TX TZ : List (List (List (List Nat)))} {s t : CodeState}
+    (h : Eval (Command.decouple L q A gates TX TZ) s t) (hwf : EncodingWellFormed s) :
+    t.Q.length = s.Q.length + (decoupleDelta s L A).length := by
+  cases h with
+  | decouple _ _ hin _ _ =>
+      cases hin with
+      | seq h1 h2 =>
+          rw [eval_cnotSwap_n h2]
+          exact eval_extend_n h1 hwf
+
+/-- The ancillas are as many as their rows. -/
+theorem decoupleAdds_length (s : CodeState) (L : List Nat) (A : List Sector) :
+    (decoupleAdds s L A).length = (decoupleDelta s L A).length := by
+  unfold decoupleAdds decoupleDelta
+  rw [List.length_map, List.length_range, List.length_flatMap]
+  have h : ∀ n : Nat, ((List.range n).map (fun ci =>
+      ((List.range A.length).map (fun j =>
+        (A.getD j Sector.X, [decoupleBase s + ci * A.length + j]))).length)).sum = n * A.length := by
+    intro n
+    induction n with
+    | zero => rw [List.range_zero, List.map_nil, List.sum_nil, Nat.zero_mul]
+    | succ n ih =>
+        rw [List.range_succ, List.map_append, List.sum_append, ih]
+        simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, List.length_map,
+          List.length_range, Nat.add_zero]
+        rw [Nat.succ_mul]
+  exact h _
+
+/-- `k' = k` (§4.57): each ancilla adds one qubit and one independent row,
+    and the column map preserves `k` on well-formed states. -/
+theorem eval_decouple_k {L : List Nat} {q : Nat} {A : List Sector} {gates : List TorusGate}
+    {TX TZ : List (List (List (List Nat)))} {s t : CodeState}
+    (h : Eval (Command.decouple L q A gates TX TZ) s t) (hwf : EncodingWellFormed s) :
+    stateK t = stateK s := by
+  cases h with
+  | decouple _ _ hin _ _ =>
+      cases hin with
+      | seq h1 h2 =>
+          have hk1 := eval_extend_k h1 hwf
+          rw [decoupleAdds_length] at hk1
+          have hwf1 := wf_of_eval_all h1 hwf
+          rw [eval_cnotSwap_k h2 hwf1]
+          omega
 
 /-- `E-SPLIT` preserves `n` (§4.48). -/
 theorem eval_split_n {QA R : List Nat} {s t : CodeState}
@@ -550,6 +642,13 @@ def exprSize : StateExpr → Nat
   | .balancedTable _ _ _ _ _ _ _ => 1
   | .pairPartition _ _ _ => 1
   | .ppScale e0 _ _ _ => 1 + exprSize e0
+  | .quotient e0 _ => 1 + exprSize e0
+  | .coequalize e0 _ => 1 + exprSize e0
+  | .bruhat _ _ _ => 1
+  | .monomial _ _ _ => 1
+  | .bootstrap _ _ _ _ => 1
+  | .sheaf _ _ _ => 1
+  | .cliffordImage _ _ _ _ => 1
 
 theorem evalExpr_unique {e : StateExpr} {s1 s2 : CodeState}
     (h1 : EvalExpr e s1) (h2 : EvalExpr e s2) : s1 = s2 := by
@@ -601,6 +700,19 @@ theorem evalExpr_unique {e : StateExpr} {s1 s2 : CodeState}
       cases h2 with
       | ppScale _ _ _ _ h2a =>
           rw [ih0 h2a]
+  | quotient _ _ _ _ _ _ _ ih0 =>
+      cases h2 with
+      | quotient _ _ _ _ _ _ h2a =>
+          rw [ih0 h2a]
+  | coequalize _ _ _ _ _ ih0 =>
+      cases h2 with
+      | coequalize _ _ _ _ h2a =>
+          rw [ih0 h2a]
+  | bruhat _ _ _ => cases h2; rfl
+  | monomial _ _ _ => cases h2; rfl
+  | bootstrap _ _ _ _ => cases h2; rfl
+  | sheaf _ _ _ => cases h2; rfl
+  | cliffordImage _ _ _ _ => cases h2; rfl
 
 /-- Determinism of `EvalTerm`: a closed term evaluates to at most one state. -/
 theorem evalTerm_unique {term : ClosedTerm} {t1 t2 : CodeState}
@@ -626,6 +738,8 @@ def ExprBaseWF : StateExpr → Prop
   | .pullback e1 e2 eI _ _ => ExprBaseWF e1 ∧ ExprBaseWF e2 ∧ ExprBaseWF eI
   | .pushout e1 e2 eS _ _ => ExprBaseWF e1 ∧ ExprBaseWF e2 ∧ ExprBaseWF eS
   | .ppScale e0 _ _ _ => ExprBaseWF e0
+  | .quotient e0 _ => ExprBaseWF e0
+  | .coequalize e0 _ => ExprBaseWF e0
   | _ => True
 
 /-- Every evaluation of a state expression whose embedded base states are
@@ -674,6 +788,20 @@ theorem wf_of_evalExpr {e : StateExpr} {s : CodeState}
       exact evalExpr_pairPartition_wf (EvalExpr.pairPartition hty hcomm hcap)
   | ppScale h0 hty hcomm hcap he0 =>
       exact evalExpr_ppScale_wf (EvalExpr.ppScale h0 hty hcomm hcap he0)
+  | quotient h0 hty hfree hinv hcomm hcap he0 =>
+      exact evalExpr_quotient_wf (EvalExpr.quotient h0 hty hfree hinv hcomm hcap he0)
+  | coequalize h0 hty hcomm hcap he0 =>
+      exact evalExpr_coequalize_wf (EvalExpr.coequalize h0 hty hcomm hcap he0)
+  | bruhat hty hcomm hcap =>
+      exact evalExpr_bruhat_wf (EvalExpr.bruhat hty hcomm hcap)
+  | monomial hty hcomm hcap =>
+      exact evalExpr_monomial_wf (EvalExpr.monomial hty hcomm hcap)
+  | bootstrap hty hboot hcomm hcap =>
+      exact evalExpr_bootstrap_wf (EvalExpr.bootstrap hty hboot hcomm hcap)
+  | sheaf hty hcomm hcap =>
+      exact evalExpr_sheaf_wf (EvalExpr.sheaf hty hcomm hcap)
+  | cliffordImage hty hsplit hcomm hcap =>
+      exact evalExpr_cliffordImage_wf (EvalExpr.cliffordImage hty hsplit hcomm hcap)
 
 /-- General `n` lemma for `A-CONCAT` on arbitrary sub-expressions. -/
 theorem evalExpr_concat_n_gen {eO eI : StateExpr} {blocks repsX repsZ : List (List Nat)}
@@ -756,6 +884,174 @@ theorem evalExpr_pushout_n_gen {e1 e2 eS : StateExpr}
       have h2' := evalExpr_unique he2 h2
       have hS' := evalExpr_unique heS hS
       subst h1'; subst h2'; subst hS'
+      exact constructedState_n _ _
+
+/-- `A-QUOTIENT`: the `n` of an evaluation is the number of
+    orbits of the action on the parent namespace. -/
+theorem evalExpr_quotient_n {e0 : StateExpr} {perms : List (List (Nat × Nat))}
+    {s0 s : CodeState} (h0 : EvalExpr e0 s0)
+    (h : EvalExpr (StateExpr.quotient e0 perms) s) :
+    s.Q.length = (quotientClasses s0 perms).length := by
+  cases h with
+  | quotient _ _ _ _ _ _ he0 =>
+      rw [evalExpr_unique he0 h0]
+      exact constructedState_n _ _
+
+/-! ### `k` from the natural rows, for the remaining constructed states -/
+
+/-- The `k` of an evaluation of `nested`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_nested_k {HX HZ : List (List Bool)} {s : CodeState}
+    (h : EvalExpr (StateExpr.nested HX HZ) s) :
+    stateK s =
+      matCols HX -
+        rankBitmasks (naturalMasks (matCols HX) (nestedVectors HX HZ) Sector.X) -
+        rankBitmasks (naturalMasks (matCols HX) (nestedVectors HX HZ) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `bruhat`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_bruhat_k {M words : List (List Nat)} {p : Nat} {s : CodeState}
+    (h : EvalExpr (StateExpr.bruhat M words p) s) :
+    stateK s =
+      bruhatQubits M words p -
+        rankBitmasks (naturalMasks (bruhatQubits M words p) (bruhatVectors M words p) Sector.X) -
+        rankBitmasks (naturalMasks (bruhatQubits M words p) (bruhatVectors M words p) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `monomial`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_monomial_k {m : Nat} {delta gamma : List (List Nat)} {s : CodeState}
+    (h : EvalExpr (StateExpr.monomial m delta gamma) s) :
+    stateK s =
+      (monomialPoints m gamma).length -
+        rankBitmasks (naturalMasks ((monomialPoints m gamma).length) (monomialVectors m delta gamma) Sector.X) -
+        rankBitmasks (naturalMasks ((monomialPoints m gamma).length) (monomialVectors m delta gamma) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `bootstrap`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_bootstrap_k {H : List (List (List Bool))} {q w : Nat}
+    {sols : List (List Nat × List (List Nat))} {s : CodeState}
+    (h : EvalExpr (StateExpr.bootstrap H q w sols) s) :
+    stateK s =
+      (bootBasis H q).length -
+        rankBitmasks (naturalMasks ((bootBasis H q).length) (bootVectors H q w sols) Sector.X) -
+        rankBitmasks (naturalMasks ((bootBasis H q).length) (bootVectors H q w sols) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `pairPartition`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_pairPartition_k {p : Nat} {BX BZ : List (List (Nat × Nat))} {s : CodeState}
+    (h : EvalExpr (StateExpr.pairPartition p BX BZ) s) :
+    stateK s =
+      pairPartitionQubits p BX -
+        rankBitmasks (naturalMasks (pairPartitionQubits p BX) (pairPartitionVectors p BX BZ) Sector.X) -
+        rankBitmasks (naturalMasks (pairPartitionQubits p BX) (pairPartitionVectors p BX BZ) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `lift`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_lift_k {orders : List Nat} {A B : List (List (List (List Nat)))} {s : CodeState}
+    (h : EvalExpr (StateExpr.lift orders A B) s) :
+    stateK s =
+      liftQubits orders A B -
+        rankBitmasks (naturalMasks (liftQubits orders A B) (liftVectors orders A B) Sector.X) -
+        rankBitmasks (naturalMasks (liftQubits orders A B) (liftVectors orders A B) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `hgp`: `n` minus the ranks of the two
+    natural-row masks (an instance of `stateK_constructedState`). -/
+theorem evalExpr_hgp_k_natural {H1 H2 : List (List Bool)} {s : CodeState}
+    (h : EvalExpr (StateExpr.hgp H1 H2) s) :
+    stateK s =
+      hgpQubits H1 H2 -
+        rankBitmasks (naturalMasks (hgpQubits H1 H2) (hgpVectors H1 H2) Sector.X) -
+        rankBitmasks (naturalMasks (hgpQubits H1 H2) (hgpVectors H1 H2) Sector.Z) := by
+  cases h
+  exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `quotient` on arbitrary sub-expressions: `n`
+    minus the ranks of the two natural-row masks. -/
+theorem evalExpr_quotient_k_gen {e0 : StateExpr} {perms : List (List (Nat × Nat))}
+    {s0 s : CodeState} (h0 : EvalExpr e0 s0)
+    (h : EvalExpr (StateExpr.quotient e0 perms) s) :
+    stateK s =
+      (quotientClasses s0 perms).length -
+        rankBitmasks (naturalMasks ((quotientClasses s0 perms).length) (quotientVectors s0 perms) Sector.X) -
+        rankBitmasks (naturalMasks ((quotientClasses s0 perms).length) (quotientVectors s0 perms) Sector.Z) := by
+  cases h with
+  | quotient _ _ _ _ _ _ he0 =>
+      rw [evalExpr_unique he0 h0]
+      exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `pullback` on arbitrary sub-expressions: `n`
+    minus the ranks of the two natural-row masks. -/
+theorem evalExpr_pullback_k_gen {e1 e2 eI : StateExpr}
+    {phi1 phi2 : List (Nat × Nat)} {s1 s2 sI s : CodeState}
+    (h1 : EvalExpr e1 s1) (h2 : EvalExpr e2 s2) (hI : EvalExpr eI sI)
+    (h : EvalExpr (StateExpr.pullback e1 e2 eI phi1 phi2) s) :
+    stateK s =
+      (pullbackPairs s1 s2 phi1 phi2).length -
+        rankBitmasks (naturalMasks ((pullbackPairs s1 s2 phi1 phi2).length) (pullbackVectors s1 s2 phi1 phi2) Sector.X) -
+        rankBitmasks (naturalMasks ((pullbackPairs s1 s2 phi1 phi2).length) (pullbackVectors s1 s2 phi1 phi2) Sector.Z) := by
+  cases h with
+  | pullback _ _ _ _ _ _ _ _ he1 he2 heI =>
+      have h1' := evalExpr_unique he1 h1
+      have h2' := evalExpr_unique he2 h2
+      have hI' := evalExpr_unique heI hI
+      subst h1'; subst h2'; subst hI'
+      exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `pushout` on arbitrary sub-expressions: `n`
+    minus the ranks of the two natural-row masks. -/
+theorem evalExpr_pushout_k_gen {e1 e2 eS : StateExpr}
+    {psi1 psi2 : List (Nat × Nat)} {s1 s2 sS s : CodeState}
+    (h1 : EvalExpr e1 s1) (h2 : EvalExpr e2 s2) (hS : EvalExpr eS sS)
+    (h : EvalExpr (StateExpr.pushout e1 e2 eS psi1 psi2) s) :
+    stateK s =
+      (pushoutClasses s1 s2 sS psi1 psi2).length -
+        rankBitmasks (naturalMasks ((pushoutClasses s1 s2 sS psi1 psi2).length) (pushoutVectors s1 s2 sS psi1 psi2) Sector.X) -
+        rankBitmasks (naturalMasks ((pushoutClasses s1 s2 sS psi1 psi2).length) (pushoutVectors s1 s2 sS psi1 psi2) Sector.Z) := by
+  cases h with
+  | pushout _ _ _ _ _ _ _ _ he1 he2 heS =>
+      have h1' := evalExpr_unique he1 h1
+      have h2' := evalExpr_unique he2 h2
+      have hS' := evalExpr_unique heS hS
+      subst h1'; subst h2'; subst hS'
+      exact stateK_constructedState _ _
+
+/-- The `k` of an evaluation of `product` on arbitrary sub-expressions: `n`
+    minus the ranks of the two natural-row masks. -/
+theorem evalExpr_product_k_gen {eA eB : StateExpr} {sA sB s : CodeState}
+    (hA : EvalExpr eA sA) (hB : EvalExpr eB sB)
+    (h : EvalExpr (StateExpr.product eA eB) s) :
+    stateK s =
+      productQubits sA sB -
+        rankBitmasks (naturalMasks (productQubits sA sB) (productVectors sA sB) Sector.X) -
+        rankBitmasks (naturalMasks (productQubits sA sB) (productVectors sA sB) Sector.Z) := by
+  cases h with
+  | product _ _ _ heA heB =>
+      have h1 := evalExpr_unique heA hA
+      have h2 := evalExpr_unique heB hB
+      subst h1; subst h2
+      exact stateK_constructedState _ _
+
+/-- `A-QUOTIENT` (self-zipping coequalizer): the `n` of an
+    evaluation is the number of equivalence classes on the parent namespace. -/
+theorem evalExpr_coequalize_n {e0 : StateExpr} {pairs : List (Nat × Nat)}
+    {s0 s : CodeState} (h0 : EvalExpr e0 s0)
+    (h : EvalExpr (StateExpr.coequalize e0 pairs) s) :
+    s.Q.length = (coequalizeClasses s0 pairs).length := by
+  cases h with
+  | coequalize _ _ _ _ he0 =>
+      rw [evalExpr_unique he0 h0]
       exact constructedState_n _ _
 
 /-! ## Section 3: Exact-distance discharge & seam-certificate equality bridge -/
@@ -1527,6 +1823,43 @@ inductive ExtDerives (dMeasure : ExtMeasure) (seamCert : SeamCertPolicy)
       (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
       (hstep : Eval (Command.cnotSwap U) s t) :
       ExtDerives dMeasure seamCert cs (ExtAnn.wf (i + 1))
+  -- Added 2026-11-28: structural rows for `P-RELABEL` and `E-DECOUPLE`
+  | instRelabelN (i : Nat) (sig : List (Nat × Nat)) (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.relabel sig) s t) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.pos (i + 1) Field.n)) (ExtAExpr.atom (.pos i Field.n)))
+  | instRelabelK (i : Nat) (sig : List (Nat × Nat)) (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.relabel sig) s t) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.pos (i + 1) Field.k)) (ExtAExpr.atom (.pos i Field.k)))
+  | instRelabelWF (i : Nat) (sig : List (Nat × Nat)) (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.relabel sig) s t) :
+      ExtDerives dMeasure seamCert cs (ExtAnn.wf (i + 1))
+  | instDecoupleN (i : Nat) (L : List Nat) (q : Nat) (A : List Sector)
+      (gates : List TorusGate) (TX TZ : List (List (List (List Nat))))
+      (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.decouple L q A gates TX TZ) s t) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.pos (i + 1) Field.n))
+          (ExtAExpr.add (ExtAExpr.atom (.pos i Field.n))
+            (ExtAExpr.const (decoupleDelta s L A).length)))
+  | instDecoupleK (i : Nat) (L : List Nat) (q : Nat) (A : List Sector)
+      (gates : List TorusGate) (TX TZ : List (List (List (List Nat))))
+      (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.decouple L q A gates TX TZ) s t) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.pos (i + 1) Field.k)) (ExtAExpr.atom (.pos i Field.k)))
+  | instDecoupleWF (i : Nat) (L : List Nat) (q : Nat) (A : List Sector)
+      (gates : List TorusGate) (TX TZ : List (List (List (List Nat))))
+      (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.decouple L q A gates TX TZ) s t) :
+      ExtDerives dMeasure seamCert cs (ExtAnn.wf (i + 1))
   -- Admitted 2026-11-25: E-SPLIT (§4.48; separating deletion factors into deletions)
   | instSplitN (i : Nat) (QA R : List Nat) (s t : CodeState)
       (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
@@ -1857,6 +2190,155 @@ inductive ExtDerives (dMeasure : ExtMeasure) (seamCert : SeamCertPolicy)
       ExtDerives dMeasure seamCert cs
         (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
           (ExtAExpr.const (matCols BX * P)))
+  | instBruhatN (M words : List (List Nat)) (p : Nat) (s : CodeState)
+      (h : EvalExpr (StateExpr.bruhat M words p) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
+          (ExtAExpr.const (bruhatQubits M words p)))
+  | instMonomialN (m : Nat) (delta gamma : List (List Nat)) (s : CodeState)
+      (h : EvalExpr (StateExpr.monomial m delta gamma) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
+          (ExtAExpr.const (monomialPoints m gamma).length))
+  | instBootstrapN (H : List (List (List Bool))) (q w : Nat)
+      (sols : List (List Nat × List (List Nat))) (s : CodeState)
+      (h : EvalExpr (StateExpr.bootstrap H q w sols) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
+          (ExtAExpr.const (bootBasis H q).length))
+  | instSheafN (cells : List (Nat × Nat)) (incs : List (Nat × Nat × List (List Bool)))
+      (deg : Nat) (s : CodeState)
+      (h : EvalExpr (StateExpr.sheaf cells incs deg) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
+          (ExtAExpr.const (cochainBasis cells deg).length))
+  | instSheafK (cells : List (Nat × Nat)) (incs : List (Nat × Nat × List (List Bool)))
+      (deg : Nat) (s : CodeState)
+      (h : EvalExpr (StateExpr.sheaf cells incs deg) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (sheafQubits cells deg -
+              rankBitmasks (naturalMasks (sheafQubits cells deg)
+                (sheafVectors cells incs deg) Sector.X) -
+              rankBitmasks (naturalMasks (sheafQubits cells deg)
+                (sheafVectors cells incs deg) Sector.Z))))
+  | instCliffordImageN (n b : Nat) (Ms : List (List (List Bool))) (gens : List (List Bool))
+      (s : CodeState)
+      (h : EvalExpr (StateExpr.cliffordImage n b Ms gens) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n)) (ExtAExpr.const n))
+  | instCliffordImageK (n b : Nat) (Ms : List (List (List Bool))) (gens : List (List Bool))
+      (s : CodeState)
+      (h : EvalExpr (StateExpr.cliffordImage n b Ms gens) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (n -
+              rankBitmasks (naturalMasks n (cliffordImageVectors n b Ms gens) Sector.X) -
+              rankBitmasks (naturalMasks n (cliffordImageVectors n b Ms gens) Sector.Z))))
+  -- Added 2026-11-28: `A-QUOTIENT` rows and `k` rows from the natural rows
+  | instQuotientN (e0 : StateExpr) (perms : List (List (Nat × Nat))) (s0 s : CodeState)
+      (h0 : EvalExpr e0 s0)
+      (h : EvalExpr (StateExpr.quotient e0 perms) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.n))
+          (ExtAExpr.const (quotientClasses s0 perms).length))
+  | instQuotientK (e0 : StateExpr) (perms : List (List (Nat × Nat))) (s0 s : CodeState)
+      (h0 : EvalExpr e0 s0)
+      (h : EvalExpr (StateExpr.quotient e0 perms) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            ((quotientClasses s0 perms).length -
+              rankBitmasks (naturalMasks ((quotientClasses s0 perms).length) (quotientVectors s0 perms) Sector.X) -
+              rankBitmasks (naturalMasks ((quotientClasses s0 perms).length) (quotientVectors s0 perms) Sector.Z))))
+  | instNestedK (HX HZ : List (List Bool)) (s : CodeState)
+      (h : EvalExpr (StateExpr.nested HX HZ) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (matCols HX -
+              rankBitmasks (naturalMasks (matCols HX) (nestedVectors HX HZ) Sector.X) -
+              rankBitmasks (naturalMasks (matCols HX) (nestedVectors HX HZ) Sector.Z))))
+  | instBruhatK (M words : List (List Nat)) (p : Nat) (s : CodeState)
+      (h : EvalExpr (StateExpr.bruhat M words p) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (bruhatQubits M words p -
+              rankBitmasks (naturalMasks (bruhatQubits M words p) (bruhatVectors M words p) Sector.X) -
+              rankBitmasks (naturalMasks (bruhatQubits M words p) (bruhatVectors M words p) Sector.Z))))
+  | instMonomialK (m : Nat) (delta gamma : List (List Nat)) (s : CodeState)
+      (h : EvalExpr (StateExpr.monomial m delta gamma) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            ((monomialPoints m gamma).length -
+              rankBitmasks (naturalMasks ((monomialPoints m gamma).length) (monomialVectors m delta gamma) Sector.X) -
+              rankBitmasks (naturalMasks ((monomialPoints m gamma).length) (monomialVectors m delta gamma) Sector.Z))))
+  | instBootstrapK (H : List (List (List Bool))) (q w : Nat)
+      (sols : List (List Nat × List (List Nat))) (s : CodeState)
+      (h : EvalExpr (StateExpr.bootstrap H q w sols) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            ((bootBasis H q).length -
+              rankBitmasks (naturalMasks ((bootBasis H q).length) (bootVectors H q w sols) Sector.X) -
+              rankBitmasks (naturalMasks ((bootBasis H q).length) (bootVectors H q w sols) Sector.Z))))
+  | instPairPartitionK (p : Nat) (BX BZ : List (List (Nat × Nat))) (s : CodeState)
+      (h : EvalExpr (StateExpr.pairPartition p BX BZ) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (pairPartitionQubits p BX -
+              rankBitmasks (naturalMasks (pairPartitionQubits p BX) (pairPartitionVectors p BX BZ) Sector.X) -
+              rankBitmasks (naturalMasks (pairPartitionQubits p BX) (pairPartitionVectors p BX BZ) Sector.Z))))
+  | instLiftK (orders : List Nat) (A B : List (List (List (List Nat)))) (s : CodeState)
+      (h : EvalExpr (StateExpr.lift orders A B) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (liftQubits orders A B -
+              rankBitmasks (naturalMasks (liftQubits orders A B) (liftVectors orders A B) Sector.X) -
+              rankBitmasks (naturalMasks (liftQubits orders A B) (liftVectors orders A B) Sector.Z))))
+  | instHgpNaturalK (H1 H2 : List (List Bool)) (s : CodeState)
+      (h : EvalExpr (StateExpr.hgp H1 H2) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (hgpQubits H1 H2 -
+              rankBitmasks (naturalMasks (hgpQubits H1 H2) (hgpVectors H1 H2) Sector.X) -
+              rankBitmasks (naturalMasks (hgpQubits H1 H2) (hgpVectors H1 H2) Sector.Z))))
+  | instPullbackK (e1 e2 eI : StateExpr) (phi1 phi2 : List (Nat × Nat))
+      (s1 s2 sI s : CodeState)
+      (h1 : EvalExpr e1 s1) (h2 : EvalExpr e2 s2) (hI : EvalExpr eI sI)
+      (h : EvalExpr (StateExpr.pullback e1 e2 eI phi1 phi2) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            ((pullbackPairs s1 s2 phi1 phi2).length -
+              rankBitmasks (naturalMasks ((pullbackPairs s1 s2 phi1 phi2).length) (pullbackVectors s1 s2 phi1 phi2) Sector.X) -
+              rankBitmasks (naturalMasks ((pullbackPairs s1 s2 phi1 phi2).length) (pullbackVectors s1 s2 phi1 phi2) Sector.Z))))
+  | instPushoutK (e1 e2 eS : StateExpr) (psi1 psi2 : List (Nat × Nat))
+      (s1 s2 sS s : CodeState)
+      (h1 : EvalExpr e1 s1) (h2 : EvalExpr e2 s2) (hS : EvalExpr eS sS)
+      (h : EvalExpr (StateExpr.pushout e1 e2 eS psi1 psi2) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            ((pushoutClasses s1 s2 sS psi1 psi2).length -
+              rankBitmasks (naturalMasks ((pushoutClasses s1 s2 sS psi1 psi2).length) (pushoutVectors s1 s2 sS psi1 psi2) Sector.X) -
+              rankBitmasks (naturalMasks ((pushoutClasses s1 s2 sS psi1 psi2).length) (pushoutVectors s1 s2 sS psi1 psi2) Sector.Z))))
+  | instProductNaturalK (eA eB : StateExpr) (sA sB s : CodeState)
+      (hA : EvalExpr eA sA) (hB : EvalExpr eB sB)
+      (h : EvalExpr (StateExpr.product eA eB) s) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.eq (ExtAExpr.atom (.state s Field.k))
+          (ExtAExpr.const
+            (productQubits sA sB -
+              rankBitmasks (naturalMasks (productQubits sA sB) (productVectors sA sB) Sector.X) -
+              rankBitmasks (naturalMasks (productQubits sA sB) (productVectors sA sB) Sector.Z))))
   -- L3 order theory & MIN-ORDER on `ExtNat = ℕ ∪ {+∞}`
   | transit_le_le (x y z : ExtAExpr)
       (h1 : ExtDerives dMeasure seamCert cs (ExtAnn.le x y))
@@ -1989,6 +2471,20 @@ inductive ExtDerives (dMeasure : ExtMeasure) (seamCert : SeamCertPolicy)
       (hstep : Eval (Command.split QA R) s t) (hsurvives : r ∉ R)
       (h : ExtDerives dMeasure seamCert cs (ExtAnn.gen i r σ S)) :
       ExtDerives dMeasure seamCert cs (ExtAnn.gen (i + 1) r σ S)
+  | genRelabel (i r : Nat) (σ : Sector) (S : List Nat) (sig : List (Nat × Nat))
+      (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.relabel sig) s t)
+      (h : ExtDerives dMeasure seamCert cs (ExtAnn.gen i r σ S)) :
+      ExtDerives dMeasure seamCert cs
+        (ExtAnn.gen (i + 1) r σ (sortNat (S.map (relabelLabel sig))))
+  | genDecouple (i : Nat) (L : List Nat) (q : Nat) (A : List Sector)
+      (gates : List TorusGate) (TX TZ : List (List (List (List Nat))))
+      (s t : CodeState) (row : Row)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.decouple L q A gates TX TZ) s t)
+      (hrow : row ∈ (decoupleState s L q A gates).rows) :
+      ExtDerives dMeasure seamCert cs (ExtAnn.gen (i + 1) row.id row.sector row.support)
 
 /-- Chain-level models predicate for the expanded operation set. -/
 structure ExtModels (dMeasure : ExtMeasure) (cs : List CodeState) (a : ExtAnn) : Prop where
@@ -2374,6 +2870,33 @@ theorem ext_judgment_soundness (dMeasure : ExtMeasure)
       · simp only [extAexprValue, extAtomValue, hi, Option.map_some, extFieldValue]
   | instCnotSwapWF i U s t hi hj hstep =>
       exact ⟨t, hj, wf_of_eval_all hstep (hctxt s (mem_of_getElem? hi))⟩
+  | instRelabelN i sig s t hi hj hstep =>
+      have hn := eval_relabel_n hstep
+      refine ⟨ExtNat.finite s.Q.length, ?_, ?_⟩
+      · simp only [extAexprValue, extAtomValue, hj, Option.map_some, extFieldValue, hn]
+      · simp only [extAexprValue, extAtomValue, hi, Option.map_some, extFieldValue]
+  | instRelabelK i sig s t hi hj hstep =>
+      have hwfs := hctxt s (mem_of_getElem? hi)
+      have hk := eval_relabel_k hstep hwfs
+      refine ⟨ExtNat.finite (stateK s), ?_, ?_⟩
+      · simp only [extAexprValue, extAtomValue, hj, Option.map_some, extFieldValue, hk]
+      · simp only [extAexprValue, extAtomValue, hi, Option.map_some, extFieldValue]
+  | instRelabelWF i sig s t hi hj hstep =>
+      exact ⟨t, hj, wf_of_eval_all hstep (hctxt s (mem_of_getElem? hi))⟩
+  | instDecoupleN i L q A gates TX TZ s t hi hj hstep =>
+      have hwfs := hctxt s (mem_of_getElem? hi)
+      have hn := eval_decouple_n hstep hwfs
+      refine ⟨ExtNat.finite (s.Q.length + (decoupleDelta s L A).length), ?_, ?_⟩
+      · simp only [extAexprValue, extAtomValue, hj, Option.map_some, extFieldValue, hn]
+      · simp only [extAexprValue, extAtomValue, hi, Option.map_some, extFieldValue, ExtNat.add]
+  | instDecoupleK i L q A gates TX TZ s t hi hj hstep =>
+      have hwfs := hctxt s (mem_of_getElem? hi)
+      have hk := eval_decouple_k hstep hwfs
+      refine ⟨ExtNat.finite (stateK s), ?_, ?_⟩
+      · simp only [extAexprValue, extAtomValue, hj, Option.map_some, extFieldValue, hk]
+      · simp only [extAexprValue, extAtomValue, hi, Option.map_some, extFieldValue]
+  | instDecoupleWF i L q A gates TX TZ s t hi hj hstep =>
+      exact ⟨t, hj, wf_of_eval_all hstep (hctxt s (mem_of_getElem? hi))⟩
   | instSplitN i QA R s t hi hj hstep =>
       refine ⟨ExtNat.finite s.Q.length, ?_, ?_⟩
       · simp only [extAexprValue, extAtomValue, hj, Option.map_some, extFieldValue,
@@ -2699,6 +3222,63 @@ theorem ext_judgment_soundness (dMeasure : ExtMeasure)
   | instPpScaleN e0 P BX BZ s h =>
       refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
       simp only [extAexprValue, evalExpr_ppScale_n h]
+  | instBruhatN M words p s h =>
+      refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_bruhat_n h]
+  | instMonomialN m delta gamma s h =>
+      refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_monomial_n h]
+  | instBootstrapN H q w sols s h =>
+      refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_bootstrap_n h]
+  | instSheafN cells incs deg s h =>
+      refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_sheaf_n h]
+  | instSheafK cells incs deg s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_sheaf_k h]
+  | instCliffordImageN n b Ms gens s h =>
+      refine ⟨ExtNat.finite s.Q.length, rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_cliffordImage_n h]
+  | instCliffordImageK n b Ms gens s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_cliffordImage_k h]
+  | instQuotientN e0 perms s0 s h0 h =>
+      refine ⟨ExtNat.finite (s.Q.length), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_quotient_n h0 h]
+  | instQuotientK e0 perms s0 s h0 h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_quotient_k_gen h0 h]
+  | instNestedK HX HZ s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_nested_k h]
+  | instBruhatK M words p s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_bruhat_k h]
+  | instMonomialK m delta gamma s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_monomial_k h]
+  | instBootstrapK H q w sols s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_bootstrap_k h]
+  | instPairPartitionK p BX BZ s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_pairPartition_k h]
+  | instLiftK orders A B s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_lift_k h]
+  | instHgpNaturalK H1 H2 s h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_hgp_k_natural h]
+  | instPullbackK e1 e2 eI phi1 phi2 s1 s2 sI s h1 h2 hI h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_pullback_k_gen h1 h2 hI h]
+  | instPushoutK e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_pushout_k_gen h1 h2 hS h]
+  | instProductNaturalK eA eB sA sB s hA hB h =>
+      refine ⟨ExtNat.finite (stateK s), rfl, ?_⟩
+      simp only [extAexprValue, evalExpr_product_k_gen hA hB h]
   | transit_le_le _ _ _ _ _ ih1 ih2 =>
       obtain ⟨v, w, hxv, hyw, hvw⟩ := ih1
       obtain ⟨w2, u, hyw2, hzu, hw2u⟩ := ih2
@@ -2855,6 +3435,17 @@ theorem ext_judgment_soundness (dMeasure : ExtMeasure)
       refine ⟨t, hj, ?_⟩
       rw [eval_split_eq hstep]
       exact (mem_deleteAll_rows R s _).mpr ⟨hs ▸ hmem, hsurvives⟩
+  | genRelabel _ r σ S sig s t hi hj hstep _ ih =>
+      obtain ⟨s0, hs0, hmem⟩ := ih
+      have hs : s0 = s := Option.some.inj (hs0.symm.trans hi)
+      refine ⟨t, hj, ?_⟩
+      rw [eval_relabel_eq hstep]
+      exact List.mem_map.mpr
+        ⟨{ id := r, sector := σ, support := S }, hs ▸ hmem, rfl⟩
+  | genDecouple _ _ _ _ _ _ _ s t _ _ hj hstep hrow =>
+      refine ⟨t, hj, ?_⟩
+      rw [eval_decouple_eq hstep]
+      exact hrow
 
 /-- Soundness from the head state's well-formedness alone. -/
 theorem ext_judgment_soundness_of_head (dMeasure : ExtMeasure)
@@ -3238,6 +3829,24 @@ theorem ExtDerives.weaken {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy}
   | instCnotSwapWF i U s t hi hj hstep =>
       exact ExtDerives.instCnotSwapWF i U s t (getElem?_append_of_some hi)
         (getElem?_append_of_some hj) hstep
+  | instRelabelN i sig s t hi hj hstep =>
+      exact ExtDerives.instRelabelN i sig s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
+  | instRelabelK i sig s t hi hj hstep =>
+      exact ExtDerives.instRelabelK i sig s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
+  | instRelabelWF i sig s t hi hj hstep =>
+      exact ExtDerives.instRelabelWF i sig s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
+  | instDecoupleN i L q A gates TX TZ s t hi hj hstep =>
+      exact ExtDerives.instDecoupleN i L q A gates TX TZ s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
+  | instDecoupleK i L q A gates TX TZ s t hi hj hstep =>
+      exact ExtDerives.instDecoupleK i L q A gates TX TZ s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
+  | instDecoupleWF i L q A gates TX TZ s t hi hj hstep =>
+      exact ExtDerives.instDecoupleWF i L q A gates TX TZ s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep
   | instSplitN i QA R s t hi hj hstep =>
       exact ExtDerives.instSplitN i QA R s t (getElem?_append_of_some hi)
         (getElem?_append_of_some hj) hstep
@@ -3322,6 +3931,39 @@ theorem ExtDerives.weaken {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy}
       exact ExtDerives.instPushoutN e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h
   | instPairPartitionN p BX BZ s h => exact ExtDerives.instPairPartitionN p BX BZ s h
   | instPpScaleN e0 P BX BZ s h => exact ExtDerives.instPpScaleN e0 P BX BZ s h
+  | instBruhatN M words p s h => exact ExtDerives.instBruhatN M words p s h
+  | instMonomialN m delta gamma s h => exact ExtDerives.instMonomialN m delta gamma s h
+  | instBootstrapN H q w sols s h => exact ExtDerives.instBootstrapN H q w sols s h
+  | instSheafN cells incs deg s h => exact ExtDerives.instSheafN cells incs deg s h
+  | instSheafK cells incs deg s h => exact ExtDerives.instSheafK cells incs deg s h
+  | instCliffordImageN n b Ms gens s h =>
+      exact ExtDerives.instCliffordImageN n b Ms gens s h
+  | instCliffordImageK n b Ms gens s h =>
+      exact ExtDerives.instCliffordImageK n b Ms gens s h
+  | instQuotientN e0 perms s0 s h0 h =>
+      exact ExtDerives.instQuotientN e0 perms s0 s h0 h
+  | instQuotientK e0 perms s0 s h0 h =>
+      exact ExtDerives.instQuotientK e0 perms s0 s h0 h
+  | instNestedK HX HZ s h =>
+      exact ExtDerives.instNestedK HX HZ s h
+  | instBruhatK M words p s h =>
+      exact ExtDerives.instBruhatK M words p s h
+  | instMonomialK m delta gamma s h =>
+      exact ExtDerives.instMonomialK m delta gamma s h
+  | instBootstrapK H q w sols s h =>
+      exact ExtDerives.instBootstrapK H q w sols s h
+  | instPairPartitionK p BX BZ s h =>
+      exact ExtDerives.instPairPartitionK p BX BZ s h
+  | instLiftK orders A B s h =>
+      exact ExtDerives.instLiftK orders A B s h
+  | instHgpNaturalK H1 H2 s h =>
+      exact ExtDerives.instHgpNaturalK H1 H2 s h
+  | instPullbackK e1 e2 eI phi1 phi2 s1 s2 sI s h1 h2 hI h =>
+      exact ExtDerives.instPullbackK e1 e2 eI phi1 phi2 s1 s2 sI s h1 h2 hI h
+  | instPushoutK e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h =>
+      exact ExtDerives.instPushoutK e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h
+  | instProductNaturalK eA eB sA sB s hA hB h =>
+      exact ExtDerives.instProductNaturalK eA eB sA sB s hA hB h
   | transit_le_le x y z _ _ ih1 ih2 => exact ExtDerives.transit_le_le x y z ih1 ih2
   | transit_le_eq x y z _ _ ih1 ih2 => exact ExtDerives.transit_le_eq x y z ih1 ih2
   | transit_eq_le x y z _ _ ih1 ih2 => exact ExtDerives.transit_eq_le x y z ih1 ih2
@@ -3384,6 +4026,12 @@ theorem ExtDerives.weaken {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy}
   | genSplit i r σ S QA R s t hi hj hstep hsurvives _ ih =>
       exact ExtDerives.genSplit i r σ S QA R s t (getElem?_append_of_some hi)
         (getElem?_append_of_some hj) hstep hsurvives ih
+  | genRelabel i r σ S sig s t hi hj hstep _ ih =>
+      exact ExtDerives.genRelabel i r σ S sig s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep ih
+  | genDecouple i L q A gates TX TZ s t row hi hj hstep hrow =>
+      exact ExtDerives.genDecouple i L q A gates TX TZ s t row (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep hrow
 
 /-- Seam condition for generator-referencing claims in `ExtDerives`. -/
 def ExtSeamRowsDerived (dMeasure : ExtMeasure) (seamCert : SeamCertPolicy)
@@ -3709,6 +4357,42 @@ theorem ExtDerives.shift_cond {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy
       rw [Nat.add_right_comm i 1 cs.length]
       exact ExtDerives.instCnotSwapWF (i + cs.length) U s t
         (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instRelabelN i sig s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift, ExtAExpr.shift, ExtAtom.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instRelabelN (i + cs.length) sig s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instRelabelK i sig s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift, ExtAExpr.shift, ExtAtom.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instRelabelK (i + cs.length) sig s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instRelabelWF i sig s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instRelabelWF (i + cs.length) sig s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instDecoupleN i L q A gates TX TZ s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift, ExtAExpr.shift, ExtAtom.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instDecoupleN (i + cs.length) L q A gates TX TZ s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instDecoupleK i L q A gates TX TZ s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift, ExtAExpr.shift, ExtAtom.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instDecoupleK (i + cs.length) L q A gates TX TZ s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
+  | instDecoupleWF i L q A gates TX TZ s t hi hj hstep =>
+      intro _
+      simp only [ExtAnn.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.instDecoupleWF (i + cs.length) L q A gates TX TZ s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep
   | instSplitN i QA R s t hi hj hstep =>
       intro _
       simp only [ExtAnn.shift, ExtAExpr.shift, ExtAtom.shift]
@@ -3812,6 +4496,41 @@ theorem ExtDerives.shift_cond {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy
       intro _; exact ExtDerives.instPushoutN e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h
   | instPairPartitionN p BX BZ s h => intro _; exact ExtDerives.instPairPartitionN p BX BZ s h
   | instPpScaleN e0 P BX BZ s h => intro _; exact ExtDerives.instPpScaleN e0 P BX BZ s h
+  | instBruhatN M words p s h => intro _; exact ExtDerives.instBruhatN M words p s h
+  | instMonomialN m delta gamma s h =>
+      intro _; exact ExtDerives.instMonomialN m delta gamma s h
+  | instBootstrapN H q w sols s h =>
+      intro _; exact ExtDerives.instBootstrapN H q w sols s h
+  | instSheafN cells incs deg s h => intro _; exact ExtDerives.instSheafN cells incs deg s h
+  | instSheafK cells incs deg s h => intro _; exact ExtDerives.instSheafK cells incs deg s h
+  | instCliffordImageN n b Ms gens s h =>
+      intro _; exact ExtDerives.instCliffordImageN n b Ms gens s h
+  | instCliffordImageK n b Ms gens s h =>
+      intro _; exact ExtDerives.instCliffordImageK n b Ms gens s h
+  | instQuotientN e0 perms s0 s h0 h =>
+      intro _; exact ExtDerives.instQuotientN e0 perms s0 s h0 h
+  | instQuotientK e0 perms s0 s h0 h =>
+      intro _; exact ExtDerives.instQuotientK e0 perms s0 s h0 h
+  | instNestedK HX HZ s h =>
+      intro _; exact ExtDerives.instNestedK HX HZ s h
+  | instBruhatK M words p s h =>
+      intro _; exact ExtDerives.instBruhatK M words p s h
+  | instMonomialK m delta gamma s h =>
+      intro _; exact ExtDerives.instMonomialK m delta gamma s h
+  | instBootstrapK H q w sols s h =>
+      intro _; exact ExtDerives.instBootstrapK H q w sols s h
+  | instPairPartitionK p BX BZ s h =>
+      intro _; exact ExtDerives.instPairPartitionK p BX BZ s h
+  | instLiftK orders A B s h =>
+      intro _; exact ExtDerives.instLiftK orders A B s h
+  | instHgpNaturalK H1 H2 s h =>
+      intro _; exact ExtDerives.instHgpNaturalK H1 H2 s h
+  | instPullbackK e1 e2 eI phi1 phi2 s1 s2 sI s h1 h2 hI h =>
+      intro _; exact ExtDerives.instPullbackK e1 e2 eI phi1 phi2 s1 s2 sI s h1 h2 hI h
+  | instPushoutK e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h =>
+      intro _; exact ExtDerives.instPushoutK e1 e2 eS psi1 psi2 s1 s2 sS s h1 h2 hS h
+  | instProductNaturalK eA eB sA sB s hA hB h =>
+      intro _; exact ExtDerives.instProductNaturalK eA eB sA sB s hA hB h
   | transit_le_le _ _ _ _ _ ih1 ih2 =>
       intro _
       exact ExtDerives.transit_le_le _ _ _
@@ -3964,6 +4683,19 @@ theorem ExtDerives.shift_cond {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy
       rw [Nat.add_right_comm i 1 cs.length]
       exact ExtDerives.genSplit (i + cs.length) r σ S QA R s t
         (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep hsurvives ih
+  | genRelabel i r σ S sig s t hi hj hstep _ ih =>
+      intro hsrc
+      have ih := ih (fun _ => hsrc rfl)
+      simp only [ExtAnn.shift] at ih ⊢
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.genRelabel (i + cs.length) r σ S sig s t
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep ih
+  | genDecouple i L q A gates TX TZ s t row hi hj hstep hrow =>
+      intro _
+      simp only [ExtAnn.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact ExtDerives.genDecouple (i + cs.length) L q A gates TX TZ s t row
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep hrow
 
 theorem ExtDerives.shift {dMeasure : ExtMeasure} {seamCert : SeamCertPolicy}
     (cs : List CodeState) {ds : List CodeState} {a : ExtAnn}
@@ -4129,6 +4861,25 @@ theorem ext_derives_gen_of_displayed (dMeasure : ExtMeasure) (seamCert : SeamCer
           subst hts
           obtain ⟨hmem, hnot⟩ := (mem_deleteAll_rows R s _).mp hrow
           exact ExtDerives.genSplit i r σ S QA R _ _ hs ht hstep hnot (ih _ hs r σ S hmem)
+      | relabel sig =>
+          have hts := eval_relabel_eq hstep
+          subst hts
+          obtain ⟨row0, hrow0, htr⟩ := List.mem_map.mp hrow
+          have hr : row0.id = r := congrArg Row.id htr
+          have hσ : row0.sector = σ := congrArg Row.sector htr
+          have hS : sortNat (row0.support.map (relabelLabel sig)) = S :=
+            congrArg Row.support htr
+          have heq : ExtAnn.gen (i + 1) row0.id row0.sector
+              (sortNat (row0.support.map (relabelLabel sig))) = ExtAnn.gen (i + 1) r σ S := by
+            rw [hS, hr, hσ]
+          rw [← heq]
+          exact ExtDerives.genRelabel i row0.id row0.sector row0.support sig _ _ hs ht hstep
+            (ih _ hs row0.id row0.sector row0.support hrow0)
+      | decouple L q A gates TX TZ =>
+          have hts := eval_decouple_eq hstep
+          subst hts
+          exact ExtDerives.genDecouple i L q A gates TX TZ _ _
+            ({ id := r, sector := σ, support := S }) hs ht hstep hrow
       | seq _ _ => cases hm
 
 theorem ext_seamRowsDerived_of_stepChain (dMeasure : ExtMeasure) (seamCert : SeamCertPolicy)

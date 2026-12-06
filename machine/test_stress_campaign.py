@@ -1,7 +1,7 @@
-"""Unit tests for the asserted discovery-loop stress battery (issue #577).
+"""Unit tests for the asserted discovery-loop stress battery.
 
 Exercises fast smoke-sized trials of the offline quadrants (oracle import-path
-hygiene, Quadrant 1 over all 17 admitted constructors + Pareto/domination
+hygiene, Quadrant 1 over all 21 admitted constructors + Pareto/domination
 brute-force + small-n oracle differential, Quadrant 3 invariant fuzzing
 including plan_chain, Quadrant 4 adversarial inputs), advisory wall-clock
 budgets, offline Quadrant 2 / scale-ladder plumbing, known-violation

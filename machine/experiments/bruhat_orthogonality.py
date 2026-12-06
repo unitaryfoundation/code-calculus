@@ -1,4 +1,4 @@
-"""Falsification probe for the L-BRUHAT candidate (issue #672).
+"""Falsification probe for the L-BRUHAT candidate.
 
 Builds the full Bruhat order of the symmetric group S_n (type A_{n-1}),
 grades it by length, takes the GF(2) cover-incidence maps between

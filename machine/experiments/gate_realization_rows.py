@@ -17,7 +17,7 @@ use them:
 * Weight row. For generators with one common syndrome, some product
   G_1 G_j outside the stabilizer group up to sign forces
   w_max >= ceil(d / 2). `exact_distance` enumerates logicals.
-* Frame-reading extension (issue #572, `stdCSS-3` / `v0.3.2`). Lemmas 5-11 of
+* Frame-reading extension (`stdCSS-3` / `v0.3.2`). Lemmas 5-11 of
   `spec/OPERATIONAL_SEMANTICS.md` §4.37 decide preservation at every angle
   from the sign patterns a stabilizer group realizes, and read the
   logical-witness frame `log` (`spec/STATE_MODEL.md` §1a) for frame-sector
@@ -25,7 +25,7 @@ use them:
   image), and addressability. `oracle_*` functions decide the same
   predicates on state vectors.
 
-Angle domain (review of PR #665). The any-angle tests are decision
+Angle domain. The any-angle tests are decision
 procedures only for angles that are rational multiples of pi. The derived
 functions of the frame-reading extension take `thetas` as those multiples,
 `int` or `Fraction` coefficients with theta_j = thetas[j] * pi, and decide
@@ -243,7 +243,7 @@ def addition_survival_verdict(display, gens, eps, sector, row, thetas=None, angl
       `"carries"` when V_s is in the child stabilizer group and
       `"does_not_carry"` otherwise.
     * Else, with rational `angles`: the any-angle test of Corollary 7.1
-      (§4.37, issue #572) at the added row, `"carries"` when
+      (§4.37) at the added row, `"carries"` when
       sum_{j in J(s)} eps_j a_j l_j is an integer for every sign pattern l
       the child stabilizer group realizes on J(s), `"does_not_carry"`
       otherwise.
@@ -381,7 +381,7 @@ def oracle_preserves(display, gens, eps, thetas, tol=1e-9):
     return True
 
 
-# Frame-reading extension (issue #572, `stdCSS-3` / `v0.3.2`): Lemmas 5-11 of
+# Frame-reading extension (`stdCSS-3` / `v0.3.2`): Lemmas 5-11 of
 # `spec/OPERATIONAL_SEMANTICS.md` §4.37 and the predicates of
 # `spec/JUDGMENT_LAYER.md` §2h, Rows C-F.
 #
@@ -726,7 +726,7 @@ def frame_refines(parent, frame, child, child_frame):
 
 def addition_frame_cell(parent, frame, gens, eps, thetas, sector, row):
     """The `C-ADD-CHECK` cell of Row C (§2h) for a gate with
-    preserves_U(C | F), split as in the review of PR #665:
+    preserves_U(C | F), split as in its review:
 
     * `"not_yet_defined"` when the transported frame F' is not consistent on
       the child: the predicate is not stated there;

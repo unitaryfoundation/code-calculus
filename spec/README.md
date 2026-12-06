@@ -37,7 +37,7 @@ the prose wins and the transcription is fixed.
 
 - Decisions and their reasons live in [`../CHANGELOG.md`](../CHANGELOG.md), not amended
  into the artifact they concern. A qualification that changes how a claim must
- be read stays where the claim is; history moves to the diary.
+ be read stays where the claim is; history moves to the changelog.
 - Claim-status discipline: `established` only when its derivation or citation
  is in the repository; classical facts awaiting evidence read `proposed
  (classical)`. The evidence vocabulary (`proved`, `conditional`, `empirical`,

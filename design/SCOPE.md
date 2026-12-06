@@ -67,6 +67,13 @@ not to hold, and the consumer decides targets from transported intervals
 whenever they suffice—requesting re-measurement only when they do not. Executing
 the consumer is empirical evidence of utility, not a proof of soundness.
 
+**Release criterion.** The stopping point is not the `v1.0.0` criterion. By the
+2026-12-02 maintainer decision, the `v1.0.0` criterion in
+[`spec/VERSIONING.md`](../spec/VERSIONING.md) §8 quantifies over the entire
+`stdCSS-3` ordinal, requires derived `Eval` output well-formedness and Lean rows
+for all the properties above, and excludes `OBL-ELEMENTARY-COMPLETENESS` and
+documented fragment restrictions.
+
 **Family-level boundary.** The conditional family-level transport rule for
 Yuan's one-shot hollowed-tensor level map ([`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md)
 §2j) records $k' = k$ (conditional on Lemma 118), $n$ inflation beyond $m \cdot n$
@@ -80,10 +87,16 @@ separate from its `transition-defined` expression constructor.
 
 ## 4. Out of scope, with reasons
 
+Restricting `stdCSS` to local transformations and admitted CSS constructors is
+a **design principle**, not an implementation limitation (2026-12-02 maintainer
+decision): global restructuring moves and `X-SYMPLECTIC-HALVE` remain outside
+`stdCSS-3`.
+
 | Excluded | Reason |
 | --- | --- |
 | **Non-CSS extended-state layer** (`X-SYMPLECTIC-DOUBLE`, `X-SYMPLECTIC-HALVE`, `X-LOCAL-CLIFFORD`, etc.) | Requires a two-sorted state model with phase/sign tracking; the core state model stays `C = (Q, X, Z, pres, used)`. |
 | **Family closure and completeness** | The calculus does not aim to be complete or to close over arbitrary code families; `unavailable` commitments are part of the design. |
+| **Code extraction from syndrome-extraction circuits** (vine codes) | A circuit is not a constructor input type, and the extracted codes enter through `L-NESTED-CSS` from their check matrices; the circuit adds no code-level parameter effect, and its own properties are circuit-layer judgments, `not yet defined` ([`spec/TAXONOMY.md`](../spec/TAXONOMY.md) §3.9). |
 | **Code lineage** | Recorded by the downstream consumer rather than by the calculus state; the calculus is responsible only for property propagation. |
 | **Verified per-state certificates** | The consumer records provenance for supplied hypotheses and bounds, but does not independently validate external exact prices or minimum-weight enumerations. |
 | **Downstream search control** | Learned budget allocation and heuristic decision models live downstream of the consumer interface, not inside the calculus. |

@@ -99,6 +99,46 @@ $P \ge 2$ is a target lift size (`OPERATIONAL_SEMANTICS.md` §2 card, §4.47,
 `OBL-PP-SCALE`). The PP-parameter bundle (pair partition, Smith-normal-form data,
 fixed shift vector) is constructor-side data, not part of $C = (Q, X, Z, \mathsf{pres}, \mathsf{used})$.
 
+Since 2026-11-27 the expressions also include the sheaf constructor
+
+$$
+e ::= \mathrm{sheaf}(X, F; i)
+$$
+
+where $X$ is a finite cell complex given by its cells (with dimensions) and its
+codimension-1 face relations, $F$ is a cellular sheaf of $\mathbb{F}_2$-vector
+spaces on it given by stalk dimensions and restriction maps, and $i \ge 0$ is
+a cohomological degree (`OPERATIONAL_SEMANTICS.md` §2 card, §4.54).
+
+Since 2026-11-27 the expressions also include the Clifford-image constructor
+
+$$
+e ::= \mathrm{clifford}(n; b; U; S)
+$$
+
+where $S$ is a list of Pauli strings on $n$ qubits with signs omitted, and $U$
+is a list of $n/b$ symplectic $2b \times 2b$ binary block Cliffords for blocks of
+$b$ consecutive qubits (`OPERATIONAL_SEMANTICS.md` §2 card, §4.55).
+
+Since 2026-11-27 the expressions also include the quotient constructor, in its
+CSS-preserving instance
+
+$$
+e ::= \mathrm{quotient}(e; \alpha)
+$$
+
+where $\alpha$ lists every element of a finite group $G$ as a permutation of
+the namespace of the value of $e$, and $G$ acts freely
+(`OPERATIONAL_SEMANTICS.md` §2 card, §4.58). Since 2026-12-03, the
+expressions also include the self-zipping coequalizer instance of `A-QUOTIENT`:
+
+$$
+e ::= \mathrm{coequalize}(e; f, g)
+$$
+
+where $f, g$ are parallel qubit maps given as a list of pairs $(q_1, q_2) \in Q \times Q$
+on the namespace $Q$ of the value of $e$ (`OPERATIONAL_SEMANTICS.md` §2 card, §4.62).
+
 $$
 m \;::=\; \mathrm{skip}
 \;\mid\; \mathrm{delete}_r
@@ -111,6 +151,8 @@ m \;::=\; \mathrm{skip}
 \;\mid\; \mathrm{rebase}_{\tau;M}
 \;\mid\; \mathrm{cnotSwap}_U
 \;\mid\; \mathrm{split}_{Q_A; R}
+\;\mid\; \mathrm{relabel}_{\sigma}
+\;\mid\; \mathrm{decouple}_{L; q; A; \gamma; T_X, T_Z}
 \;\mid\; m_1; m_2
 $$
 
@@ -155,8 +197,15 @@ So $e$ always denotes a state and $m$ denotes a *partial* state transformer.
 | `A-PUSHOUT` | expression-constructor | $e ::= \mathrm{pushout}(e_1, e_2, e_S; \psi_1, \psi_2)$ | `pushout(e₁, e₂, e_S; ψ₁, ψ₂)`, amalgamated sum along CSS code morphisms $\psi_i : S \to C_i$; no derivation unless $\psi_i$ are CSS code morphisms and the pushed-forward rows commute (admitted 2026-11-19)
 | `L-PAIR-PARTITION` | expression-constructor | $e ::= \mathrm{pair\_partition}(p; B_X, B_Z)$ | `pair_partition(p; B_X, B_Z)`, paired affine/circulant permutation block matrices over lift size $p \ge 1$ with even column count $L \ge 2$; no derivation unless the paired relative affine maps match on each block-row pair so the natural rows commute (admitted 2026-11-22) |
 | `PP-SCALE` | expression-constructor | $e ::= \mathrm{pp\_scale}(e; P)$ | `pp_scale(e; P)`, explicit extension of a PP-presented CSS code $e$ to target lift size $P \ge 2$; no derivation unless the input is PP-presented with unit slopes, the PP conditions and SNF reproduction check pass, $k' > 0$, and the generated rows commute (promoted 2026-11-22) |
+| `L-BRUHAT` | expression-constructor | $e ::= \mathrm{bruhat}(M; w_1, \dots, w_r; p)$ | `bruhat(M; w₁, …, w_r; p)`, a crystallographic Coxeter matrix (labels 2, 3, 4, 6, and ∞ encoded as `0`), reduced words generating a down-closed union of lower Bruhat intervals, and a degree $p \ge 1$ (admitted 2026-11-27) |
+| `L-MONOMIAL` | expression-constructor | $e ::= \mathrm{monomial}(m; \Delta; \Gamma)$ | `monomial(m; Δ; Γ)`, two downsets of $\mathbb{F}_2^m$ by generators with $\varnothing \in \Gamma \subseteq \Delta \subseteq \Delta^\perp$ (admitted 2026-11-27) |
+| `L-BOOTSTRAP` | expression-constructor | $e ::= \mathrm{bootstrap}(H_1, \dots, H_p; q, w; \vec{(I, P)})$ | `bootstrap(H₁, …, H_p; q, w; sols)`, $p \ge 2$ binary matrices, $p > q > w \ge 0$, and solutions $(I_l, P_l)$; no derivation unless every solution satisfies the bootstrap equation (admitted 2026-11-27) |
+| `L-SHEAF` | expression-constructor | $e ::= \mathrm{sheaf}(X, F; i)$ | `sheaf(X, F; i)`, the CSS code of a cellular sheaf of $\mathbb{F}_2$-vector spaces in degree $i$, $H_X = (\delta^{i-1})^T$ and $H_Z = \delta^i$; no derivation unless the incidences are typed and $\delta^i \delta^{i-1} = 0$ (admitted 2026-11-27) |
+| `L-CLIFFORD-IMAGE` | expression-constructor | $e ::= \mathrm{clifford}(n; b; U; S)$ | `clifford(n; b; U; S)`, the CSS image of the stabilizer code with generators $S$ under the symplectic block Cliffords $U$ of block size $b$; no derivation unless the blocks are symplectic, the image splits into pure-$X$ and pure-$Z$ stabilizers, and the natural rows commute (admitted 2026-11-27) |
+| `A-QUOTIENT` | expression-constructor | $e ::= \mathrm{quotient}(e; \alpha) \mid \mathrm{coequalize}(e; f, g)$ | `quotient(e; α)`, a free permutation action of a finite group on the namespace of the value of $e$ with both row spaces $G$-invariant (admitted 2026-11-27); `coequalize(e; f, g)`, a self-zipping coequalizer given by pairs $(q_1, q_2) \in Q \times Q$ whose projected rows commute (admitted 2026-12-03); CSS-preserving instances only |
+| `P-RELABEL` | command | $m ::= \mathrm{relabel}_{\sigma}$ | `relabel(σ)`, a finite bijection on qubit labels whose sources are exactly $Q$ (admitted 2026-11-27) |
+| `E-DECOUPLE` | command | $m ::= \mathrm{decouple}_{L;q;A;\gamma;T_X,T_Z}$ | `decouple(L; q; A; γ; T_X, T_Z)`, a certificate-checked translation-invariant SUM/SWAP circuit on a finite torus presentation, with ancillas and a target (admitted 2026-11-27; derived over `E-EXTEND` and `C-COLUMN-CNOT`) |
 | `C-SEQUENCE` | command | $m ::= m_1;m_2$ | `m₁ ; m₂` |
-| `P-RELABEL` | presentation-operation | **none** | — |
 
 `E-GRAFT` is an in-scope conditional construction transition. Its syntax names
 the qubit $q$, spliced sector $\tau$, and ordered list of displayed row IDs;
@@ -194,15 +243,36 @@ proved equivalent to the closed term
 and matches `Eval(glue(C_A, C_B; seam checks), C)` in `machine/semantics.json`.
 Both future-$\Pi$ fields (`STATE_MODEL.md` §1a) are defined outside the state,
 and the §2e/§2f conditional cell remains conditional on its seam-certificate
-hypothesis. `P-RELABEL` has **no** grammar production; it is a congruence
-to be proved, not a command.
+hypothesis.
+
+`P-RELABEL` is admitted as the command production $m ::= \mathrm{relabel}_\sigma$
+(dated maintainer decision 2026-11-27). Until then it had no
+grammar production and was a congruence to be proved. The congruence is now a
+law about commands, `OBL-PRESENTATION-CONJUGATION`
+(`OPERATIONAL_SEMANTICS.md` §4.56): $m;\ \mathrm{relabel}_{\sigma_m}$ against
+$\mathrm{relabel}_\sigma;\ \sigma m$, where $\sigma_m$ restricts $\sigma$
+to the namespace of $m$'s child. A graft removes a qubit, so the restriction
+is part of the law. A $\sigma$ that repeats a source label or
+an image label is **malformed**: it does not name a bijection. A $\sigma$
+whose sources are not exactly $Q$ is **inapplicable**.
+
+`E-DECOUPLE` is admitted as the command production
+$m ::= \mathrm{decouple}_{L;q;A;\gamma;T_X,T_Z}$ (dated maintainer decision
+2026-11-27). It is the certificate-checked relation of
+`design/DECOUPLING_CONSTRUCTOR.md`. It factors as
+$\mathrm{extend}_{\Delta;\vec a};\ \mathrm{cnotSwap}_{U_\gamma}$ under the
+premise that the image spans the target display in each sector
+(`OPERATIONAL_SEMANTICS.md` §2 card, §4.57). A gate on a site out of range, a
+SUM gate with $c = t$, or a mistyped polynomial entry is **malformed**. A
+namespace that is not $q\,|G|$ qubits, or a failed certificate, is
+**inapplicable**. The source's decoupling criterion is not an input.
 
 `P-REBASE` is admitted as a command expressing a full basis change of one
 sector's row space. It is a different thing from the retained-presentation data
 shape of the same name, which is a signature field of a later-layer constructor.
 
 `E-SPLIT` is admitted as the command production $m ::= \mathrm{split}_{Q_A; R}$
-(dated maintainer decision 2026-11-25, issue #546): the separating deletion
+(dated maintainer decision 2026-11-25): the separating deletion
 takes a finite set $Q_A$ of distinct qubit labels and an explicit finite set $R$
 of distinct generator identifiers covering every displayed row that crosses
 $(Q_A, Q \setminus Q_A)$, and factors as the `C-SEQUENCE` of `C-DELETE-CHECK`
@@ -216,8 +286,18 @@ inputs, not command arguments. The two-state projection reading is refused
 (returning two states is outside the command grammar and would be a shape
 change under `VERSIONING.md` §4.1).
 
-Other unadmitted `A-*` constructors (`A-QUOTIENT`) need typed quotient inputs,
-and `X-*` needs an extended state model.
+`A-QUOTIENT` is admitted in its two CSS-preserving expression productions:
+$e ::= \mathrm{quotient}(e; \alpha)$ (free group action, admitted 2026-11-27)
+and $e ::= \mathrm{coequalize}(e; f, g)$ (self-zipping coequalizer, admitted
+2026-12-03). For `quotient(e; α)`, an $\alpha$ that is not a permutation group
+of the namespace is **malformed**, and a non-free action, a row space that is not
+$G$-invariant, a sector-swapping or sector-mixing Clifford, or projected rows
+that do not commute is **inapplicable**. For `coequalize(e; f, g)`, a pair $(q_1, q_2)$
+with $q_1 \notin Q$ or $q_2 \notin Q$ is **malformed**, and projected rows that do not
+commute is **inapplicable**. Two-code set-level coequalizers route to `A-PUSHOUT`,
+and sector-swapping/mixing quotients route to `E-LOCAL-HADAMARD` or the deferred
+extended-state layer (`X-*`). The general `A-QUOTIENT` record is closed as an
+umbrella over these concrete instances.
 
 ## 3. Well-formed terms
 
@@ -233,6 +313,10 @@ and `X-*` needs an extended state model.
 - $\mathrm{hadamard}_{T}\triangleright S$ with $\varnothing\subsetneq T\subsetneq Q$ (applicable when both row spaces of $S$ split along $T$)
 - $\mathrm{rebase}_{X;M}\triangleright S$ with $M\in\mathrm{GL}(m_X,2)$
 - $\mathrm{split}_{\{0,1\};[a_1]}\triangleright S$
+- $\mathrm{relabel}_{[(0,5),(1,3)]}\triangleright S$ with $Q = \{0, 1\}$
+- $\mathrm{decouple}_{(2,2);2;[X];\gamma;T_X,T_Z}\triangleright S$ with $|Q| = 8$
+- $\mathrm{skip}\triangleright \mathrm{quotient}(S; \alpha)$
+- $\mathrm{skip}\triangleright \mathrm{coequalize}(S; [(0, 2), (1, 3)])$
 - $\mathrm{skip}\triangleright S$
 - $\mathrm{delete}_a\triangleright \mathrm{hgp}(H_1,H_2)$ (a constructed state in expression position)
 - $m\triangleright \mathrm{concat}(S, T; \vec B)$
@@ -264,7 +348,8 @@ the second command's applicability is checked against the **intermediate** state
 not the original.
 
 Two presentations are equivalent only when a finite qubit relabeling transports
-qubits, displayed rows, generator identifiers, and sector labels. Direct sum is a
+qubits, displayed rows, generator identifiers, and sector labels. Since
+2026-11-27 that relabeling is itself a command, $\mathrm{relabel}_\sigma$. Direct sum is a
 separate matter: it is associative and commutative as literal equality of labeled
 states on unordered presentations, with disjointness premises — a metatheorem
 discharged at `OBL-DIRECT-SUM-LAWS` (`OPERATIONAL_SEMANTICS.md` §4.8,
@@ -358,9 +443,30 @@ code $C_0$ at target size $P \ge 2$ on a fresh namespace with identifiers
 canonically minted disjoint from $\mathsf{used}_0$ and applicability premise
 $k' > 0$. Neither computes a distance (`JUDGMENT_LAYER.md` §2g, §2l).
 
+**`L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP` (2026-11-27).** Three expression
+productions (§1) for constructors from the 2026-11-26 construction scan, each
+`transition-defined` with a Lean production (`OPERATIONAL_SEMANTICS.md` §2
+cards, §4.50–§4.52; `OBL-BRUHAT-MONOMIAL-BOOTSTRAP`). `bruhat` reads three
+consecutive ranks of a down-closed union of lower Bruhat intervals, with
+orthogonality from thinness. `monomial` builds the code of a decreasing
+monomial code punctured at a downset, with $k = |\Gamma|$ exact. `bootstrap`
+builds the $(p, q, w)$ bootstrap product, with orthogonality from the
+bootstrap equation. None computes a distance (`JUDGMENT_LAYER.md` §2g).
+
+**Admission of `L-SHEAF` (2026-11-27).** The sheaf constructor
+`sheaf(X, F; i)` gained an expression production (§1, §2) of an existing form,
+as patch-level inventory under the instance contract of `VERSIONING.md` §4.2.
+It is `transition-defined` (`OPERATIONAL_SEMANTICS.md` §2 card,
+§4.54): it assembles the coboundaries of the cochain complex of a cellular
+sheaf on a finite cell complex and reads the code in degree $i$, under the
+checked cochain condition $\delta^i \delta^{i-1} = 0$. It computes no distance
+(`JUDGMENT_LAYER.md` §2g). The cyclic-polynomial recipe adds no
+production: it is an input presentation of $\mathrm{twoblock}_{\mathbb{Z}_P}(a, b)$
+(`TAXONOMY.md` §3.8).
+
 
 **Admission of `E-SPLIT` (2026-11-25).** By dated maintainer decision
-(MathysRennela, issue #546), the separating-deletion reading of `E-SPLIT`
+(MathysRennela), the separating-deletion reading of `E-SPLIT`
 gained the command production $\mathrm{split}_{Q_A; R}$ (§1, §2) at rung 3
 (`transition-defined`) as a patch-level inventory instance on `stdCSS-3`
 meeting every item of `VERSIONING.md` §4.2, while the two-state projection
@@ -371,6 +477,29 @@ inverts every `E-GLUE` — and factors over `C-DELETE-CHECK` and `C-SEQUENCE`
 `JUDGMENT_LAYER.md` §2a, §2f).
 
 
+**Admission of `P-RELABEL`, `E-DECOUPLE`, and `A-QUOTIENT` (2026-11-27).** By
+dated maintainer decision (MathysRennela), three
+productions were admitted at rung 3 (`transition-defined`) as patch-level
+inventory instances on `stdCSS-3`, meeting `VERSIONING.md` §4.2:
+
+- the command $\mathrm{relabel}_\sigma$ (§4.56), which discharges
+  `OBL-PRESENTATION-CONJUGATION` as a law about commands on its stated scope;
+- the command $\mathrm{decouple}_{L;q;A;\gamma;T_X,T_Z}$ (§4.57), with exact
+  $n$ and $k$ cells and a distance window;
+- the expression $\mathrm{quotient}(e; \alpha)$ (§4.58), CSS-preserving
+  instance, with exact $n$ and rank-bookkept $k$, and $w' \le w$.
+
+**Admission of `A-QUOTIENT` self-zipping coequalizer and umbrella disposition (2026-12-03).**
+The self-zipping coequalizer expression $\mathrm{coequalize}(e; f, g)$ (§4.62) is admitted
+at rung 3 (`transition-defined`) as a CSS-preserving instance of `A-QUOTIENT`, with exact $n$,
+rank-bookkept $k$, and $w' \le w$ (no automatic distance cell; constructed ledger starts at
+$[0, +\infty)$, with the 1-complex homological separation bound $d(Q) \ge \min(d(A), \Delta(f, g))$
+kept as a candidate). The general `A-QUOTIENT`
+record is scoped and closed as an umbrella over its concrete CSS instances (`quotient`,
+`coequalize`, plus `pullback`/`pushout` for interface maps and deferred `X-DRESSED-QUOTIENT`),
+and the existing routing for sector-swapping/mixing quotients and the §2i transfer-theorem slot
+is confirmed.
+
 ## 8. Contexts
 
 Gate 1 asks for a grammar of states, contexts, elementary moves, and sequential
@@ -380,8 +509,8 @@ state in this calculus is always a *presented* CSS state, and its presentation
 (the `pres` field: displayed generators, identifiers, sector labels, qubit
 namespace) together with support and interface data *is* the context. No MVP
 move constructs or manipulates a context independently of a state, so there is
-no standalone context term; presentation equivalence (`P-RELABEL`) is a
-congruence over the whole state, not a constructor. Support and interface data
+no standalone context term. Presentation equivalence (`P-RELABEL`) is a
+command over the whole state (admitted 2026-11-27), not a constructor. Support and interface data
 are future-$\Pi$ data and are not MVP state data
 ([`STATE_MODEL.md`](STATE_MODEL.md) §1). Evaluation contexts (holes) are
 likewise absent: the partial big-step relation evaluates closed terms

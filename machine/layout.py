@@ -6,7 +6,7 @@ import itertools
 import json
 import math
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from fractions import Fraction
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
@@ -295,13 +295,134 @@ def layout_layers(parent):
         return None
     return layers
 
+LOCALITY_CLASS_ORDER = tuple(name for _, _, name in LOCALITY_CLASS_CAPS) + (
+    "unrestricted",)
+
+
+@dataclass(frozen=True, eq=False)
+class PlacedLayout:
+    """A checked layout read at one state's qubits: consumer ledger data.
+
+    ``coordinates`` maps qubit label to an exact point.  Build one with
+    ``place_layout`` and move it to a child with ``restrict_layout``; the
+    ``honest`` flag is computed there and is not a caller input.
+    """
+
+    coordinates: Dict[int, tuple]
+    layers: Optional[int]
+    honest: bool
+    _verdicts: dict = field(default_factory=dict, compare=False, repr=False)
+
+
+def place_layout(layout, state):
+    """Check a caller's layout against a state and read it at its qubits.
+
+    ``layout`` is a ``locality`` block: ``coordinates`` (a list indexed by
+    qubit label, or a mapping from label, as an integer or its decimal string,
+    to point) and ``layers``.  A
+    ``PlacedLayout`` is restricted instead of rechecked.  Raises
+    ``Malformed`` unless every qubit of the state has a point and all points
+    have one dimension.  Without a valid layer count the layout has a radius
+    but no locality class.
+    """
+    if isinstance(layout, PlacedLayout):
+        child = restrict_layout(layout, state)
+        if child is None:
+            raise Malformed("the layout does not cover the state's qubits")
+        return child
+    if not isinstance(layout, dict) or "coordinates" not in layout:
+        raise Malformed("a layout is a locality block with 'coordinates'")
+    raw = layout["coordinates"]
+    if not isinstance(raw, (list, tuple, dict)):
+        raise Malformed("layout coordinates must be a list or a mapping")
+    coordinates = {}
+    for qubit in state.Q:
+        if isinstance(raw, dict):
+            # A mapping read from JSON has string keys.
+            keys = [key for key in (qubit, str(qubit)) if key in raw]
+            if len(keys) > 1:
+                raise Malformed("the layout places qubit %r twice" % (qubit,))
+        else:
+            keys = [qubit] if qubit < len(raw) else []
+        if not keys:
+            raise Malformed("the layout has no point for qubit %r" % (qubit,))
+        point = raw[keys[0]]
+        if (not isinstance(point, (list, tuple)) or not point
+                or any(isinstance(value, bool) for value in point)):
+            raise Malformed("qubit %r has no usable point" % (qubit,))
+        try:
+            coordinates[qubit] = tuple(_exact_coordinate(v) for v in point)
+        except (TypeError, ValueError, ArithmeticError):
+            raise Malformed("qubit %r has a non-numeric coordinate" % (qubit,))
+    if len({len(point) for point in coordinates.values()}) > 1:
+        raise Malformed("layout points must all have the same dimension")
+    layers = layout_layers({"locality": layout})
+    honest = (layers is not None
+              and layout_is_honest(list(coordinates.values()), layers))
+    return PlacedLayout(coordinates, layers, honest)
+
+
+def restrict_layout(layout, state):
+    """The child's layout (section 2d.2), or None when it is not inherited.
+
+    A child whose qubits are all placed keeps those points.  A child with a
+    new qubit (``E-EXTEND``) needs a supplied layout, so it gets none.  A
+    restriction of an honest layout is honest; a dishonest one is rechecked,
+    since removing a qubit can remove the violation.
+    """
+    if layout is None or any(q not in layout.coordinates for q in state.Q):
+        return None
+    coordinates = {q: layout.coordinates[q] for q in state.Q}
+    honest = layout.honest or (
+        layout.layers is not None
+        and layout_is_honest(list(coordinates.values()), layout.layers))
+    return PlacedLayout(coordinates, layout.layers, honest)
+
+
+def layout_verdict(layout, state):
+    """Radius and locality class of a state in its placed layout, or None."""
+    if layout is None:
+        return None
+    supports = tuple(row.support for row in state.rows)
+    verdict = layout._verdicts.get(supports)
+    if verdict is None:
+        squared = interaction_radius_squared(layout.coordinates, supports)
+        planar = all(len(point) <= 2 for point in layout.coordinates.values())
+        verdict = layout._verdicts[supports] = {
+            "radius_squared": squared,
+            "radius": radius_nearest_decimal(squared, 4),
+            "class": locality_class(squared, layout.layers, planar=planar,
+                                    honest=layout.honest),
+        }
+    return dict(verdict)
+
+
 def export_challenge_entry(parent, state, ledger, name, construction, date,
                           trials=None, witness_trials=None, certified=False,
                           exact=False, oracle=False, seeds=None, depths=None,
-                          staged=False, layout_aware=False, **kwargs):
-    """Export only witness-backed upper bounds; interval lower bounds stay local."""
+                          staged=False, layout_aware=False, provenance=None,
+                          **kwargs):
+    """Export only witness-backed upper bounds; interval lower bounds stay local.
+
+    The entry's ``provenance`` starts from ``provenance`` when given, else from
+    the parent's block; ``construction``, ``date``, ``notes`` and ``origin``
+    are then set here. The board requires ``authors``, which this function
+    never invents and does not check (the board's validator does): a parent
+    with no provenance block (a constructor-seeded code, or a board record
+    exported without one) needs ``provenance=``, and is refused with
+    `Malformed` otherwise instead of failing with a ``KeyError``.
+    """
+    if provenance is not None and not isinstance(provenance, dict):
+        raise Malformed("provenance= must be a mapping (a board provenance "
+                        "block), not %s" % type(provenance).__name__)
+    base_provenance = provenance if provenance is not None else parent.get("provenance")
+    if not isinstance(base_provenance, dict):
+        raise Malformed(
+            "export needs a provenance block: the parent carries none, so pass "
+            "provenance={'authors': [...]} (the board requires authors, and "
+            "the export does not invent them)")
     relabel = {q: index for index, q in enumerate(state.Q)}
-    # Issue #455: support search is mandatory before export. If the ledger
+    # Support search is mandatory before export. If the ledger
     # carries no valid witness for a side, run a bounded search first; only
     # raise if the search still finds nothing.
     missing_sides = [side for side in ("X", "Z")
@@ -318,6 +439,22 @@ def export_challenge_entry(parent, state, ledger, name, construction, date,
         except Exception as exc:  # noqa: BLE001 - export must not crash on a
             # contradicted/failed search; the missing witness is reported below.
             search_error = repr(exc)
+        # The enumeration above cannot reach logicals of a large code's
+        # distance (weight-ordered supports, a fixed budget). For any side it
+        # still misses, anneal the sector's logical coset by linear algebra.
+        # Each candidate is validated against the child before it is used.
+        for side in missing_sides:
+            if ledger._valid_witnesses(state, side):
+                continue
+            try:
+                from machine.witness_search import coset_witness
+                support = coset_witness(state, side)
+                if support is not None:
+                    ledger = ledger.propagate(
+                        {"op": "C-SKIP"}, state,
+                        observations={side: list(support)})
+            except Exception as exc:  # noqa: BLE001 - as above
+                search_error = repr(exc)
     side_witnesses = {}
     for side in ("X", "Z"):
         valid = ledger._valid_witnesses(state, side)
@@ -356,7 +493,7 @@ def export_challenge_entry(parent, state, ledger, name, construction, date,
             "X": side_witnesses["X"],
             "Z": side_witnesses["Z"],
         },
-        "provenance": copy.deepcopy(parent["provenance"]),
+        "provenance": copy.deepcopy(base_provenance),
     }
     exported["provenance"]["construction"] = construction
     exported["provenance"]["date"] = date
@@ -447,5 +584,10 @@ __all__ = [
     'layout_planar',
     'locality_class',
     'layout_layers',
+    'LOCALITY_CLASS_ORDER',
+    'PlacedLayout',
+    'place_layout',
+    'restrict_layout',
+    'layout_verdict',
     'export_challenge_entry',
 ]

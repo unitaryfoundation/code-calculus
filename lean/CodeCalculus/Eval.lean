@@ -227,6 +227,75 @@ inductive EvalExpr : StateExpr → CodeState → Prop where
       (hcap : MintsWithinCapacity s0.used (ppScaleState s0 P BX BZ).rows.length) :
       EvalExpr e0 s0 →
       EvalExpr (StateExpr.ppScale e0 P BX BZ) (ppScaleState s0 P BX BZ)
+  /-- `A-QUOTIENT`, CSS-preserving instance (admitted 2026-11-27):
+      a well-formed parent, a finite permutation group acting freely, both
+      row spaces `G`-invariant, and commuting projected rows. -/
+  | quotient {e0 : StateExpr} {s0 : CodeState} {perms : List (List (Nat × Nat))}
+      (h0 : EncodingWellFormed s0)
+      (hty : quotientTyped s0 perms = true)
+      (hfree : quotientFree s0 perms = true)
+      (hinv : quotientInvariant s0 perms = true)
+      (hcomm : naturalCommuteBool (naturalRows (quotientClasses s0 perms).length
+        (quotientVectors s0 perms)) = true)
+      (hcap : MintsWithinCapacity [] (quotientState s0 perms).rows.length) :
+      EvalExpr e0 s0 →
+      EvalExpr (StateExpr.quotient e0 perms) (quotientState s0 perms)
+  /-- `A-QUOTIENT`, self-zipping coequalizer instance (admitted 2026-12-03):
+      a well-formed parent, typed pairs in `Q`, and commuting
+      projected rows. -/
+  | coequalize {e0 : StateExpr} {s0 : CodeState} {pairs : List (Nat × Nat)}
+      (h0 : EncodingWellFormed s0)
+      (hty : coequalizeTyped s0 pairs = true)
+      (hcomm : naturalCommuteBool (naturalRows (coequalizeClasses s0 pairs).length
+        (coequalizeVectors s0 pairs)) = true)
+      (hcap : MintsWithinCapacity [] (coequalizeState s0 pairs).rows.length) :
+      EvalExpr e0 s0 →
+      EvalExpr (StateExpr.coequalize e0 pairs) (coequalizeState s0 pairs)
+  /-- `L-BRUHAT`: three consecutive ranks of a down-closed union of lower
+      Bruhat intervals; the rows commute by thinness (§4.50). -/
+  | bruhat {M : List (List Nat)} {words : List (List Nat)} {p : Nat}
+      (hty : bruhatTyped M words p = true)
+      (hcomm : naturalCommuteBool (naturalRows (bruhatQubits M words p)
+        (bruhatVectors M words p)) = true)
+      (hcap : MintsWithinCapacity [] (bruhatState M words p).rows.length) :
+      EvalExpr (StateExpr.bruhat M words p) (bruhatState M words p)
+  /-- `L-MONOMIAL`: `Q(Δ, Γ)` with `∅ ∈ Γ ⊆ Δ ⊆ Δ^⊥` (§4.51). -/
+  | monomial {m : Nat} {delta gamma : List (List Nat)}
+      (hty : monomialTyped m delta gamma = true)
+      (hcomm : naturalCommuteBool (naturalRows (monomialPoints m gamma).length
+        (monomialVectors m delta gamma)) = true)
+      (hcap : MintsWithinCapacity [] (monomialState m delta gamma).rows.length) :
+      EvalExpr (StateExpr.monomial m delta gamma) (monomialState m delta gamma)
+  /-- `L-BOOTSTRAP`: the `(p, q, w)` bootstrap product whose solutions satisfy
+      the bootstrap equation (§4.52). -/
+  | bootstrap {H : List (List (List Bool))} {q w : Nat}
+      {sols : List (List Nat × List (List Nat))}
+      (hty : bootTyped H q w sols = true)
+      (hboot : sols.all (bootEquation H.length q w) = true)
+      (hcomm : naturalCommuteBool (naturalRows (bootBasis H q).length
+        (bootVectors H q w sols)) = true)
+      (hcap : MintsWithinCapacity [] (bootState H q w sols).rows.length) :
+      EvalExpr (StateExpr.bootstrap H q w sols) (bootState H q w sols)
+  /-- `L-SHEAF`: a cellular sheaf whose coboundaries compose to zero in
+      degree `i` (`δ^i δ^{i-1} = 0`, which is the pairwise even overlap of
+      the natural rows). -/
+  | sheaf {cells : List (Nat × Nat)} {incs : List (Nat × Nat × List (List Bool))}
+      {deg : Nat}
+      (hty : sheafTyped cells incs deg = true)
+      (hcomm : naturalCommuteBool (naturalRows (sheafQubits cells deg)
+        (sheafVectors cells incs deg)) = true)
+      (hcap : MintsWithinCapacity [] (sheafState cells incs deg).rows.length) :
+      EvalExpr (StateExpr.sheaf cells incs deg) (sheafState cells incs deg)
+  /-- `L-CLIFFORD-IMAGE`: the CSS image of a stabilizer code under declared block
+      Cliffords. The premises are typed blocks, the split of the image into pure-`X`
+      and pure-`Z` stabilizers, and the even overlap of the natural rows
+      (`spec/OPERATIONAL_SEMANTICS.md` section 4.55). -/
+  | cliffordImage {n b : Nat} {Ms : List (List (List Bool))} {gens : List (List Bool)}
+      (hty : cliffordTyped n b Ms gens = true)
+      (hsplit : splitBool n (cliffordImageGens n b Ms gens) = true)
+      (hcomm : naturalCommuteBool (naturalRows n (cliffordImageVectors n b Ms gens)) = true)
+      (hcap : MintsWithinCapacity [] (cliffordImageState n b Ms gens).rows.length) :
+      EvalExpr (StateExpr.cliffordImage n b Ms gens) (cliffordImageState n b Ms gens)
 
 
 /-- A displayed generator is one whose identifier names a live row. -/
@@ -706,7 +775,160 @@ def cnotSwapRow (Q : List Nat) (U : List (List Bool)) (r : Row) : Row :=
 def cnotSwapState (s : CodeState) (U : List (List Bool)) : CodeState :=
   { Q := s.Q, rows := s.rows.map (cnotSwapRow s.Q U), used := s.used }
 
-/-! ### Split-subset `hadamard` (`0 < |T| < |Q|`, issue #571)
+/-! ### `P-RELABEL` state update (`spec/OPERATIONAL_SEMANTICS.md` §2, §4.56)
+
+Admitted 2026-11-27. The relabeling `σ` is given by its pairs
+`(q, σ(q))`; it is applicable when its sources are exactly the namespace and
+neither sources nor images repeat. The namespace is transported position by
+position (`Q.map σ`), so every row vector over the child namespace is the
+parent's row vector over the parent namespace (`rowVector_relabel`,
+`Relabel.lean`); the machine transcription presents `σ(Q)` in increasing
+order, which is the same state up to `≡`. -/
+
+/-- The image of a label under `σ` (the label itself outside `σ`'s sources). -/
+def relabelLabel (σ : List (Nat × Nat)) (q : Nat) : Nat := (σ.lookup q).getD q
+
+/-- `P-RELABEL` applicability: `σ` is a bijection given without repetition,
+    whose sources are exactly the namespace. -/
+def relabel_ok (s : CodeState) (σ : List (Nat × Nat)) : Prop :=
+  (σ.map Prod.fst).Nodup ∧ (σ.map Prod.snd).Nodup ∧
+  (∀ q, q ∈ σ.map Prod.fst ↔ q ∈ s.Q)
+
+/-- A row transported along `σ`: identifier and sector unchanged, support
+    transported and re-sorted onto the display contract. -/
+def relabelRow (σ : List (Nat × Nat)) (r : Row) : Row :=
+  { id := r.id, sector := r.sector, support := sortNat (r.support.map (relabelLabel σ)) }
+
+/-- State update of `P-RELABEL`: namespace and supports transported,
+    identifiers, sectors and `used` unchanged. -/
+def relabelState (s : CodeState) (σ : List (Nat × Nat)) : CodeState :=
+  { Q := s.Q.map (relabelLabel σ), rows := s.rows.map (relabelRow σ), used := s.used }
+
+/-! ### `E-DECOUPLE` (`spec/OPERATIONAL_SEMANTICS.md` §2, §4.57)
+
+Admitted 2026-11-27, transcribed from `machine/decoupling.py`.
+The torus of periods `L` has its cells in lexicographic order; the `i`-th
+label of the sorted namespace sits at cell `i / q`, site `i % q`, and ancilla
+site `q + j` of cell `c` gets the label `max Q + 1 + c |A| + j`. The command
+is `extend(Δ; ancillas) ; cnotSwap(U_γ)` under the certificate premise. -/
+
+/-- The cells of the torus of periods `L`, in lexicographic order. -/
+def torusCells : List Nat → List (List Nat)
+  | [] => [[]]
+  | p :: ps => (List.range p).flatMap (fun c => (torusCells ps).map (fun rest => c :: rest))
+
+/-- The lexicographic index of a cell, coordinates reduced mod the periods. -/
+def torusCellIndex (L cell : List Nat) : Nat :=
+  (L.zip cell).foldl (fun idx pc => idx * pc.1 + pc.2 % pc.1) 0
+
+/-- `g - α` on the torus. -/
+def torusSub (L g α : List Nat) : List Nat :=
+  ((L.zip g).zip α).map (fun x => (x.1.2 + x.1.1 - x.2 % x.1.1) % x.1.1)
+
+/-- `g + α` on the torus. -/
+def torusAdd (L g α : List Nat) : List Nat :=
+  ((L.zip g).zip α).map (fun x => (x.1.2 + x.2) % x.1.1)
+
+/-- The first ancilla label, one past the largest label of the namespace. -/
+def decoupleBase (s : CodeState) : Nat := s.Q.foldl max 0 + 1
+
+/-- The label of site `site` of cell number `ci`. -/
+def decoupleLabel (s : CodeState) (q : Nat) (A : List Sector) (ci site : Nat) : Nat :=
+  if site < q then (sortNat s.Q).getD (ci * q + site) 0
+  else decoupleBase s + ci * A.length + (site - q)
+
+/-- The ancilla labels `Δ`, in increasing order. -/
+def decoupleDelta (s : CodeState) (L : List Nat) (A : List Sector) : List Nat :=
+  (List.range ((torusCells L).length * A.length)).map (fun i => decoupleBase s + i)
+
+/-- The ancilla rows, cell by cell: the single-qubit row of sector `A[j]` on
+    ancilla site `q + j`. -/
+def decoupleAdds (s : CodeState) (L : List Nat) (A : List Sector) :
+    List (Sector × List Nat) :=
+  (List.range (torusCells L).length).flatMap (fun ci =>
+    (List.range A.length).map (fun j =>
+      (A.getD j Sector.X, [decoupleBase s + ci * A.length + j])))
+
+/-- Symmetric difference with a list of labels, one label at a time (mod 2). -/
+def xorLabels (acc labels : List Nat) : List Nat :=
+  labels.foldl (fun cur x => xorList cur [x]) acc
+
+/-- The rows of a polynomial matrix on the torus: for row `i` and cell `g`,
+    the support `{(g - α, a) : α ∈ M[i][a]}` reduced mod 2. -/
+def decouplePolyRows (s : CodeState) (L : List Nat) (q : Nat) (A : List Sector)
+    (M : List (List (List (List Nat)))) : List (List Nat) :=
+  M.flatMap (fun row => (torusCells L).map (fun g =>
+    xorLabels [] ((List.range row.length).flatMap (fun a =>
+      (row.getD a []).map (fun α =>
+        decoupleLabel s q A (torusCellIndex L (torusSub L g α)) a)))))
+
+/-- The circuit on labels: `(true, c, t)` is a CNOT with control `c` and
+    target `t`, `(false, a, b)` a swap. `sum c t f` is the CNOTs with control
+    `(g + α, t)` and target `(g, c)`. -/
+def decouplePhysical (s : CodeState) (L : List Nat) (q : Nat) (A : List Sector)
+    (gates : List TorusGate) : List (Bool × Nat × Nat) :=
+  gates.flatMap (fun gate => match gate with
+    | TorusGate.swap a b => (torusCells L).map (fun cell =>
+        (false, decoupleLabel s q A (torusCellIndex L cell) a,
+          decoupleLabel s q A (torusCellIndex L cell) b))
+    | TorusGate.sum c t f => (torusCells L).flatMap (fun cell => f.map (fun α =>
+        (true, decoupleLabel s q A (torusCellIndex L (torusAdd L cell α)) t,
+          decoupleLabel s q A (torusCellIndex L cell) c))))
+
+/-- The image of a `Z`-support under the label-level circuit: `CNOT(c, t)`
+    maps `Z_t` to `Z_c Z_t`. -/
+def applyPhysicalZ (gs : List (Bool × Nat × Nat)) (sup : List Nat) : List Nat :=
+  gs.foldl (fun cur g =>
+    if g.1 then (if cur.contains g.2.2 then xorList cur [g.2.1] else cur)
+    else if cur.contains g.2.1 != cur.contains g.2.2 then xorList cur [g.2.1, g.2.2]
+    else cur) sup
+
+/-- The namespace after the ancilla extension, exactly as `extendState`
+    presents it. -/
+def decoupleQ (s : CodeState) (L : List Nat) (A : List Sector) : List Nat :=
+  sortNat ((s.Q ++ decoupleDelta s L A).eraseDups)
+
+/-- `U_γ` over `decoupleQ`: column `j` is the `Z`-image of qubit `j`, since
+    `C-COLUMN-CNOT` maps `Z`-rows by `Uᵀ` (and `X`-rows by `U⁻¹`). -/
+def decoupleU (s : CodeState) (L : List Nat) (q : Nat) (A : List Sector)
+    (gates : List TorusGate) : List (List Bool) :=
+  let Q' := decoupleQ s L A
+  let gs := decouplePhysical s L q A gates
+  let cols := Q'.map (fun qj => applyPhysicalZ gs [qj])
+  Q'.map (fun qi => cols.map (fun col => col.contains qi))
+
+/-- Whether an `F₂[G]` element is typed: exponent tuples of length `|L|`. -/
+def torusPolyTyped (L : List Nat) (f : List (List Nat)) : Bool :=
+  f.all (fun α => α.length == L.length)
+
+/-- The typed argument of `E-DECOUPLE`: nonempty positive periods, `q ≥ 1`,
+    gates on the `q + |A|` sites (`c ≠ t` for a SUM), and target rows with
+    `q + |A|` typed entries. -/
+def decoupleTyped (L : List Nat) (q : Nat) (A : List Sector) (gates : List TorusGate)
+    (TX TZ : List (List (List (List Nat)))) : Bool :=
+  let m := q + A.length
+  !L.isEmpty && L.all (fun p => 1 ≤ p) && 1 ≤ q &&
+  gates.all (fun gate => match gate with
+    | TorusGate.swap a b => a < m && b < m
+    | TorusGate.sum c t f => c < m && t < m && c != t && torusPolyTyped L f) &&
+  (TX ++ TZ).all (fun row => row.length == m && row.all (torusPolyTyped L))
+
+/-- The state an `E-DECOUPLE` evaluation produces: the ancilla extension
+    followed by the column map `U_γ`. -/
+def decoupleState (s : CodeState) (L : List Nat) (q : Nat) (A : List Sector)
+    (gates : List TorusGate) : CodeState :=
+  cnotSwapState (extendState s (decoupleDelta s L A) (decoupleAdds s L A))
+    (decoupleU s L q A gates)
+
+/-- One half of the certificate: in sector `σ`, the displayed rows of `t` and
+    the rows `target` span the same space over `t.Q`. -/
+def SameSectorSpan (t : CodeState) (σ : Sector) (target : List (List Nat)) : Prop :=
+  (∀ r ∈ t.rows.filter (fun r => r.sector == σ),
+    inSpanRows t.Q (target.map (fun sup => (⟨0, σ, sup⟩ : Row))) (rowVector t.Q r)) ∧
+  (∀ sup ∈ target,
+    inSpanRows t.Q (t.rows.filter (fun r => r.sector == σ)) (rowVector t.Q ⟨0, σ, sup⟩))
+
+/-! ### Split-subset `hadamard` (`0 < |T| < |Q|`)
 
 The canonical update of `spec/OPERATIONAL_SEMANTICS.md` §2 (`E-LOCAL-HADAMARD`
 card) and §4.27, transcribed from `machine/state.py` `local_hadamard`. -/
@@ -967,7 +1189,7 @@ inductive Eval : Command → CodeState → CodeState → Prop where
       s' = hadamardState s T →
       EncodingWellFormed s' →
       Eval (Command.hadamard T) s s'
-  /-- `E-LOCAL-HADAMARD`, split-subset instance (`0 < |T| < |Q|`, issue #571):
+  /-- `E-LOCAL-HADAMARD`, split-subset instance (`0 < |T| < |Q|`):
       a proper subset, the row-space splitting guard, the canonical update,
       and the checked output premises (`EncodingWellFormed`, `k' = k`, mint
       capacity) that §4.27 derives by hand. -/
@@ -1018,6 +1240,26 @@ inductive Eval : Command → CodeState → CodeState → Prop where
         (∀ q ∈ row.support, q ∈ QA) ∨ (∀ q ∈ row.support, q ∉ QA) ∨ row.id ∈ R) →
       s' = deleteAll s R →
       Eval (Command.split QA R) s s'
+  /-- `P-RELABEL` (admitted 2026-11-27): transport along a
+      bijection whose sources are the namespace. Well-formedness of the
+      child is derived (`wf_relabelState`, `Relabel.lean`), not a premise. -/
+  | relabel {σ : List (Nat × Nat)} {s s' : CodeState} :
+      relabel_ok s σ →
+      s' = relabelState s σ →
+      Eval (Command.relabel σ) s s'
+  /-- `E-DECOUPLE` (admitted 2026-11-27): the typed torus
+      argument, the torus presentation `|Q| = q |G|`, the factorization
+      `extend(Δ; ancillas) ; cnotSwap(U_γ)`, and the certificate that the
+      image spans the target display in each sector. -/
+  | decouple {L : List Nat} {q : Nat} {A : List Sector} {gates : List TorusGate}
+      {TX TZ : List (List (List (List Nat)))} {s s' : CodeState} :
+      decoupleTyped L q A gates TX TZ = true →
+      s.Q.length = q * (torusCells L).length →
+      Eval (Command.seq (Command.extend (decoupleDelta s L A) (decoupleAdds s L A))
+        (Command.cnotSwap (decoupleU s L q A gates))) s s' →
+      SameSectorSpan s' Sector.X (decouplePolyRows s L q A TX) →
+      SameSectorSpan s' Sector.Z (decouplePolyRows s L q A TZ) →
+      Eval (Command.decouple L q A gates TX TZ) s s'
 
 /-- Evaluation of a closed construction term. -/
 inductive EvalTerm : ClosedTerm → CodeState → Prop where
@@ -1196,6 +1438,66 @@ noncomputable def denoteExpr : StateExpr → Option CodeState
             some (ppScaleState s0 P BX BZ)
           else none
       | none => none
+  | StateExpr.quotient e0 perms =>
+      match denoteExpr e0 with
+      | some s0 =>
+          if EncodingWellFormed s0 ∧
+             quotientTyped s0 perms = true ∧
+             quotientFree s0 perms = true ∧
+             quotientInvariant s0 perms = true ∧
+             naturalCommuteBool (naturalRows (quotientClasses s0 perms).length
+               (quotientVectors s0 perms)) = true ∧
+             MintsWithinCapacity [] (quotientState s0 perms).rows.length then
+            some (quotientState s0 perms)
+          else none
+      | none => none
+  | StateExpr.coequalize e0 pairs =>
+      match denoteExpr e0 with
+      | some s0 =>
+          if EncodingWellFormed s0 ∧
+             coequalizeTyped s0 pairs = true ∧
+             naturalCommuteBool (naturalRows (coequalizeClasses s0 pairs).length
+               (coequalizeVectors s0 pairs)) = true ∧
+             MintsWithinCapacity [] (coequalizeState s0 pairs).rows.length then
+            some (coequalizeState s0 pairs)
+          else none
+      | none => none
+  | StateExpr.bruhat M words p =>
+      if bruhatTyped M words p = true ∧
+         naturalCommuteBool (naturalRows (bruhatQubits M words p)
+           (bruhatVectors M words p)) = true ∧
+         MintsWithinCapacity [] (bruhatState M words p).rows.length then
+        some (bruhatState M words p)
+      else none
+  | StateExpr.monomial m delta gamma =>
+      if monomialTyped m delta gamma = true ∧
+         naturalCommuteBool (naturalRows (monomialPoints m gamma).length
+           (monomialVectors m delta gamma)) = true ∧
+         MintsWithinCapacity [] (monomialState m delta gamma).rows.length then
+        some (monomialState m delta gamma)
+      else none
+  | StateExpr.bootstrap H q w sols =>
+      if bootTyped H q w sols = true ∧
+         sols.all (bootEquation H.length q w) = true ∧
+         naturalCommuteBool (naturalRows (bootBasis H q).length
+           (bootVectors H q w sols)) = true ∧
+         MintsWithinCapacity [] (bootState H q w sols).rows.length then
+        some (bootState H q w sols)
+      else none
+  | StateExpr.sheaf cells incs deg =>
+      if sheafTyped cells incs deg = true ∧
+         naturalCommuteBool (naturalRows (sheafQubits cells deg)
+           (sheafVectors cells incs deg)) = true ∧
+         MintsWithinCapacity [] (sheafState cells incs deg).rows.length then
+        some (sheafState cells incs deg)
+      else none
+  | StateExpr.cliffordImage n b Ms gens =>
+      if cliffordTyped n b Ms gens = true ∧
+         splitBool n (cliffordImageGens n b Ms gens) = true ∧
+         naturalCommuteBool (naturalRows n (cliffordImageVectors n b Ms gens)) = true ∧
+         MintsWithinCapacity [] (cliffordImageState n b Ms gens).rows.length then
+        some (cliffordImageState n b Ms gens)
+      else none
 
 
 open Classical in
@@ -1283,6 +1585,27 @@ noncomputable def denote : Command → CodeState → Option CodeState
           ∧ (∀ row ∈ s.rows,
               (∀ q ∈ row.support, q ∈ QA) ∨ (∀ q ∈ row.support, q ∉ QA) ∨ row.id ∈ R) then
         some (deleteAll s R)
+      else none
+  | Command.relabel σ, s =>
+      if relabel_ok s σ then some (relabelState s σ) else none
+  | Command.decouple L q A gates TX TZ, s =>
+      if decoupleTyped L q A gates TX TZ = true
+          ∧ s.Q.length = q * (torusCells L).length
+          ∧ extend_ok s (decoupleDelta s L A) (decoupleAdds s L A)
+          ∧ EncodingWellFormed (extendState s (decoupleDelta s L A) (decoupleAdds s L A))
+          ∧ MintsWithinCapacity s.used (decoupleAdds s L A).length
+          ∧ cnotMatrix_ok (decoupleU s L q A gates)
+              (extendState s (decoupleDelta s L A) (decoupleAdds s L A)).Q.length
+          ∧ EncodingWellFormed (cnotSwapState
+              (extendState s (decoupleDelta s L A) (decoupleAdds s L A)) (decoupleU s L q A gates))
+          ∧ SameSectorSpan (cnotSwapState
+              (extendState s (decoupleDelta s L A) (decoupleAdds s L A)) (decoupleU s L q A gates))
+              Sector.X (decouplePolyRows s L q A TX)
+          ∧ SameSectorSpan (cnotSwapState
+              (extendState s (decoupleDelta s L A) (decoupleAdds s L A)) (decoupleU s L q A gates))
+              Sector.Z (decouplePolyRows s L q A TZ) then
+        some (cnotSwapState (extendState s (decoupleDelta s L A) (decoupleAdds s L A))
+          (decoupleU s L q A gates))
       else none
 
 /-- Every derivation yields the denotation's `some` branch (spec §1a). -/
@@ -1417,6 +1740,48 @@ theorem eval_denoteExpr {e : StateExpr} {s : CodeState}
       · rfl
       · rename_i hNot
         exact absurd ⟨h0, hty, hcomm, hcap⟩ hNot
+  | quotient h0 hty hfree hinv hcomm hcap _ ih0 =>
+      simp only [denoteExpr, ih0]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨h0, hty, hfree, hinv, hcomm, hcap⟩ hNot
+  | coequalize h0 hty hcomm hcap _ ih0 =>
+      simp only [denoteExpr, ih0]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨h0, hty, hcomm, hcap⟩ hNot
+  | bruhat hty hcomm hcap =>
+      simp only [denoteExpr]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨hty, hcomm, hcap⟩ hNot
+  | monomial hty hcomm hcap =>
+      simp only [denoteExpr]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨hty, hcomm, hcap⟩ hNot
+  | bootstrap hty hboot hcomm hcap =>
+      simp only [denoteExpr]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨hty, hboot, hcomm, hcap⟩ hNot
+  | sheaf hty hcomm hcap =>
+      simp only [denoteExpr]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨hty, hcomm, hcap⟩ hNot
+  | cliffordImage hty hsplit hcomm hcap =>
+      simp only [denoteExpr]
+      split
+      · rfl
+      · rename_i hNot
+        exact absurd ⟨hty, hsplit, hcomm, hcap⟩ hNot
 
 
 /-- The denotation's `some` branch has a derivation (spec §1a). -/
@@ -1696,6 +2061,79 @@ theorem denoteExpr_some_eval : ∀ (e : StateExpr) (s : CodeState),
           cases hEq
           exact EvalExpr.ppScale hw0 hty hcomm hcap (ih0 s0 h0)
         · exact absurd hEq (by simp)
+  | quotient e0 perms ih0 =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      cases h0 : denoteExpr e0
+      · simp only [h0] at hEq
+        exact absurd hEq (by simp)
+      · rename_i s0
+        simp only [h0] at hEq
+        split at hEq
+        · rename_i hP
+          obtain ⟨hw0, hty, hfree, hinv, hcomm, hcap⟩ := hP
+          cases hEq
+          exact EvalExpr.quotient hw0 hty hfree hinv hcomm hcap (ih0 s0 h0)
+        · exact absurd hEq (by simp)
+  | coequalize e0 pairs ih0 =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      cases h0 : denoteExpr e0
+      · simp only [h0] at hEq
+        exact absurd hEq (by simp)
+      · rename_i s0
+        simp only [h0] at hEq
+        split at hEq
+        · rename_i hP
+          obtain ⟨hw0, hty, hcomm, hcap⟩ := hP
+          cases hEq
+          exact EvalExpr.coequalize hw0 hty hcomm hcap (ih0 s0 h0)
+        · exact absurd hEq (by simp)
+  | bruhat M words p =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      split at hEq
+      · rename_i hP
+        obtain ⟨hty, hcomm, hcap⟩ := hP
+        cases hEq
+        exact EvalExpr.bruhat hty hcomm hcap
+      · exact absurd hEq (by simp)
+  | monomial m delta gamma =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      split at hEq
+      · rename_i hP
+        obtain ⟨hty, hcomm, hcap⟩ := hP
+        cases hEq
+        exact EvalExpr.monomial hty hcomm hcap
+      · exact absurd hEq (by simp)
+  | bootstrap H q w sols =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      split at hEq
+      · rename_i hP
+        obtain ⟨hty, hboot, hcomm, hcap⟩ := hP
+        cases hEq
+        exact EvalExpr.bootstrap hty hboot hcomm hcap
+      · exact absurd hEq (by simp)
+  | sheaf cells incs deg =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      split at hEq
+      · rename_i hP
+        obtain ⟨hty, hcomm, hcap⟩ := hP
+        cases hEq
+        exact EvalExpr.sheaf hty hcomm hcap
+      · exact absurd hEq (by simp)
+  | cliffordImage n b Ms gens =>
+      intro s hEq
+      simp only [denoteExpr] at hEq
+      split at hEq
+      · rename_i hP
+        obtain ⟨hty, hsplit, hcomm, hcap⟩ := hP
+        cases hEq
+        exact EvalExpr.cliffordImage hty hsplit hcomm hcap
+      · exact absurd hEq (by simp)
 
 
 /-- The derived denotation is adequate for the expression relation. -/
@@ -1785,6 +2223,26 @@ theorem eval_denote {m : Command} {s s' : CodeState}
       · rw [hs']
       · rename_i hNot
         exact absurd (⟨hQAnd, hQA, hRnd, hRdisp, hcut⟩) hNot
+  | relabel hok hs' =>
+      simp only [denote]
+      split
+      · rw [hs']
+      · rename_i hNot
+        exact absurd hok hNot
+  | decouple hty hlen hinner hX hZ _ =>
+      cases hinner with
+      | seq h1 h2 =>
+          cases h1 with
+          | extend hok hs1 hwf1 hcap =>
+              cases h2 with
+              | cnotSwap hok2 hs2 hwf2 =>
+                  subst hs1
+                  subst hs2
+                  simp only [denote]
+                  split
+                  · rfl
+                  · rename_i hNot
+                    exact absurd ⟨hty, hlen, hok, hwf1, hcap, hok2, hwf2, hX, hZ⟩ hNot
 
 /-- The denotation's `some` branch has a derivation (spec §1a). -/
 theorem denote_some_eval : ∀ (m : Command) (s s' : CodeState),
@@ -1900,6 +2358,24 @@ theorem denote_some_eval : ∀ (m : Command) (s s' : CodeState),
         cases hEq
         exact Eval.split hQAnd hQA hRnd hRdisp hcut rfl
       · exact absurd hEq (by simp)
+  | relabel σ =>
+      intro s s' hEq
+      simp only [denote] at hEq
+      split at hEq
+      · rename_i hok
+        cases hEq
+        exact Eval.relabel hok rfl
+      · exact absurd hEq (by simp)
+  | decouple L q A gates TX TZ =>
+      intro s s' hEq
+      simp only [denote] at hEq
+      split at hEq
+      · rename_i hPre
+        obtain ⟨hty, hlen, hok, hwf1, hcap, hok2, hwf2, hX, hZ⟩ := hPre
+        cases hEq
+        exact Eval.decouple hty hlen
+          (Eval.seq (Eval.extend hok rfl hwf1 hcap) (Eval.cnotSwap hok2 rfl hwf2)) hX hZ
+      · exact absurd hEq (by simp)
 
 /-- The derived denotation is adequate for the command relation:
     `⟦m⟧(S) = some S'` iff `Eval(m, S, S')` (spec §1a). -/
@@ -1960,6 +2436,12 @@ theorem eval_unique {m : Command} {s s1 s2 : CodeState}
   | split _ _ _ _ _ heq1 =>
       cases h2 with
       | split _ _ _ _ _ heq2 => rw [heq1, heq2]
+  | relabel _ heq1 =>
+      cases h2 with
+      | relabel _ heq2 => rw [heq1, heq2]
+  | decouple _ _ _ _ _ ih =>
+      cases h2 with
+      | decouple _ _ h2inner _ _ => exact ih h2inner
 
 /-- Sequencing associates in the derived denotation (spec §1a;
     `OBL-SEQUENCE-ASSOCIATIVITY` WP4 slice). -/
@@ -2375,7 +2857,7 @@ theorem not_eval_hadamard_subset (s' : CodeState) :
   | hadamardSplit _ hguard _ _ _ _ =>
       exact absurd hguard (by decide)
 
-/-- A split-subset example (issue #571): the Z display `{0,1,3,4}`, `{1,2}`,
+/-- A split-subset example: the Z display `{0,1,3,4}`, `{1,2}`,
     `{3,4}`, `{4,5}` splits along `T = {0,1,2}`. -/
 def splitExampleState : CodeState :=
   { Q := [0, 1, 2, 3, 4, 5]
@@ -2689,5 +3171,10 @@ theorem eval_used_within_capacity {m : Command} {s s' : CodeState}
   | split _ _ _ _ _ heq =>
       rw [heq, deleteAll_used]
       exact hs
+  | relabel _ heq =>
+      rw [heq]
+      intro id hid
+      exact hs id hid
+  | decouple _ _ _ _ _ ih => exact ih hs
 
 end CodeCalculus

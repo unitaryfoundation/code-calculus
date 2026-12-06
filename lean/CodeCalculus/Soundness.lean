@@ -429,7 +429,7 @@ theorem eval_hadamard_eq {T : List Nat} {s t : CodeState}
   | hadamard _ hst _ => exact hst
   | hadamardSplit hsub _ _ _ _ _ => exact absurd hg (not_perm_or_nil_of_properSubset hsub)
 
-/-- The split-subset instance (`0 < |T| < |Q|`, issue #571). -/
+/-- The split-subset instance (`0 < |T| < |Q|`). -/
 theorem eval_hadamardSplit_eq {T : List Nat} {s t : CodeState}
     (h : Eval (Command.hadamard T) s t) (hsplit : ProperSubset T s.Q) :
     t = splitHadamardState s T := by
@@ -465,6 +465,22 @@ theorem eval_split_eq {QA R : List Nat} {s t : CodeState}
     (h : Eval (Command.split QA R) s t) : t = deleteAll s R := by
   cases h with
   | split _ _ _ _ _ hs' => exact hs'
+theorem eval_relabel_eq {sig : List (Nat × Nat)} {s t : CodeState}
+    (h : Eval (Command.relabel sig) s t) : t = relabelState s sig := by
+  cases h with
+  | relabel _ hs' => exact hs'
+theorem eval_decouple_eq {L : List Nat} {q : Nat} {A : List Sector} {gates : List TorusGate}
+    {TX TZ : List (List (List (List Nat)))} {s t : CodeState}
+    (h : Eval (Command.decouple L q A gates TX TZ) s t) : t = decoupleState s L q A gates := by
+  cases h with
+  | decouple _ _ hin _ _ =>
+      cases hin with
+      | seq h1 h2 =>
+          cases h1 with
+          | extend _ hs1 _ _ =>
+              subst hs1
+              cases h2 with
+              | cnotSwap _ hs2 _ => exact hs2
 
 /-- Agreement of `peelSupport` with `graftSupport` on every surviving row of a
     valid `E-PEEL` evaluation (`spec/JUDGMENT_LAYER.md` §4): because `Eval.peel`
@@ -849,7 +865,7 @@ inductive Derives (dMeasure : Field → CodeState → Nat) (cs : List CodeState)
       (hstep : Eval (Command.rebase sector matrix) s t) (hsurvives : σ ≠ sector)
       (h : Derives dMeasure cs (Ann.gen i r σ S)) :
       Derives dMeasure cs (Ann.gen (i + 1) r σ S)
-  -- (`E-LOCAL-HADAMARD`, split-subset instance `0 < |T| < |Q|`, issue #571):
+  -- (`E-LOCAL-HADAMARD`, split-subset instance `0 < |T| < |Q|`):
   -- every row of the canonical update is sourced, as the rebase's minted rows
   -- are; pure rows keep their identifier and support (§4.27).
   | genHadamardSplit (i : Nat) (T : List Nat) (s t : CodeState) (row : Row)
@@ -884,6 +900,23 @@ inductive Derives (dMeasure : Field → CodeState → Nat) (cs : List CodeState)
       (hstep : Eval (Command.split QA R) s t) (hsurvives : r ∉ R)
       (h : Derives dMeasure cs (Ann.gen i r σ S)) :
       Derives dMeasure cs (Ann.gen (i + 1) r σ S)
+  -- (`P-RELABEL`, admitted 2026-11-27): every displayed row keeps its
+  -- identifier and sector while its support is transported along `sig`.
+  | genRelabel (i r : Nat) (σ : Sector) (S : List Nat) (sig : List (Nat × Nat))
+      (s t : CodeState)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.relabel sig) s t)
+      (h : Derives dMeasure cs (Ann.gen i r σ S)) :
+      Derives dMeasure cs (Ann.gen (i + 1) r σ (sortNat (S.map (relabelLabel sig))))
+  -- (`E-DECOUPLE`, admitted 2026-11-27): the rows of the output, carried rows
+  -- under `U_γ` and minted ancilla rows alike, are sourced by the step.
+  | genDecouple (i : Nat) (L : List Nat) (q : Nat) (A : List Sector)
+      (gates : List TorusGate) (TX TZ : List (List (List (List Nat))))
+      (s t : CodeState) (row : Row)
+      (hi : cs[i]? = some s) (hj : cs[i + 1]? = some t)
+      (hstep : Eval (Command.decouple L q A gates TX TZ) s t)
+      (hrow : row ∈ (decoupleState s L q A gates).rows) :
+      Derives dMeasure cs (Ann.gen (i + 1) row.id row.sector row.support)
 
 /-- Satisfaction `(S, m, S') ⊨ R` of §4.11, on the chain a closed command
     unfolds through: the chain evaluates and the annotation holds of it. A
@@ -1234,6 +1267,17 @@ theorem judgment_soundness (dMeasure : Field → CodeState → Nat)
       refine ⟨t, hj, ?_⟩
       rw [eval_split_eq hstep]
       exact (mem_deleteAll_rows R s _).mpr ⟨hs ▸ hmem, hsurvives⟩
+  | genRelabel i r σ S sig s t hi hj hstep _ ih =>
+      obtain ⟨s0, hs0, hmem⟩ := ih
+      have hs : s0 = s := Option.some.inj (hs0.symm.trans hi)
+      refine ⟨t, hj, ?_⟩
+      rw [eval_relabel_eq hstep]
+      exact List.mem_map.mpr
+        ⟨{ id := r, sector := σ, support := S }, hs ▸ hmem, rfl⟩
+  | genDecouple i L q A gates TX TZ s t row hi hj hstep hrow =>
+      refine ⟨t, hj, ?_⟩
+      rw [eval_decouple_eq hstep]
+      exact hrow
 
 /-! ## Deriving the context from the input state -/
 

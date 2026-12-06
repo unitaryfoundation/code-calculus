@@ -3,17 +3,17 @@ import CodeCalculus.ExpandedSoundness
 namespace CodeCalculus
 
 /-!
-# `C-COLUMN-CNOT` mechanization (`spec/OPERATIONAL_SEMANTICS.md` §4.42; issue #657)
+# `C-COLUMN-CNOT` mechanization (`spec/OPERATIONAL_SEMANTICS.md` §4.42)
 
 Mechanizes structural properties, positive and refusal instances, skip/sequencing
 laws, and a worked `TermModels` soundness derivation for `Command.cnotSwap`
 (`C-COLUMN-CNOT`). All theorems are choice-free (`propext`, `Quot.sound` only).
 
-Note: `Eval.cnotSwap` carries `EncodingWellFormed s'` as a premise (matching
-the non-rebase Gate 6 transitions), so `wf_of_eval_all` and `instCnotSwapWF`
-restate that premise and `eval_cnotSwap_k` relies on it; preservation of I1–I5
-under an invertible column map `U` is hand-derived in §4.42 and not mechanized
-here.
+Note: `Eval.cnotSwap` carries `EncodingWellFormed s'` as a premise, which
+`wf_of_eval_all` and `instCnotSwapWF` restate. The premise is derived from
+the parent's well-formedness and the invertibility of `U` by
+`wf_cnotSwapState` (`CnotWellFormedness.lean`), and
+`eval_cnotSwap_k` uses that derivation and not the premise.
 -/
 
 theorem cnotSwapState_Q (s : CodeState) (U : List (List Bool)) :

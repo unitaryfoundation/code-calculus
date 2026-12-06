@@ -420,6 +420,12 @@ theorem Derives.weaken {dMeasure : Field → CodeState → Nat} {cs : List CodeS
   | genSplit i r σ S QA R s t hi hj hstep hsurvives _ ih =>
       exact Derives.genSplit i r σ S QA R s t (getElem?_append_of_some hi)
         (getElem?_append_of_some hj) hstep hsurvives ih
+  | genRelabel i r σ S sig s t hi hj hstep _ ih =>
+      exact Derives.genRelabel i r σ S sig s t (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep ih
+  | genDecouple i L q A gates TX TZ s t row hi hj hstep hrow =>
+      exact Derives.genDecouple i L q A gates TX TZ s t row (getElem?_append_of_some hi)
+        (getElem?_append_of_some hj) hstep hrow
 
 /-- A sentence is a generator-referencing claim. -/
 def Ann.isGen : Ann → Bool
@@ -723,6 +729,19 @@ theorem Derives.shift_cond {dMeasure : Field → CodeState → Nat} (cs : List C
       rw [Nat.add_right_comm i 1 cs.length]
       exact Derives.genSplit (i + cs.length) r σ S QA R s t (getElem?_shift_of_some hi)
         (getElem?_shift_succ_of_some hj) hstep hsurvives ih
+  | genRelabel i r σ S sig s t hi hj hstep _ ih =>
+      intro hsrc
+      have ih := ih (fun _ => hsrc rfl)
+      simp only [Ann.shift] at ih ⊢
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact Derives.genRelabel (i + cs.length) r σ S sig s t (getElem?_shift_of_some hi)
+        (getElem?_shift_succ_of_some hj) hstep ih
+  | genDecouple i L q A gates TX TZ s t row hi hj hstep hrow =>
+      intro _
+      simp only [Ann.shift]
+      rw [Nat.add_right_comm i 1 cs.length]
+      exact Derives.genDecouple (i + cs.length) L q A gates TX TZ s t row
+        (getElem?_shift_of_some hi) (getElem?_shift_succ_of_some hj) hstep hrow
 
 /-- Positive half, second segment: a derivation of a sentence that is not a
     generator-referencing claim over a chain is a derivation over any chain
@@ -1050,6 +1069,8 @@ theorem eqInvariant_of_derives {dMeasure : Field → CodeState → Nat} {cs : Li
   | genRebaseMint _ _ _ _ _ _ _ _ _ _ => trivial
   | genCnotSwap _ _ _ _ _ _ _ _ _ _ _ _ => trivial
   | genSplit _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial
+  | genRelabel _ _ _ _ _ _ _ _ _ _ _ _ => trivial
+  | genDecouple _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial
 
 /-- In a chain with no identity step, no equality between distance atoms at
     two positions is derivable, for any choice of the measure: instantiation

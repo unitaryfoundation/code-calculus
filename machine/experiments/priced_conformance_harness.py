@@ -2,7 +2,7 @@
 
 This harness is the instrument. It generates small random
 CSS states, applies every admitted transition, measures the exact per-sector
-distances with the external oracle in ``issue21_challenge_replay.py``, and
+distances with the external oracle in ``pinned_challenge_replay.py``, and
 asserts that every interval emitted by ``machine.priced_calculus`` contains
 the corresponding exact distance.
 
@@ -45,7 +45,8 @@ for path in (MACHINE, ROOT, HERE):
         sys.path.insert(0, path)
 
 from machine import priced_calculus as pc
-from issue21_challenge_replay import exact_distances
+from machine.sequence import apply_operation, run_sequence
+from pinned_challenge_replay import exact_distances
 
 SECTORS = ("X", "Z")
 
@@ -55,7 +56,26 @@ SECTORS = ("X", "Z")
 # that operation.  The suite fails if an admitted operation is never
 # transited or never transited with a nonzero lower endpoint.
 ADMITTED_OPERATIONS = ("C-ADD-CHECK", "C-DELETE-CHECK", "C-DIRECT-SUM",
-                       "C-SKIP", "E-GRAFT", "E-PEEL", "E-SPLIT")
+                       "C-SKIP", "E-GRAFT", "E-PEEL", "E-SPLIT",
+                       "C-COLUMN-CNOT", "E-PUNCTURE", "E-EXTEND",
+                       "E-LOCAL-HADAMARD", "P-REBASE", "P-RELABEL",
+                       "E-DECOUPLE", "E-GLUE", "C-SEQUENCE")
+
+# Rule branches that a trivial input cannot falsify.  Counting an operation as
+# transited is not enough for these: each must also be transited, with a
+# nonzero lower endpoint, on an input that reaches the branch (a non-identity
+# matrix or permutation, a seam, a nonempty circuit, a supplied price).
+REQUIRED_VARIANTS = (
+    "P-REBASE/non-identity", "P-RELABEL/permutation",
+    "E-LOCAL-HADAMARD/global", "E-LOCAL-HADAMARD/split",
+    "E-EXTEND/carry", "E-EXTEND/new-qubits", "E-EXTEND/loss-priced",
+    "E-PUNCTURE/priced", "E-GLUE/seams", "E-DECOUPLE/circuit",
+) + tuple(
+    # Glues where only one factor attains the minimum, so that reading the
+    # other factor's lower endpoint alone would be unsound.
+    "E-GLUE/min-%s-from-%s" % (cell, side)
+    for cell in ("d", "X", "Z") for side in ("left", "right")
+)
 
 DEFAULT_CASES = 200
 DEFAULT_SEED = 20261021
@@ -74,6 +94,21 @@ def _all_vectors(n_labels):
         bit = 1 << label
         result = result + [(mask | bit, weight + 1) for mask, weight in result]
     return result
+
+
+
+def _random_invertible_matrix(rng, n):
+    """Generate a random n x n invertible matrix over F_2."""
+    from machine.css_preserving_cnot_swap import validate_u
+    for _ in range(1000):
+        M = [[rng.randint(0, 1) for _ in range(n)] for _ in range(n)]
+        try:
+            validate_u(M, n)
+        except ValueError:
+            continue
+        return M
+    # fallback identity
+    return [[1 if i == j else 0 for j in range(n)] for i in range(n)]
 
 
 def random_state(rng, q_labels, id_prefixes=("a", "b")):
@@ -224,13 +259,11 @@ def _init_ledger(state, lower=0, lower_seed=None, upper_slack=0):
             sector[side] = pc.Interval(
                 max(sector_lowers[side], 0), ex[side] + upper_slack)
     ledger = pc.DistanceLedger(full, sector, witnesses=None, conditions=[])
-    # carry challenge-style witnesses if present
+    # One minimum-weight witness per sector, so witness transport is exercised.
     for side in SECTORS:
         if ex[side] is not None:
-            support = None
-            # find a minimum-weight witness by brute force
-            # (reuse exact_distances logic: enumerate subsets)
-            pass
+            support, _ = min(_logical_weights(state, side), key=lambda e: e[1])
+            ledger.record_witness(state, side, support)
     return ledger, ex
 
 
@@ -395,6 +428,219 @@ def _all_minimum_classes_absorbed(state, added_mask, side, base_distance):
         if not pc.in_span(mask ^ added_mask, same):
             return False
     return True
+
+
+def _transport_violations(desc, ledger, op, parent, child, hypothesis):
+    """The violations of one transport of ``ledger`` along ``op``."""
+    exact = exact_distances(child)
+    try:
+        out = ledger.propagate(op, child, hypothesis=hypothesis,
+                               observations={}, parent_state=parent)
+    except (pc.NoDerivation, pc.Malformed) as exc:
+        return [{"operation": desc, "state_n": len(child.Q),
+                 "reasons": ["transport refused: %s" % exc]}]
+    ok, reasons = _check_ledger(out, exact)
+    decided, decide_reasons = _check_decide(out, exact["d"])
+    if ok and decided:
+        return []
+    return [{"operation": desc, "state_n": len(child.Q),
+             "reasons": reasons + decide_reasons}]
+
+
+def _relabel_witness_violations(ledger, mapping, parent, child):
+    """Relabeling is an isomorphism, so every witness must arrive along it."""
+    out = ledger.propagate({"op": "P-RELABEL", "mapping": mapping}, child,
+                           parent_state=parent)
+    reasons = []
+    for side in SECTORS:
+        expected = sorted(sorted(mapping[q] for q in w["support"])
+                          for w in ledger.witnesses[side])
+        carried = sorted(sorted(w["support"]) for w in out.witnesses[side])
+        if carried != expected:
+            reasons.append("%s witnesses %s, expected %s" % (side, carried, expected))
+    if not reasons:
+        return []
+    return [{"operation": "P-RELABEL witnesses", "state_n": len(child.Q),
+             "reasons": reasons}]
+
+
+def _attempt(build):
+    """The state ``build()`` gives, or None where the command does not apply."""
+    try:
+        return build()
+    except pc.NoDerivation:
+        return None
+
+
+def _puncture_prices(state, qubit):
+    """The true hole-price hypothesis of section 4.29 from the oracle."""
+    middle = state
+    for row in state.rows:
+        if qubit in row.support:
+            middle = middle.delete_check(row.id)
+    price = {"evidence": "harness oracle"}
+    for side in SECTORS:
+        avoid = {s for s, _ in _logical_weights(state, side) if qubit not in s}
+        hole = {s for s, _ in _logical_weights(middle, side)
+                if qubit not in s} - avoid
+        for name, found in (("w_avoid", avoid), ("w_hole", hole)):
+            price["%s_%s" % (name, side)] = min(map(len, found)) if found else "inf"
+    return price
+
+
+def _gate6_transits(rng, state, ledger, exact, lower_seed, upper_slack,
+                    hyp_counts, transit):
+    """Transit E-PUNCTURE, E-EXTEND, E-LOCAL-HADAMARD, P-REBASE, P-RELABEL."""
+    if not state.Q:
+        return []
+
+    # E-PUNCTURE, unpriced and with the true minima.
+    qubit = rng.choice(list(state.Q))
+    child = state.puncture(qubit)
+    op = {"op": "E-PUNCTURE", "qubit": qubit}
+    transit(("E-PUNCTURE",), "E-PUNCTURE q=%s" % qubit, ledger, op, state, child)
+    price = _puncture_prices(state, qubit)
+    hyp_counts["puncture_price"] = hyp_counts.get("puncture_price", 0) + 1
+    transit(("E-PUNCTURE", "E-PUNCTURE/priced"), "E-PUNCTURE priced q=%s" % qubit,
+            ledger, op, state, child, {"puncture_price": price})
+
+    # E-EXTEND: added rows over the old namespace (lower endpoints carry), and
+    # new qubits with added rows, unpriced and with the true distance loss.
+    for new_count in (0, rng.randint(1, 2)):
+        start = max(state.Q) + 1
+        delta = list(range(start, start + new_count))
+        labels = list(state.Q) + delta
+        additions, child = [], None
+        for _ in range(24):
+            support = sorted(rng.sample(labels, rng.randint(1, len(labels))))
+            record = (rng.choice(SECTORS), tuple(support))
+            grown = _attempt(lambda: state.extend_code(delta, additions + [record]))
+            if grown is not None:
+                additions.append(record)
+                child = grown
+            if len(additions) == 2:
+                break
+        if child is None:
+            continue
+        op = {"op": "E-EXTEND", "new_qubits": delta, "additions": additions}
+        variant = "E-EXTEND/new-qubits" if delta else "E-EXTEND/carry"
+        desc = "%s %s" % (variant.replace("/", " "), additions)
+        transit(("E-EXTEND", variant), desc, ledger, op, state, child)
+        if not delta:
+            continue
+        after = exact_distances(child)
+        loss = {"evidence": "harness oracle"}
+        for side in SECTORS:
+            if exact[side] is not None:
+                loss["loss_" + side] = (0 if after[side] is None
+                                        else max(0, exact[side] - after[side]))
+        if len(loss) > 1:
+            hyp_counts["extend_distance_loss"] = hyp_counts.get(
+                "extend_distance_loss", 0) + 1
+            transit(("E-EXTEND", "E-EXTEND/loss-priced"), desc + " priced",
+                    ledger, op, state, child, {"extend_distance_loss": loss})
+
+    # E-LOCAL-HADAMARD at T = Q.
+    transit(("E-LOCAL-HADAMARD", "E-LOCAL-HADAMARD/global"),
+            "E-LOCAL-HADAMARD global", ledger,
+            {"op": "E-LOCAL-HADAMARD", "qubits": list(state.Q)}, state,
+            state.hadamard_sector_swap())
+
+    # E-LOCAL-HADAMARD on a proper subset: a direct sum splits along either
+    # summand.  Rebasing the sum makes some displayed rows cross the cut.
+    offset = max(state.Q) + 1
+    small = random_state(rng, list(range(rng.randint(2, 4))), id_prefixes=("c", "d"))
+    other = pc.CodeState(
+        tuple(q + offset for q in small.Q),
+        tuple(pc.Row(r.id, r.sector, tuple(q + offset for q in r.support))
+              for r in small.rows), small.used)
+    other_ledger, _ = _init_ledger(other, lower_seed=lower_seed,
+                                   upper_slack=upper_slack)
+    whole = pc.CodeState.direct_sum(state, other)
+    sector = rng.choice(SECTORS)
+    size = len(whole.sector_rows(sector))
+    if size:
+        whole = whole.rebase(sector, _random_invertible_matrix(rng, size))
+    subset = sorted(rng.choice((state.Q, other.Q)))
+    child = whole.local_hadamard(set(subset))
+    transit(("E-LOCAL-HADAMARD", "E-LOCAL-HADAMARD/split"),
+            "E-LOCAL-HADAMARD split T=%s" % subset,
+            pc.DistanceLedger.direct_sum(ledger, other_ledger),
+            {"op": "E-LOCAL-HADAMARD", "qubits": subset}, whole, child)
+
+    # P-REBASE by a random invertible matrix.
+    for sector in SECTORS:
+        size = len(state.sector_rows(sector))
+        if not size:
+            continue
+        matrix = _random_invertible_matrix(rng, size)
+        identity = [[int(i == j) for j in range(size)] for i in range(size)]
+        keys = ("P-REBASE",)
+        if matrix != identity:
+            keys += ("P-REBASE/non-identity",)
+        transit(keys, "P-REBASE %s" % sector, ledger,
+                {"op": "P-REBASE", "sector": sector, "matrix": matrix},
+                state, state.rebase(sector, matrix))
+
+    # P-RELABEL by a random injection into a larger label set.
+    images = rng.sample(range(len(state.Q) + 3), len(state.Q))
+    mapping = dict(zip(state.Q, images))
+    keys = ("P-RELABEL",)
+    if any(q != image for q, image in mapping.items()):
+        keys += ("P-RELABEL/permutation",)
+    op = {"op": "P-RELABEL", "mapping": mapping}
+    child = state.relabel(mapping)
+    transit(keys, "P-RELABEL %s" % mapping, ledger, op, state, child)
+    return _relabel_witness_violations(ledger, mapping, state, child)
+
+
+def _sequence_case(rng, state, lower_seed, coverage):
+    """C-SEQUENCE through the consumer's own runner, from a sourced ledger.
+
+    Needs a parent on labels ``0..n-1`` with a logical qubit, so that the
+    challenge-shaped document the runner reads has a witness in each sector.
+    """
+    if state.Q != tuple(range(len(state.Q))) or state.k() == 0:
+        return []
+    exact = exact_distances(state)
+    document = {"n": len(state.Q), "k": state.k(), "distance": {},
+                "checks": {side: [list(r.support) for r in state.sector_rows(side)]
+                           for side in SECTORS}}
+    bounds = {}
+    for side in SECTORS:
+        support, weight = min(_logical_weights(state, side), key=lambda e: e[1])
+        document["distance"][side] = {"value": weight, "witness": list(support)}
+        bounds[side] = {"value": _seed_lower(exact[side], lower_seed),
+                        "source": "harness oracle"}
+    # from_challenge mints its own identifiers: build the steps against it.
+    current = pc.CodeState.from_challenge(document)
+    operations = []
+    for _ in range(12):
+        if rng.random() < 0.5 and current.rows:
+            op = {"op": "C-DELETE-CHECK", "row_id": rng.choice(current.rows).id}
+        else:
+            support = sorted(rng.sample(list(current.Q),
+                                        rng.randint(1, len(current.Q))))
+            op = {"op": "C-ADD-CHECK", "sector": rng.choice(SECTORS),
+                  "support": support}
+        step = _attempt(lambda: apply_operation(current, op))
+        if step is not None:
+            current = step
+            operations.append(op)
+        if len(operations) == 3:
+            break
+    if len(operations) < 2:
+        return []
+    start = pc.DistanceLedger.from_challenge(
+        pc.CodeState.from_challenge(document), document, bounds)
+    _note_input(coverage, "C-SEQUENCE", start)
+    desc = "C-SEQUENCE %s" % [op["op"] for op in operations]
+    child, out, _trace = run_sequence(document, operations, lower_bounds=bounds)
+    after = exact_distances(child)
+    ok, reasons = _check_ledger(out, after)
+    if ok:
+        return []
+    return [{"operation": desc, "state_n": len(child.Q), "reasons": reasons}]
 
 
 def run_case(rng, state, operations_log, hyp_counts=None, lower_seed=0,
@@ -780,6 +1026,53 @@ def run_case(rng, state, operations_log, hyp_counts=None, lower_seed=0,
                     record_violation(desc + " (priced)", new_state, None, new_exact,
                                      ["true block intervals refused: %s" % exc])
 
+    # 3d. C-COLUMN-CNOT: apply a random invertible column map.
+    n = len(current_state.Q)
+    if 1 <= n <= 6:
+        U = _random_invertible_matrix(rng, n)
+        try:
+            new_state = current_state.cnotSwap(U)
+        except (pc.NoDerivation, pc.Malformed, ValueError):
+            new_state = None
+        if new_state is not None:
+            desc = "C-COLUMN-CNOT"
+            _inv_ok, _inv_reasons = _check_state_invariants(
+                current_state, new_state, desc)
+            if not _inv_ok:
+                record_violation(desc, new_state, None, None, _inv_reasons)
+            else:
+                op = {"op": "C-COLUMN-CNOT", "U": U}
+                new_exact = exact_distances(new_state)
+                _note_input(coverage, "C-COLUMN-CNOT", current_ledger)
+                new_ledger = current_ledger.propagate(
+                    op, new_state, hypothesis=_merge_hyp({}),
+                    observations={}, parent_state=current_state)
+                ok, reasons = _check_ledger(new_ledger, new_exact)
+                _dok, _dre = _check_decide(new_ledger, new_exact["d"])
+                if not _dok:
+                    ok = False
+                    reasons = reasons + _dre
+                if not ok:
+                    record_violation(desc, new_state, new_ledger, new_exact, reasons)
+
+    # 3e. The Gate 6 commands, P-RELABEL, and C-SEQUENCE on random inputs.
+    def transit(keys, desc, ledger, op, parent, child, hyp=None):
+        """Propagate ``op`` and check the child ledger against the oracle.
+        A refusal of a derivable step with true inputs is a violation."""
+        for key in keys:
+            _note_input(coverage, key, ledger)
+        ok_state, why = _check_state_invariants(parent, child, desc)
+        if not ok_state:
+            record_violation(desc, child, None, None, why)
+            return
+        violations.extend(_transport_violations(
+            desc, ledger, op, parent, child, _merge_hyp(hyp or {})))
+
+    violations.extend(_gate6_transits(
+        rng, current_state, current_ledger, current_exact,
+        lower_seed, upper_slack, hyp_counts, transit))
+    violations.extend(_sequence_case(rng, current_state, lower_seed, coverage))
+
     # 4. C-DIRECT-SUM: combine with a second disjoint state
     try:
         small_other = random_state(rng, list(range(rng.randint(2, 5))), id_prefixes=("c", "d"))
@@ -878,6 +1171,131 @@ def seeded_stack_extinction_case(rng, hyp_counts, coverage=None):
     return violations
 
 
+
+def _state_from_toric(code):
+    xs, zs = code.display()
+    n = code.n()
+    def sup(m):
+        return [i for i in range(n) if (m >> i) & 1]
+    from machine.state import CodeState
+    from machine.gf2 import rank
+    return CodeState.from_challenge({
+        "n": n,
+        "checks": {"X": [sup(m) for m in xs], "Z": [sup(m) for m in zs]},
+        "k": n - rank(xs) - rank(zs),
+    })
+
+
+def _four_two_two(id_prefixes=("a", "b")):
+    """The [[4,2,2]] code: one weight-four check in each sector."""
+    rows = tuple(pc.Row("%s1" % prefix, sector, (0, 1, 2, 3))
+                 for prefix, sector in zip(id_prefixes, SECTORS))
+    state = pc.CodeState((0, 1, 2, 3), rows, frozenset(r.id for r in rows))
+    state.validate()
+    return state
+
+
+def _shifted(small, offset):
+    return pc.CodeState(
+        tuple(q + offset for q in small.Q),
+        tuple(pc.Row(r.id, r.sector, tuple(q + offset for q in r.support))
+              for r in small.rows), small.used)
+
+
+def seeded_glue_case(rng, hyp_counts, coverage=None, upper_slack=0,
+                     instances=36, attempts=6000):
+    """E-GLUE with seam checks.  The certificate is a trusted hypothesis, so
+    only gluings where it is true (the oracle's d_Z is the factor minimum)
+    are transited.
+
+    Both factors are seeded at their exact distances.  Two instances in three
+    pair a [[4,2,2]] code (distance 2), on the left or on the right, with a
+    random factor, so that the factors' lower endpoints differ and the
+    transported minimum can be told apart from either factor's own value."""
+    violations = []
+    found = 0
+    cert = {"move_word_A": "U", "move_word_B": "U", "evidence": "harness oracle"}
+    for _ in range(attempts):
+        if found == instances:
+            break
+        shape = ("random", "heavy-left", "heavy-right")[found % 3]
+        if shape == "heavy-left":
+            left = _four_two_two()
+        else:
+            left = random_state(rng, list(range(rng.randint(3, 4))))
+        if shape == "heavy-right":
+            small = _four_two_two(("c", "d"))
+        else:
+            small = random_state(rng, list(range(rng.randint(3, 4))),
+                                 id_prefixes=("c", "d"))
+        other = _shifted(small, len(left.Q))
+        support = sorted(rng.sample(list(left.Q), rng.randint(1, 2))
+                         + rng.sample(list(other.Q), rng.randint(1, 2)))
+        seams = [(rng.choice(SECTORS), tuple(support))]
+        child = _attempt(lambda: left.glue(other, seam_checks=seams,
+                                           seam_certificate=cert))
+        if child is None:
+            continue
+        left_exact = exact_distances(left)
+        other_exact = exact_distances(other)
+        child_exact = exact_distances(child)
+        factors = [left_exact["Z"], other_exact["Z"]]
+        finite = [value for value in factors if value is not None]
+        if child_exact["Z"] != (min(finite) if finite else None):
+            continue
+        found += 1
+        left_ledger, _ = _init_ledger(left, lower_seed="exact",
+                                      upper_slack=upper_slack)
+        other_ledger, _ = _init_ledger(other, lower_seed="exact",
+                                       upper_slack=upper_slack)
+        op = {"op": "E-GLUE", "right_state": other, "right_ledger": other_ledger,
+              "seam_certificate": cert}
+        keys = ["E-GLUE", "E-GLUE/seams"]
+        for cell in ("d",) + SECTORS:
+            truth = child_exact[cell]
+            for side, wrong in (("left", other_exact), ("right", left_exact)):
+                # The other factor's value alone would exceed the child's.
+                if (truth is not None and wrong[cell] is not None
+                        and wrong[cell] > truth):
+                    keys.append("E-GLUE/min-%s-from-%s" % (cell, side))
+        for key in keys:
+            _note_input(coverage, key, left_ledger)
+        violations.extend(_transport_violations(
+            "E-GLUE seams=%s" % seams, left_ledger, op, left, child, {}))
+    return violations
+
+
+def seeded_decouple_case(rng, hyp_counts, coverage=None, lower_seed=0,
+                         upper_slack=0, instances=40):
+    """E-DECOUPLE with random circuits on the 2 by 2 toric code and one
+    ancilla per cell; the target is the circuit's image."""
+    import translation_invariant_decoupling as ti
+    violations = []
+    base = ti.toric_code((2, 2), 1)
+    parent = _state_from_toric(base)
+    extended = ti.with_ancillas(base, plus=1)
+    for _ in range(instances):
+        circuit = ti.random_circuit(rng, extended, gates=3)
+        if not circuit:
+            continue
+        target = ti.apply_circuit(extended, circuit)
+        op = {"op": "E-DECOUPLE", "periods": [2, 2], "sites": base.q,
+              "ancillas": ["X"], "circuit": circuit,
+              "target_x": target.hx, "target_z": target.hz}
+        child = apply_operation(parent, op)
+        ledger, _ = _init_ledger(parent, lower_seed=lower_seed,
+                                 upper_slack=upper_slack)
+        _note_input(coverage, "E-DECOUPLE", ledger)
+        out = ledger.propagate(op, child, parent_state=parent)
+        # A circuit whose four norms are all 1 makes the window the identity.
+        if any(value > 1 for c in out.conditions if c["cell"] == "E-DECOUPLE"
+               for value in c["rho"].values()):
+            _note_input(coverage, "E-DECOUPLE/circuit", ledger)
+        violations.extend(_transport_violations(
+            "E-DECOUPLE %s" % (circuit,), ledger, op, parent, child, {}))
+    return violations
+
+
 def run_suite(cases=DEFAULT_CASES, seed=DEFAULT_SEED):
     """Run the suite and return its report dict (violations and coverage).
 
@@ -928,12 +1346,25 @@ def run_suite(cases=DEFAULT_CASES, seed=DEFAULT_SEED):
         if len(violation_shapes) < 20:
             violation_shapes.append(v)
 
+    # Seeded families for operations not reachable from the random small-state
+    # path.
+    for seeded in (seeded_glue_case(rng, hyp_counts, coverage),
+                   seeded_decouple_case(rng, hyp_counts, coverage, lower_seed=2)):
+        total_violations += len(seeded)
+        for v in seeded:
+            op = v["operation"].split()[0]
+            per_op_counts[op] = per_op_counts.get(op, 0) + 1
+            if len(violation_shapes) < 20:
+                violation_shapes.append(v)
+
     # Issue #235 acceptance: every admitted operation must be transited at
     # least once with a nonzero lower endpoint on its input ledger.
     unexercised = [op for op in ADMITTED_OPERATIONS
                    if coverage.get(op, {}).get("transports", 0) == 0]
     without_nonzero_lower = [op for op in ADMITTED_OPERATIONS
                              if coverage.get(op, {}).get("nonzero_lower_inputs", 0) == 0]
+    variants_missed = [key for key in REQUIRED_VARIANTS
+                       if coverage.get(key, {}).get("nonzero_lower_inputs", 0) == 0]
 
     report = {
         "harness": "priced_conformance_harness",
@@ -947,6 +1378,7 @@ def run_suite(cases=DEFAULT_CASES, seed=DEFAULT_SEED):
         "admitted_operations": list(ADMITTED_OPERATIONS),
         "admitted_operations_never_transited": unexercised,
         "admitted_operations_without_nonzero_lower_case": without_nonzero_lower,
+        "required_variants_without_nonzero_lower_case": variants_missed,
         "violation_shapes": violation_shapes,
         "note": "Evidence only. Does not discharge OBL-PRICED-INTERVAL-SOUNDNESS.",
     }
@@ -987,7 +1419,8 @@ def main():
         "per_operation_violation_counts", "lower_seed_counts",
         "coverage_by_operation",
         "admitted_operations_never_transited",
-        "admitted_operations_without_nonzero_lower_case")}, indent=2))
+        "admitted_operations_without_nonzero_lower_case",
+        "required_variants_without_nonzero_lower_case")}, indent=2))
 
     # Write the report to an untracked path only: a run must never dirty a
     # tracked file (issue #235, TODO item 12).
@@ -1013,6 +1446,10 @@ def main():
         failures.append(
             "admitted operations without a nonzero-lower-endpoint case: %s"
             % ", ".join(report["admitted_operations_without_nonzero_lower_case"]))
+    if report["required_variants_without_nonzero_lower_case"]:
+        failures.append(
+            "rule branches without a nonzero-lower-endpoint case: %s"
+            % ", ".join(report["required_variants_without_nonzero_lower_case"]))
     # fail build on any violation or coverage gap
     if failures:
         raise SystemExit("; ".join(failures))

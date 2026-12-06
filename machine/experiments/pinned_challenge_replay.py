@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reproduce issue 21's small-code and real-deletion challenge exercises.
+"""Replay the small-code and real-deletion exercises on a pinned qldpc-challenge.
 
 The qLDPC verifier is invoked unchanged. Exact enumeration is kept in this
 experiment only: one small parent measurement seeds the interval, and a second
@@ -399,7 +399,7 @@ def main(argv=None):
     # hash is recorded there, verify sha256(verify/qldpc_verify.py) against it
     # before invoking the verifier; do not treat any value as pinned before
     # that record exists.
-    with tempfile.TemporaryDirectory(prefix="issue21-replay-") as temporary:
+    with tempfile.TemporaryDirectory(prefix="pinned-replay-") as temporary:
         output_dir = Path(temporary)
         report = {
             "qldpc_commit": sha,

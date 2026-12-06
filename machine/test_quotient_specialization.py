@@ -42,15 +42,18 @@ class CliffordClassificationTests(unittest.TestCase):
 
 
 class FreeActionAndConstraintTests(unittest.TestCase):
-    def test_a_quotient_remains_unadmitted_in_constructors(self):
-        self.assertNotIn("A-QUOTIENT", ADMITTED_CONSTRUCTORS)
+    def test_a_quotient_is_admitted_as_a_constructor(self):
+        # Admitted 2026-11-27: the CSS-preserving instance is the
+        # expression production quotient(e; alpha); the specialization record
+        # below remains its consumer-side applicability check.
+        self.assertIn("A-QUOTIENT", ADMITTED_CONSTRUCTORS)
 
     def test_pure_permutation_action_is_accepted(self):
         rec = enforce_css_monomial_quotient((0, 1, 2, 3), z2_swap_action())
         self.assertTrue(rec["accepted"])
         self.assertTrue(rec["css_preserving"])
         self.assertEqual(rec["taxonomy_id"], "A-QUOTIENT")
-        self.assertEqual(rec["taxonomy_status"], "taxonomy-only")
+        self.assertEqual(rec["taxonomy_status"], "transition-defined")
         self.assertEqual(rec["orbits"], ((0, 2), (1, 3)))
         self.assertEqual(rec["representatives"], (0, 1))
 
@@ -222,7 +225,7 @@ class TransferTheoremCellTests(unittest.TestCase):
     def test_transfer_cell_defaults_to_unknown_intervals_and_requires_source(self):
         rec = enforce_css_monomial_quotient((0, 1, 2, 3), z2_swap_action())
         cell = transfer_theorem_cell(rec)
-        self.assertEqual(cell["taxonomy_status"], "taxonomy-only")
+        self.assertEqual(cell["taxonomy_status"], "transition-defined")
         self.assertEqual(cell["cell_status"], "conditional")
         self.assertFalse(cell["computed_distance"])
         self.assertFalse(cell["usable_automatic_bound"])

@@ -205,4 +205,37 @@ theorem fixture_W9_result_wellFormed : wellFormedBool fixture_W9_result = true :
 theorem fixture_W16_result_wellFormed : wellFormedBool fixture_W16_result = true := by
   decide
 
+theorem fixture_W30_initial_wellFormed : wellFormedBool fixture_W30_initial = true := by decide
+theorem fixture_W30_result_wellFormed : wellFormedBool fixture_W30_result = true := by decide
+theorem fixture_W31_initial_wellFormed : wellFormedBool fixture_W31_initial = true := by decide
+theorem fixture_W32_initial_wellFormed : wellFormedBool fixture_W32_initial = true := by decide
+theorem fixture_W32_result_wellFormed : wellFormedBool fixture_W32_result = true := by decide
+theorem fixture_W33_initial_wellFormed : wellFormedBool fixture_W33_initial = true := by decide
+theorem fixture_W34_initial_wellFormed : wellFormedBool fixture_W34_initial = true := by decide
+theorem fixture_W34_result_wellFormed : wellFormedBool fixture_W34_result = true := by decide
+theorem fixture_W35_initial_wellFormed : wellFormedBool fixture_W35_initial = true := by decide
+theorem fixture_W36_initial_wellFormed : wellFormedBool fixture_W36_initial = true := by decide
+theorem fixture_W36_result_wellFormed : wellFormedBool fixture_W36_result = true := by decide
+theorem fixture_W37_initial_wellFormed : wellFormedBool fixture_W37_initial = true := by decide
+theorem fixture_W38_initial_wellFormed : wellFormedBool fixture_W38_initial = true := by decide
+theorem fixture_W38_result_wellFormed : wellFormedBool fixture_W38_result = true := by decide
+theorem fixture_W39_initial_wellFormed : wellFormedBool fixture_W39_initial = true := by decide
+theorem fixture_W40_initial_wellFormed : wellFormedBool fixture_W40_initial = true := by decide
+theorem fixture_W40_result_wellFormed : wellFormedBool fixture_W40_result = true := by decide
+theorem fixture_W41_initial_wellFormed : wellFormedBool fixture_W41_initial = true := by decide
+theorem fixture_W42_initial_wellFormed : wellFormedBool fixture_W42_initial = true := by decide
+theorem fixture_W42_result_wellFormed : wellFormedBool fixture_W42_result = true := by decide
+theorem fixture_W43_initial_wellFormed : wellFormedBool fixture_W43_initial = true := by decide
+theorem fixture_W44_initial_wellFormed : wellFormedBool fixture_W44_initial = true := by decide
+theorem fixture_W44_result_wellFormed : wellFormedBool fixture_W44_result = true := by decide
+theorem fixture_W45_initial_wellFormed : wellFormedBool fixture_W45_initial = true := by decide
+theorem fixture_W46_initial_wellFormed : wellFormedBool fixture_W46_initial = true := by decide
+theorem fixture_W46_result_wellFormed : wellFormedBool fixture_W46_result = true := by decide
+theorem fixture_W47_initial_wellFormed : wellFormedBool fixture_W47_initial = true := by decide
+theorem fixture_W48_initial_wellFormed : wellFormedBool fixture_W48_initial = true := by decide
+theorem fixture_W48_result_wellFormed : wellFormedBool fixture_W48_result = true := by decide
+theorem fixture_W49_initial_wellFormed : wellFormedBool fixture_W49_initial = true := by decide
+theorem fixture_W50_initial_wellFormed : wellFormedBool fixture_W50_initial = true := by decide
+theorem fixture_W50_result_wellFormed : wellFormedBool fixture_W50_result = true := by decide
+
 end CodeCalculus

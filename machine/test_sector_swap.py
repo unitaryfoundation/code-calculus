@@ -321,15 +321,15 @@ class SwapConjugationTests(unittest.TestCase):
 
 
 class PlannerIntegrationTests(unittest.TestCase):
-    def test_plan_offers_the_swap_only_when_asked_and_targeted(self):
+    def test_plan_offers_the_swap_when_targeted_and_not_opted_out(self):
         state = lopsided_state()
         ledger = exact_ledger(state)
-        plain = plan(state, ledger, 1, sector_targeted=True, target_sector="X")
-        self.assertNotIn("E-LOCAL-HADAMARD", [r["operation"]["op"] for r in plain])
-        untargeted = plan(state, ledger, 1, sector_swap=True)
+        opted_out = plan(state, ledger, 1, sector_targeted=True, target_sector="X",
+                         sector_swap=False)
+        self.assertNotIn("E-LOCAL-HADAMARD", [r["operation"]["op"] for r in opted_out])
+        untargeted = plan(state, ledger, 1)
         self.assertNotIn("E-LOCAL-HADAMARD", [r["operation"]["op"] for r in untargeted])
-        results = plan(state, ledger, 1, sector_targeted=True, target_sector="X",
-                       sector_swap=True)
+        results = plan(state, ledger, 1, sector_targeted=True, target_sector="X")
         self.assertEqual(results[0]["operation"]["op"], "E-LOCAL-HADAMARD")
         self.assertTrue(results[0]["sector_swap"]["applied"])
         self.assertEqual(results[0]["verdict"], ledger.decide(1))

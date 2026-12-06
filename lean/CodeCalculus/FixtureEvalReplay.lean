@@ -400,4 +400,352 @@ theorem addThenDelete_k_restored_models (dMeasure : Field → CodeState → Nat)
     (fun s hs => by rw [← Option.some.inj hs]; exact fixture_W5_initial_wf) _
     (addThenDelete_k_restored dMeasure)
 
+/-! ## Gate 6, `E-SPLIT`, `P-RELABEL`, and `E-DECOUPLE` replays (W30–W45) -/
+
+theorem fixture_W30_initial_wf : EncodingWellFormed fixture_W30_initial :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W30_result_wf : EncodingWellFormed fixture_W30_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W32_result_wf : EncodingWellFormed fixture_W32_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W34_result_wf : EncodingWellFormed fixture_W34_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W36_result_wf : EncodingWellFormed fixture_W36_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W38_result_wf : EncodingWellFormed fixture_W38_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W40_initial_wf : EncodingWellFormed fixture_W40_initial :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W40_result_wf : EncodingWellFormed fixture_W40_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W42_result_wf : EncodingWellFormed fixture_W42_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W44_initial_wf : EncodingWellFormed fixture_W44_initial :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W44_result_wf : EncodingWellFormed fixture_W44_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W46_initial_wf : EncodingWellFormed fixture_W46_initial :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W46_result_wf : EncodingWellFormed fixture_W46_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W48_result_wf : EncodingWellFormed fixture_W48_result :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W50_initial_wf : EncodingWellFormed fixture_W50_initial :=
+  encodingWellFormed_of_bool (by decide)
+theorem fixture_W50_result_wf : EncodingWellFormed fixture_W50_result :=
+  encodingWellFormed_of_bool (by decide)
+
+/-- W30: `peel(1, X; a1)`. -/
+theorem fixture_W30_eval :
+    Eval (Command.peel 1 Sector.X 0) fixture_W30_initial fixture_W30_result :=
+  Eval.peel (by decide) ⟨{ id := 0, sector := Sector.X, support := [1, 2] }, by simp [fixture_W30_initial], rfl, rfl, by decide⟩
+    (by decide) (by rintro ⟨r, hr, hsec, hsup⟩; simp [fixture_W30_initial] at hr; rcases hr with rfl | rfl <;> simp_all [oppositeSector])
+    (by decide) fixture_W30_result_wf
+
+/-- W31: `peel(2, X; a1)` on W0 fails unique touch. -/
+theorem fixture_W31_no_eval :
+    ¬ ∃ t, Eval (Command.peel 2 Sector.X 0) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | peel _ _ hlen _ _ _ => exact absurd hlen (by decide)
+
+/-- W32: `puncture(1)` on W0. -/
+theorem fixture_W32_eval :
+    Eval (Command.puncture 1) fixture_W0_initial fixture_W32_result :=
+  Eval.puncture (by decide) (by decide) fixture_W32_result_wf
+
+/-- W33: `puncture(9)` on W0 fails qubit membership. -/
+theorem fixture_W33_no_eval :
+    ¬ ∃ t, Eval (Command.puncture 9) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | puncture hq _ _ => exact absurd hq (by decide)
+
+/-- Helper: `extend_ok` from decidable pieces. -/
+theorem extend_ok_W34 : extend_ok fixture_W0_initial [4] [(Sector.X, [4])] := by
+  refine ⟨by intro q hq; simp at hq; subst hq; decide, by decide, ?_, ?_⟩
+  · intro rec hrec; simp at hrec; subst hrec; exact ⟨by decide, by decide, by decide, by decide⟩
+  · have hext : (extendRun fixture_W0_initial [4] [(Sector.X, [4])]).isOk = true := by decide
+    cases hrun : extendRun fixture_W0_initial [4] [(Sector.X, [4])] with
+    | ok _ => trivial
+    | error _ => rw [hrun] at hext; simp [Except.toBool] at hext
+
+/-- W34: `extend([4]; [(X, [4])])` on W0. -/
+theorem fixture_W34_eval :
+    Eval (Command.extend [4] [(Sector.X, [4])]) fixture_W0_initial fixture_W34_result :=
+  Eval.extend extend_ok_W34 (by decide) fixture_W34_result_wf (by decide)
+
+/-- W35: `extend([1]; [])` on W0 fails disjointness. -/
+theorem fixture_W35_no_eval :
+    ¬ ∃ t, Eval (Command.extend [1] []) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | extend hok _ _ _ =>
+      have h1 : ¬ fixture_W0_initial.Q.contains 1 := hok.1 1 (by simp)
+      exact absurd h1 (by decide)
+
+/-- W36: `hadamard([1, 2, 3])` on W0. -/
+theorem fixture_W36_eval :
+    Eval (Command.hadamard [1, 2, 3]) fixture_W0_initial fixture_W36_result :=
+  Eval.hadamard (Or.inl (List.Perm.refl _)) (by decide) fixture_W36_result_wf
+
+/-- W37: `hadamard([1])` on W0 fails the splitting guard. -/
+theorem fixture_W37_no_eval :
+    ¬ ∃ t, Eval (Command.hadamard [1]) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | hadamard hperm _ _ =>
+      rcases hperm with hp | he
+      · exact absurd hp.length_eq (by decide)
+      · exact absurd he (by decide)
+  | hadamardSplit _ hguard _ _ _ _ => exact absurd hguard (by decide)
+
+/-- W38: `rebase(X; [[1, 1], [0, 1]])` on W0. -/
+theorem fixture_W38_eval :
+    Eval (Command.rebase Sector.X [[1, 1], [0, 1]]) fixture_W0_initial fixture_W38_result := by
+  refine Eval.rebase (by decide) ?_ (by decide) fixture_W38_result_wf (by decide)
+  refine ⟨by decide, ?_, by decide⟩
+  intro cs hcs
+  simp at hcs
+  rcases hcs with rfl | rfl
+  · exact ⟨by decide, by intro c hc; simp at hc; rcases hc with rfl | rfl <;> simp⟩
+  · exact ⟨by decide, by intro c hc; simp at hc; rcases hc with rfl | rfl <;> simp⟩
+
+/-- W39: `rebase(X; [[1, 1], [1, 1]])` on W0 fails invertibility. -/
+theorem fixture_W39_no_eval :
+    ¬ ∃ t, Eval (Command.rebase Sector.X [[1, 1], [1, 1]]) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | rebase _ hok _ _ _ =>
+      have hrank : rankBitmasks (([[1, 1], [1, 1]] : List (List Nat)).map matrixRowMask) =
+          (sectorRows fixture_W0_initial Sector.X).length := hok.2.2
+      exact absurd hrank (by decide)
+
+/-- W40: `split([1, 2]; [a1])`. -/
+theorem fixture_W40_eval :
+    Eval (Command.split [1, 2] [0]) fixture_W40_initial fixture_W40_result := by
+  refine Eval.split (by decide) (by intro q hq; simp at hq; rcases hq with rfl | rfl <;> decide)
+    (by decide) (by intro r hr; simp at hr; subst hr; exact ⟨{ id := 0, sector := Sector.X, support := [1, 2, 3, 4] }, by simp [fixture_W40_initial], rfl⟩)
+    (by
+      intro row hrow
+      simp [fixture_W40_initial] at hrow
+      rcases hrow with rfl | rfl | rfl
+      · exact Or.inr (Or.inr (by simp))
+      · exact Or.inl (by decide)
+      · exact Or.inr (Or.inl (by decide)))
+    (by decide)
+
+/-- W41: `split([1, 2]; [])` omits crossing row `a1`. -/
+theorem fixture_W41_no_eval :
+    ¬ ∃ t, Eval (Command.split [1, 2] []) fixture_W40_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | split _ _ _ _ hcut _ =>
+      have h0 : ({ id := 0, sector := Sector.X, support := [1, 2, 3, 4] } : Row) ∈ fixture_W40_initial.rows := by
+        simp [fixture_W40_initial]
+      rcases hcut _ h0 with h1 | h2 | h3
+      · exact absurd (h1 3 (by simp)) (by decide)
+      · exact absurd (h2 1 (by simp)) (by decide)
+      · exact absurd h3 (by simp)
+
+/-- W42: `relabel([(1, 10), (2, 20), (3, 30)])` on W0. -/
+theorem fixture_W42_eval :
+    Eval (Command.relabel [(1, 10), (2, 20), (3, 30)]) fixture_W0_initial fixture_W42_result := by
+  refine Eval.relabel ?_ (by decide)
+  refine ⟨by decide, by decide, ?_⟩
+  intro q
+  simp [fixture_W0_initial]
+
+/-- W43: `relabel([(1, 10), (2, 20)])` on W0 fails domain equality. -/
+theorem fixture_W43_no_eval :
+    ¬ ∃ t, Eval (Command.relabel [(1, 10), (2, 20)]) fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | relabel hok _ =>
+      have h3 : 3 ∈ ([(1, 10), (2, 20)] : List (Nat × Nat)).map Prod.fst :=
+        (hok.2.2 3).mpr (by decide)
+      exact absurd h3 (by decide)
+
+/-- Helper: `SameSectorSpan` from the Boolean `inSpanRowsBool` check. -/
+theorem sameSectorSpan_of_bool {t : CodeState} {σ : Sector} {target : List (List Nat)}
+    (h1 : (t.rows.filter (fun r => r.sector == σ)).all
+      (fun r => inSpanRowsBool t.Q (target.map (fun sup => (⟨0, σ, sup⟩ : Row))) (rowVector t.Q r)) = true)
+    (h2 : target.all
+      (fun sup => inSpanRowsBool t.Q (t.rows.filter (fun r => r.sector == σ)) (rowVector t.Q ⟨0, σ, sup⟩)) = true) :
+    SameSectorSpan t σ target := by
+  constructor
+  · intro r hr
+    exact (inSpanRowsBool_iff _ _ _).mp (List.all_eq_true.mp h1 r hr)
+  · intro sup hsup
+    exact (inSpanRowsBool_iff _ _ _).mp (List.all_eq_true.mp h2 sup hsup)
+
+/-- Helper: `Eval` for the inner `extend ; cnotSwap` of `W44`. -/
+theorem fixture_W44_inner_eval :
+    Eval
+      (Command.seq
+        (Command.extend (decoupleDelta fixture_W44_initial [2] [Sector.X])
+          (decoupleAdds fixture_W44_initial [2] [Sector.X]))
+        (Command.cnotSwap (decoupleU fixture_W44_initial [2] 1 [Sector.X]
+          [TorusGate.sum 1 0 [[0]]])))
+      fixture_W44_initial fixture_W44_result := by
+  have hDelta : decoupleDelta fixture_W44_initial [2] [Sector.X] = [2, 3] := by decide
+  have hAdds : decoupleAdds fixture_W44_initial [2] [Sector.X] =
+      [(Sector.X, [2]), (Sector.X, [3])] := by decide
+  refine Eval.seq (s1 := extendState fixture_W44_initial
+    (decoupleDelta fixture_W44_initial [2] [Sector.X])
+    (decoupleAdds fixture_W44_initial [2] [Sector.X])) ?_ ?_
+  · rw [hDelta, hAdds]
+    refine Eval.extend ?_ rfl (encodingWellFormed_of_bool (by decide)) (by decide)
+    refine ⟨?_, by decide, ?_, ?_⟩
+    · intro q hq
+      rcases List.mem_cons.mp hq with rfl | hq
+      · decide
+      · rcases List.mem_cons.mp hq with rfl | hq
+        · decide
+        · cases hq
+    · intro rec hrec
+      rcases List.mem_cons.mp hrec with rfl | hrec
+      · exact ⟨by decide, by decide, by decide, by decide⟩
+      · rcases List.mem_cons.mp hrec with rfl | hrec
+        · exact ⟨by decide, by decide, by decide, by decide⟩
+        · cases hrec
+    · have hext : (extendRun fixture_W44_initial [2, 3] [(Sector.X, [2]), (Sector.X, [3])]).isOk = true := by decide
+      cases hrun : extendRun fixture_W44_initial [2, 3] [(Sector.X, [2]), (Sector.X, [3])] with
+      | ok _ => trivial
+      | error _ => rw [hrun] at hext; cases hext
+  · refine Eval.cnotSwap ?_ (by decide) fixture_W44_result_wf
+    unfold cnotMatrix_ok
+    decide
+
+/-- W44: `decouple` positive on `L = [2], q = 1, A = [X]` with `sum 1 0 [[0]]`. -/
+theorem fixture_W44_eval :
+    Eval (Command.decouple [2] 1 [Sector.X] [TorusGate.sum 1 0 [[0]]]
+        [[[[0], [1]], []], [[], [[0]]]] [[[[0], [1]], []]])
+      fixture_W44_initial fixture_W44_result := by
+  refine Eval.decouple (by decide) (by decide) fixture_W44_inner_eval ?_ ?_
+  · exact sameSectorSpan_of_bool (by decide) (by decide)
+  · exact sameSectorSpan_of_bool (by decide) (by decide)
+
+/-- Helper: `Eval` for the inner `extend ; cnotSwap` of `W45`. -/
+theorem fixture_W45_inner_eval :
+    Eval
+      (Command.seq
+        (Command.extend (decoupleDelta fixture_W44_initial [2] [Sector.X])
+          (decoupleAdds fixture_W44_initial [2] [Sector.X]))
+        (Command.cnotSwap (decoupleU fixture_W44_initial [2] 1 [Sector.X] [])))
+      fixture_W44_initial
+      { Q := [0, 1, 2, 3],
+        rows := [
+          { id := 0, sector := Sector.X, support := [0, 1] },
+          { id := 10000, sector := Sector.Z, support := [0, 1] },
+          { id := 1, sector := Sector.X, support := [2] },
+          { id := 2, sector := Sector.X, support := [3] }
+        ],
+        used := [0, 10000, 1, 2] } := by
+  have hDelta : decoupleDelta fixture_W44_initial [2] [Sector.X] = [2, 3] := by decide
+  have hAdds : decoupleAdds fixture_W44_initial [2] [Sector.X] =
+      [(Sector.X, [2]), (Sector.X, [3])] := by decide
+  refine Eval.seq (s1 := extendState fixture_W44_initial
+    (decoupleDelta fixture_W44_initial [2] [Sector.X])
+    (decoupleAdds fixture_W44_initial [2] [Sector.X])) ?_ ?_
+  · rw [hDelta, hAdds]
+    refine Eval.extend ?_ rfl (encodingWellFormed_of_bool (by decide)) (by decide)
+    refine ⟨?_, by decide, ?_, ?_⟩
+    · intro q hq
+      rcases List.mem_cons.mp hq with rfl | hq
+      · decide
+      · rcases List.mem_cons.mp hq with rfl | hq
+        · decide
+        · cases hq
+    · intro rec hrec
+      rcases List.mem_cons.mp hrec with rfl | hrec
+      · exact ⟨by decide, by decide, by decide, by decide⟩
+      · rcases List.mem_cons.mp hrec with rfl | hrec
+        · exact ⟨by decide, by decide, by decide, by decide⟩
+        · cases hrec
+    · have hext : (extendRun fixture_W44_initial [2, 3] [(Sector.X, [2]), (Sector.X, [3])]).isOk = true := by decide
+      cases hrun : extendRun fixture_W44_initial [2, 3] [(Sector.X, [2]), (Sector.X, [3])] with
+      | ok _ => trivial
+      | error _ => rw [hrun] at hext; cases hext
+  · refine Eval.cnotSwap ?_ (by decide) (encodingWellFormed_of_bool (by decide))
+    unfold cnotMatrix_ok
+    decide
+
+/-- W45: `decouple` refusal (target span mismatch: ancilla `[2]` not spanned). -/
+theorem fixture_W45_no_eval :
+    ¬ ∃ t, Eval (Command.decouple [2] 1 [Sector.X] [] [[[[0], [1]], []], [[], [[0], [1]]]] [[[[0], [1]], []]])
+      fixture_W44_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | decouple _ _ hinner hX _ =>
+      have ht := eval_deterministic _ _ _ _ hinner fixture_W45_inner_eval
+      subst ht
+      have hbool : inSpanRowsBool [0, 1, 2, 3]
+          ((decouplePolyRows fixture_W44_initial [2] 1 [Sector.X] [[[[0], [1]], []], [[], [[0], [1]]]]).map
+            (fun sup => ({ id := 0, sector := Sector.X, support := sup } : Row)))
+          (rowVector [0, 1, 2, 3] { id := 1, sector := Sector.X, support := [2] }) = false := by decide
+      have hr : ({ id := 1, sector := Sector.X, support := [2] } : Row) ∈
+          ({ Q := [0, 1, 2, 3],
+             rows := [
+               { id := 0, sector := Sector.X, support := [0, 1] },
+               { id := 10000, sector := Sector.Z, support := [0, 1] },
+               { id := 1, sector := Sector.X, support := [2] },
+               { id := 2, sector := Sector.X, support := [3] }
+             ],
+             used := [0, 10000, 1, 2] } : CodeState).rows.filter (fun r => r.sector == Sector.X) :=
+        List.mem_filter.mpr ⟨List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), rfl⟩
+      have hspan := hX.1 _ hr
+      have htrue : inSpanRowsBool [0, 1, 2, 3]
+          ((decouplePolyRows fixture_W44_initial [2] 1 [Sector.X] [[[[0], [1]], []], [[], [[0], [1]]]]).map
+            (fun sup => ({ id := 0, sector := Sector.X, support := sup } : Row)))
+          (rowVector [0, 1, 2, 3] { id := 1, sector := Sector.X, support := [2] }) = true :=
+        (inSpanRowsBool_iff _ _ _).mpr hspan
+      rw [htrue] at hbool
+      cases hbool
+
+/-- W46: `graft(0, X; [a1, a2])`. -/
+theorem fixture_W46_eval :
+    Eval (Command.graft 0 Sector.X [0, 1]) fixture_W46_initial fixture_W46_result := by
+  apply Eval.graft
+  · decide
+  · decide
+  · decide
+  · decide
+  · decide
+  · decide
+  · decide
+  · decide
+  · rfl
+  · decide
+
+/-- W47: `graft(0, X; [a1])` omits touching row `a2`. -/
+theorem fixture_W47_no_eval :
+    ¬ ∃ t, Eval (Command.graft 0 Sector.X [0]) fixture_W46_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | graft _ _ _ hlen _ _ _ _ _ _ =>
+      exact absurd hlen (by decide)
+
+/-- W48: `cnotSwap([[1, 1, 0], [0, 1, 0], [0, 0, 1]])` on W0. -/
+theorem fixture_W48_eval :
+    Eval (Command.cnotSwap [[true, true, false], [false, true, false], [false, false, true]])
+      fixture_W0_initial fixture_W48_result := by
+  refine Eval.cnotSwap ?_ (by decide) fixture_W48_result_wf
+  unfold cnotMatrix_ok
+  decide
+
+/-- W49: `cnotSwap([[1, 1, 0], [1, 1, 0], [0, 0, 1]])` on W0 fails invertibility. -/
+theorem fixture_W49_no_eval :
+    ¬ ∃ t, Eval (Command.cnotSwap [[true, true, false], [true, true, false], [false, false, true]])
+      fixture_W0_initial t := by
+  rintro ⟨t, h⟩
+  cases h with
+  | cnotSwap hok _ _ =>
+      exact absurd hok (by unfold cnotMatrix_ok; decide)
+
+/-- W50: `hadamard([0, 1, 2])` on split-subset state. -/
+theorem fixture_W50_eval :
+    Eval (Command.hadamard [0, 1, 2]) fixture_W50_initial fixture_W50_result :=
+  Eval.hadamardSplit (by decide) (by decide) (by decide) fixture_W50_result_wf (by decide) (by decide)
+
 end CodeCalculus

@@ -1,4 +1,4 @@
-"""Instance checks for the Gate 7 family-closure matrix (issue #605).
+"""Instance checks for the Gate 7 family-closure matrix.
 
 The matrix and its hand derivations are in `spec/TAXONOMY.md`,
 *Gate 7 decision matrices*, *Family-closure matrix*. This file checks the
@@ -134,7 +134,7 @@ class HgpTypeInvariants(unittest.TestCase):
                 self.assertTrue(one_sector_invariant(state))
 
     def test_coset_lifted_outputs_satisfy_both_invariants(self):
-        # Coset lifts over S3 (issue #675): H trivial, non-normal <s>, normal
+        # Coset lifts over S3: H trivial, non-normal <s>, normal
         # <r>, and all of S3; B's terms are drawn from N_G(H).
         rng = random.Random(675)
         group = {"table": S3_TABLE}
@@ -423,7 +423,8 @@ class MatricesCoverTheTaxonomy(unittest.TestCase):
     def test_the_grammar_table_was_read(self):
         self.assertIn("L-HGP", self.kinds)
         self.assertIn("C-SEQUENCE", self.kinds)
-        self.assertEqual(self.kinds.get("P-RELABEL"), "presentation-operation")
+        # P-RELABEL is a command since 2026-11-27.
+        self.assertEqual(self.kinds.get("P-RELABEL"), "command")
 
     def test_every_production_has_a_typed_input_row(self):
         productions = {i for i, k in self.kinds.items() if k != "presentation-operation"}

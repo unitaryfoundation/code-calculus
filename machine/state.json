@@ -276,6 +276,30 @@
       "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (A-PULLBACK card) and section 4.43",
       "source": "spec/STATE_MODEL.md \u00a74"
     },
+    "P-RELABEL": {
+      "Q": "sigma(Q)",
+      "rows": "every support transported along sigma and re-sorted; identifiers and sectors retained",
+      "ids": "retained; nothing minted or retired",
+      "used": "unchanged",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (P-RELABEL card) and section 4.56",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "E-DECOUPLE": {
+      "Q": "Q union Delta (the ancilla labels)",
+      "rows": "one canonically minted single-qubit ancilla row per ancilla appended, then X-rows transformed by U_gamma^{-1} and Z-rows by U_gamma^T",
+      "ids": "carried rows retained; one identifier minted per ancilla",
+      "used": "retain old used and add the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (E-DECOUPLE card) and section 4.57",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "A-QUOTIENT": {
+      "Q": "fresh 0..n-1, n = |Q|/|G|, one label per orbit in order of least label",
+      "rows": "the retained independent display of the projected rows in parent display order (section 4.58)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (A-QUOTIENT card) and section 4.58",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
     "A-PUSHOUT": {
       "Q": "fresh 0..n-1, n = |Q_1 |_| _{Q_S} Q_2|",
       "rows": "the retained independent display of the pushed-forward rows of C_1 then C_2 (section 4.43)",
@@ -300,6 +324,30 @@
       "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (PP-SCALE card) and section 4.47",
       "source": "spec/STATE_MODEL.md \u00a74"
     },
+    "L-BRUHAT": {
+      "Q": "fresh 0..n-1, n = |D_p| (the selected elements of length p)",
+      "rows": "the retained independent display of the Bruhat cover rows (section 4.50)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-BRUHAT card) and section 4.50",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "L-MONOMIAL": {
+      "Q": "fresh 0..n-1, n = 2^m - |Gamma|",
+      "rows": "the monomial evaluation rows on the unpunctured points (section 4.51)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-MONOMIAL card) and section 4.51",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "L-BOOTSTRAP": {
+      "Q": "fresh 0..n-1, n = dim C_q of the tensor complex",
+      "rows": "the retained independent display of the d_1 rows and the d_2 columns (section 4.52)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-BOOTSTRAP card) and section 4.52",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
     "C-COLUMN-CNOT": {
       "Q": "unchanged",
       "rows": "transform displayed X-rows by U^{-1} and Z-rows by U^T (section 4.42)",
@@ -314,6 +362,22 @@
       "ids": "mint canonically from the empty used set",
       "used": "the minted identifiers",
       "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-MAPPING-CONE card) and section 4.41",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "L-SHEAF": {
+      "Q": "fresh 0..n-1, n = dim C^i",
+      "rows": "the retained independent display of the columns of delta^(i-1) (X) then the rows of delta^i (Z) (section 4.54)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-SHEAF card) and section 4.54",
+      "source": "spec/STATE_MODEL.md \u00a74"
+    },
+    "L-CLIFFORD-IMAGE": {
+      "Q": "fresh 0..n-1, n the parent's qubit count",
+      "rows": "the retained independent display of the X-parts (X) then the Z-parts (Z) of the image generators (section 4.55)",
+      "ids": "mint canonically from the empty used set",
+      "used": "the minted identifiers",
+      "authority": "spec/STATE_MODEL.md section 4 and spec/OPERATIONAL_SEMANTICS.md section 2 (L-CLIFFORD-IMAGE card) and section 4.55",
       "source": "spec/STATE_MODEL.md \u00a74"
     }
   }

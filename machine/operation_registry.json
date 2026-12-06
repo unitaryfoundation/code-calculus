@@ -10,7 +10,7 @@
       "id": "P-RELABEL",
       "name": "Qubit relabeling",
       "layer": "supporting-presentation",
-      "contract_status": "taxonomy-only"
+      "contract_status": "transition-defined"
     },
     {
       "id": "P-REBASE",
@@ -85,6 +85,12 @@
       "contract_status": "transition-defined"
     },
     {
+      "id": "E-DECOUPLE",
+      "name": "Translation-invariant decoupling (certificate-checked SUM/SWAP circuit)",
+      "layer": "admitted-conditional-css-extension",
+      "contract_status": "transition-defined"
+    },
+    {
       "id": "E-LOCAL-HADAMARD",
       "name": "Local Hadamard (per-qubit sector swap)",
       "layer": "admitted-conditional-css-extension",
@@ -110,9 +116,9 @@
     },
     {
       "id": "A-QUOTIENT",
-      "name": "Quotient and subspace transformation",
+      "name": "Quotient and subspace transformation (CSS-preserving instance admitted)",
       "layer": "later-algebraic-constructor",
-      "contract_status": "taxonomy-only"
+      "contract_status": "transition-defined"
     },
     {
       "id": "A-DOUBLE",
@@ -199,8 +205,38 @@
       "contract_status": "transition-defined"
     },
     {
+      "id": "L-BRUHAT",
+      "name": "CSS codes from the Bruhat order of a Coxeter group",
+      "layer": "lower-level-constructor",
+      "contract_status": "transition-defined"
+    },
+    {
+      "id": "L-MONOMIAL",
+      "name": "Divisible decreasing monomial codes punctured at a downset",
+      "layer": "lower-level-constructor",
+      "contract_status": "transition-defined"
+    },
+    {
+      "id": "L-BOOTSTRAP",
+      "name": "Quantum bootstrap product",
+      "layer": "lower-level-constructor",
+      "contract_status": "transition-defined"
+    },
+    {
       "id": "PP-SCALE",
       "name": "Explicit extension (size scaling) of a pair-partition code",
+      "layer": "lower-level-constructor",
+      "contract_status": "transition-defined"
+    },
+    {
+      "id": "L-SHEAF",
+      "name": "Sheaf / cohomological code construction",
+      "layer": "lower-level-constructor",
+      "contract_status": "transition-defined"
+    },
+    {
+      "id": "L-CLIFFORD-IMAGE",
+      "name": "Clifford-image construction (stabilizer code to its CSS image)",
       "layer": "lower-level-constructor",
       "contract_status": "transition-defined"
     },
@@ -250,6 +286,12 @@
     {
       "id": "X-GAUGING",
       "name": "Commuting-check gauging",
+      "layer": "extended-state-model-deferred",
+      "contract_status": "taxonomy-only"
+    },
+    {
+      "id": "X-EAQLRC",
+      "name": "Entanglement-assisted locally recoverable codes",
       "layer": "extended-state-model-deferred",
       "contract_status": "taxonomy-only"
     }

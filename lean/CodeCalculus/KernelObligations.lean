@@ -12,8 +12,8 @@ Kernel obligation lemmas for `spec/OPERATIONAL_SEMANTICS.md` §4.8–§4.10:
 primitive determinism, sequence associativity, the direct-sum laws up to list
 permutation, both partial-inverse clauses, both clauses of the frame law (the
 addition clause under its allocation-compatibility premise), and
-cross-sector permutation. The later-layer well-formedness instance of #163 is
-not here.
+cross-sector permutation. The later-layer well-formedness instance of these
+kernel obligations is not here.
 -/
 
 /-- Primitive determinism (OBL-PRIMITIVE-DETERMINISM): a command's evaluation is
@@ -103,6 +103,20 @@ theorem eval_deterministic : ∀ (m : Command) (s t1 t2 : CodeState),
         cases h2 with
         | split _ _ _ _ _ heq2 =>
           rw [heq1, heq2]
+  | relabel σ =>
+      intro s t1 t2 h1 h2
+      cases h1 with
+      | relabel _ heq1 =>
+        cases h2 with
+        | relabel _ heq2 =>
+          rw [heq1, heq2]
+  | decouple L q A gates TX TZ =>
+      intro s t1 t2 h1 h2
+      cases h1 with
+      | decouple _ _ hin1 _ _ =>
+        cases h2 with
+        | decouple _ _ hin2 _ _ =>
+          exact eval_unique hin1 hin2
   | seq m1 m2 ih1 ih2 =>
       intro s t1 t2 h1 h2
       cases h1 with

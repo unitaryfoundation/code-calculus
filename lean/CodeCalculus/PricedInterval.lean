@@ -209,7 +209,8 @@ Gate 6 moves that have Lean transitions (`P-REBASE`, `E-PEEL`, `E-PUNCTURE`,
 that reset. The §4.32 transformers (identity for `P-REBASE`, sector swap for
 `E-LOCAL-HADAMARD`, the higher carry for `E-PEEL`, lower carry for
 `E-EXTEND` with `Δ = ∅`, the reset for `E-PUNCTURE` and for `E-EXTEND` with
-`Δ ≠ ∅`, and the minimum rule for `E-GLUE`) are `propagateGate6` and
+`Δ ≠ ∅`, and for `E-GLUE` the minimum rule on lower endpoints with every
+upper endpoint left to witnesses validated in the child) are `propagateGate6` and
 `glueLedger` in `Gate6Soundness.lean`, with `gate6_interval_soundness` and
 `glue_transformer_sound` as their soundness statements; that module reuses
 this theorem for the kernel, graft, and sequence cases and records that its
@@ -659,6 +660,36 @@ theorem priced_interval_soundness
               · constructor
                 · exact some_zero_leOpt (δ s').z
                 · exact leOpt_none (δ s').z
+    | relabel σ =>
+        cases hEval with
+        | relabel _ _ =>
+            simp [propagateCmd, Interval.contains]
+            constructor
+            · constructor
+              · exact some_zero_leOpt (δ s').full
+              · exact leOpt_none (δ s').full
+            · constructor
+              · constructor
+                · exact some_zero_leOpt (δ s').x
+                · exact leOpt_none (δ s').x
+              · constructor
+                · exact some_zero_leOpt (δ s').z
+                · exact leOpt_none (δ s').z
+    | decouple L q A gates TX TZ =>
+        cases hEval with
+        | decouple _ _ _ _ _ =>
+            simp [propagateCmd, Interval.contains]
+            constructor
+            · constructor
+              · exact some_zero_leOpt (δ s').full
+              · exact leOpt_none (δ s').full
+            · constructor
+              · constructor
+                · exact some_zero_leOpt (δ s').x
+                · exact leOpt_none (δ s').x
+              · constructor
+                · exact some_zero_leOpt (δ s').z
+                · exact leOpt_none (δ s').z
     | seq m1 m2 =>
         cases hEval with
         | seq _ _ =>
@@ -826,6 +857,8 @@ theorem propagateCmd_monotone (m : Command) (s s' : CodeState) (H : Hyp)
   | rebase a b => exact DistanceLedger.refines_refl _
   | cnotSwap a => exact DistanceLedger.refines_refl _
   | split a b => exact DistanceLedger.refines_refl _
+  | relabel a => exact DistanceLedger.refines_refl _
+  | decouple a b c d e f => exact DistanceLedger.refines_refl _
   | seq m1 m2 => exact DistanceLedger.refines_refl _
 
 /-- The same for the transported output including the `k = 0` collapse: the
@@ -878,8 +911,8 @@ theorem ofOption_minOpt (a b : Option Nat) :
 Soundness of constructed ledgers (`constructedLedger`) and of the five
 conditional constructor cells (`L-HGP`, `L-NESTED-CSS`, `A-CONCAT`, `A-PRODUCT`,
 `A-DOUBLE`) combining supplied conditional lower-bound hypotheses with validated
-factor-to-child witness upper endpoints (`OBL-CONDITIONAL-CONSTRUCTOR-CELLS`,
-issue #567). -/
+factor-to-child witness upper endpoints (`OBL-CONDITIONAL-CONSTRUCTOR-CELLS`).
+-/
 
 /-- Product on `Option Nat` (where `none` is `+∞` for positive code distances). -/
 def mulOpt : Option Nat → Option Nat → Option Nat

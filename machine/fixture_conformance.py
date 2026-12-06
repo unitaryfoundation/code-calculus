@@ -9,6 +9,7 @@ executable, not that any claim is proved. A mismatch is a finding against
 the spec, never patched silently.
 """
 
+import ast
 import json
 import os
 import re
@@ -167,10 +168,11 @@ def apply_term(term, state, fixtures_by_id=None, cache=None):
     # sequence
     if ";" in term:
         parts = _split_top_level(_strip_parens(term))
-        cur = state
-        for p in parts:
-            cur = apply_term(p, cur, fixtures_by_id, cache)
-        return cur
+        if len(parts) > 1:
+            cur = state
+            for p in parts:
+                cur = apply_term(p, cur, fixtures_by_id, cache)
+            return cur
     # deletion
     m = re.match(r"delete_\{([^}]+)\}", term)
     if m:
@@ -179,15 +181,69 @@ def apply_term(term, state, fixtures_by_id=None, cache=None):
     if "addStab" in term:
         sector, support = _parse_add(term)
         return state.add_check(sector, support)
+    # skip
+    if term == "skip":
+        return state.skip()
+    # peel(q, tau; r)
+    m = re.match(r"^peel\(\s*(\d+)\s*,\s*(X|Z)\s*;\s*([^)]+)\s*\)$", term)
+    if m:
+        return state.peel(int(m.group(1)), m.group(2), m.group(3).strip())
+    # puncture(q)
+    m = re.match(r"^puncture\(\s*(\d+)\s*\)$", term)
+    if m:
+        return state.puncture(int(m.group(1)))
+    # extend(delta; adds)
+    m = re.match(r"^extend\(\s*(\[[^\]]*\])\s*;\s*(.*)\)$", term)
+    if m:
+        delta = ast.literal_eval(m.group(1))
+        adds = ast.literal_eval(m.group(2).strip())
+        return state.extend_code(delta, adds)
+    # hadamard(T)
+    m = re.match(r"^hadamard\(\s*(\[[^\]]*\])\s*\)$", term)
+    if m:
+        qubits = ast.literal_eval(m.group(1))
+        return pc.apply_operation(state, {"op": "E-LOCAL-HADAMARD", "qubits": qubits})
+    # rebase(tau; M)
+    m = re.match(r"^rebase\(\s*(X|Z)\s*;\s*(.*)\)$", term)
+    if m:
+        matrix = ast.literal_eval(m.group(2).strip())
+        return state.rebase(m.group(1), matrix)
+    # split(QA; R)
+    m = re.match(r"^split\(\s*(\[[^\]]*\])\s*;\s*(\[[^\]]*\])\s*\)$", term)
+    if m:
+        qa = ast.literal_eval(m.group(1))
+        cut = [str(x) for x in ast.literal_eval(m.group(2))]
+        return state.split(qa, cut)
+    # relabel(sigma)
+    m = re.match(r"^relabel\(\s*(.*)\)$", term)
+    if m:
+        mapping = ast.literal_eval(m.group(1).strip())
+        return state.relabel(mapping)
+    # decouple(json_obj)
+    m = re.match(r"^decouple\(\s*(\{.*\})\s*\)$", term)
+    if m:
+        op = json.loads(m.group(1))
+        op.setdefault("op", "E-DECOUPLE")
+        return pc.apply_operation(state, op)
+    # graft(q, tau; [r1, ...])
+    m = re.match(r"^graft\(\s*(\d+)\s*,\s*(X|Z)\s*;\s*(\[[^\]]*\])\s*\)$", term)
+    if m:
+        ordered_ids = [str(x) for x in ast.literal_eval(m.group(3))]
+        return state.graft(int(m.group(1)), m.group(2), ordered_ids)
+    # cnotSwap(U)
+    m = re.match(r"^cnotSwap\(\s*(.*)\)$", term)
+    if m:
+        matrix = ast.literal_eval(m.group(1).strip())
+        return state.cnot_swap(matrix)
     raise ValueError("unhandled term: %r" % term)
 
 
 def _state_to_dict(st):
     return {
         "Q": list(st.Q),
-        "rows_X": [{"support": "".join(str(q) for q in r.support), "id": r.id}
+        "rows_X": [{"support": list(r.support), "id": r.id}
                    for r in st.sector_rows("X")],
-        "rows_Z": [{"support": "".join(str(q) for q in r.support), "id": r.id}
+        "rows_Z": [{"support": list(r.support), "id": r.id}
                    for r in st.sector_rows("Z")],
         "used": sorted(st.used),
     }
@@ -206,13 +262,13 @@ def _compare_state(actual, expected):
         if list(ad["Q"]) != list(exp["Q"]):
             diffs.append("Q %s != %s" % (ad["Q"], exp["Q"]))
     if "rows_X" in exp:
-        a_sup = sorted(r["support"] for r in ad["rows_X"])
-        e_sup = sorted(r["support"] for r in exp["rows_X"])
+        a_sup = sorted(_parse_support(r["support"]) for r in ad["rows_X"])
+        e_sup = sorted(_parse_support(r["support"]) for r in exp["rows_X"])
         if a_sup != e_sup:
             diffs.append("rows_X supports %s != %s" % (a_sup, e_sup))
     if "rows_Z" in exp:
-        a_sup = sorted(r["support"] for r in ad["rows_Z"])
-        e_sup = sorted(r["support"] for r in exp["rows_Z"])
+        a_sup = sorted(_parse_support(r["support"]) for r in ad["rows_Z"])
+        e_sup = sorted(_parse_support(r["support"]) for r in exp["rows_Z"])
         if a_sup != e_sup:
             diffs.append("rows_Z supports %s != %s" % (a_sup, e_sup))
     if "used" in exp:
@@ -418,7 +474,7 @@ def evaluate_fixture(f, fixtures_by_id, cache):
             certificate_state_block,
             check_sector_lower_bound_certificate,
         )
-        from issue21_challenge_replay import exact_distances
+        from pinned_challenge_replay import exact_distances
         spec = expected.get("certificate") or {}
         try:
             certificate = build_sector_lower_bound_certificate(
@@ -466,7 +522,7 @@ def evaluate_fixture(f, fixtures_by_id, cache):
 
     # distances_hand compare (best effort)
     if actual_outcome == "derivable" and expected.get("distances_hand") and actual_state is not None:
-        from issue21_challenge_replay import exact_distances
+        from pinned_challenge_replay import exact_distances
         ex = exact_distances(actual_state)
         dh = expected["distances_hand"]
         # W12 structure

@@ -1041,10 +1041,12 @@ theorem wf_addState (s : CodeState) (sector : Sector) (support : List Nat)
       exact hspan
 
 /-- Commands whose well-formedness preservation is proved in this module:
-    everything but the graft, whose preservation is `wf_graft_of_eval` in
-    `GraftWellFormedness.lean`; `wf_of_eval_all` there covers every command. -/
+    everything but the graft and the relabeling, whose preservation is
+    `wf_graft_of_eval` and `wf_relabelState` in `GraftWellFormedness.lean`;
+    `wf_of_eval_all` there covers every command. -/
 def GraftFree : Command → Prop
   | .graft _ _ _ => False
+  | .relabel _ => False
   | .seq m1 m2 => GraftFree m1 ∧ GraftFree m2
   | _ => True
 
@@ -1073,5 +1075,7 @@ theorem wf_of_eval {m : Command} {s t : CodeState} (hm : GraftFree m) (h : Eval 
   | split _ _ _ _ _ heq =>
     rw [heq]
     exact wf_deleteAll _ _ hwf
+  | relabel => exact absurd hm id
+  | decouple _ _ _ _ _ ih => exact ih ⟨trivial, trivial⟩ hwf
 
 end CodeCalculus

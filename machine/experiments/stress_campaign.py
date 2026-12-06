@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Asserted stress-test battery for the priced CSS calculus discovery loop.
 
-Issue #577: promotes the original exploratory smoke script into an asserted,
-CI-wired four-quadrant stress battery plus an ``n = 100-120`` scale ladder.
+An asserted, CI-wired four-quadrant stress battery plus an ``n = 100-120``
+scale ladder, grown from an exploratory smoke script.
 
 Empirical evidence only (AGENTS.md *Hard rules*): a clean run with zero
 violations is a run that failed to falsify, never a proof or confirmation of
 soundness.
 
-Scope split (issue #577 review):
+Scope split:
 - Transition-level interval-transport differential testing across admitted
   transitions (``C-ADD-CHECK``, ``C-DELETE-CHECK``, ``C-DIRECT-SUM``,
   ``C-SKIP``, ``E-GRAFT``, ``E-PEEL``) is owned by
   ``machine/experiments/priced_conformance_harness.py``.
-- Quadrant 1 here covers what that harness does not: all 17 admitted
+- Quadrant 1 here covers what that harness does not: all 21 admitted
   constructors in ``ADMITTED_CONSTRUCTORS``, brute-force cross-checks of
   ``domination_prune`` / ``pareto_dominates`` / ``pareto_front`` /
   ``pareto_rank`` / ``pareto_annotate``, and small-``n`` ``plan()`` +
@@ -87,7 +87,7 @@ from machine.priced_calculus import (  # noqa: E402
 )
 from machine.symplectic_calculus import SymplecticLedger, SymplecticState  # noqa: E402
 
-Q_LDPC_SHA = "9d30c66a43bf7c275196267d369ddab171bfd72f"
+Q_LDPC_SHA = "6b1929b26eec7e9763238bdabd729de4141744a8"
 DEFAULT_SEED = 20261125
 DEFAULT_REPORT_PATH = Path(tempfile.gettempdir()) / "stress_campaign_report.json"
 
@@ -161,14 +161,24 @@ CONSUMER_MODULES = (
     "machine/connectivity.py",
     "machine/tower_prices.py",
     "machine/gf2.py",
+    "machine/discovery_loop.py",
+    "machine/board.py",
+    "machine/witness_search.py",
+    "machine/move_families.py",
+    "machine/discovery_sources.py",
+    "machine/frontier_search.py",
+    "machine/constructor_samplers.py",
+    "machine/composite_sources.py",
+    "machine/challenge_gate.py",
+    "machine/designed_samplers.py",
 )
 
 # Allowlist of known pre-existing consumer/planner violations, keyed by stable
-# violation_id and linked to an open GitHub issue number. Keeping bugs visible
-# here instead of silently fixing them inside #577 preserves the #577 boundary.
+# violation_id and linked to an open GitHub issue number. A known bug stays
+# visible here rather than being fixed silently inside the battery.
 KNOWN_VIOLATIONS: dict[str, dict[str, str]] = {}
 
-# Operational definition of prune precision (issue #577 review, vprusso #3):
+# Operational definition of prune precision:
 # A planner `prune` verdict asserts `child_ledger.full.upper < target`.
 # Because `qldpc_verify.py` verifies exported witnesses (certifying
 # `d <= earned_distance["d"]["value"]`) and runs randomized RIS refutation
@@ -348,7 +358,7 @@ def _random_css_state(rng: random.Random, n: int) -> CodeState:
 
 
 # ---------------------------------------------------------------------------
-# Phase 0: Oracle import-path hygiene (vprusso #1)
+# Phase 0: Oracle import-path hygiene
 # ---------------------------------------------------------------------------
 
 
@@ -392,7 +402,7 @@ def check_oracle_import_hygiene(
         "ld = DistanceLedger.from_challenge(st, doc)\n"
         "plan(st, ld, target=3, structural=True, reduce_display=True, "
         "support_search={'budget': 64, 'max_weight': 3}, sector_swap=True, ranking='pareto')\n"
-        "plan_chain(st, ld, target=3, depth=1, structural=True)\n"
+        "plan_chain(st, ld, target=3, depth=2, structural=True)\n"
         "bounded_support_search(st, budget=64, max_weight=3)\n"
         "bounded_sector_search(st, ld, target_sector='X', target=3, budget=32, max_depth=1)\n"
         "loaded = [m for m in sys.modules if m == 'machine.oracle' or m.endswith('.oracle')]\n"
@@ -434,7 +444,7 @@ def check_oracle_import_hygiene(
 
 
 # ---------------------------------------------------------------------------
-# Quadrant 1: Oracle differential at small n (vprusso #2)
+# Quadrant 1: Oracle differential at small n
 # ---------------------------------------------------------------------------
 
 
@@ -680,6 +690,18 @@ def _constructor_battery_specs() -> list[dict]:
             },
         },
         {
+            "label": "A-QUOTIENT/z2-swap",
+            "spec": {
+                "constructor": "A-QUOTIENT",
+                "state": CodeState(
+                    (0, 1, 2, 3),
+                    (Row("a1", "X", (0, 1)), Row("a2", "X", (2, 3))),
+                    frozenset({"a1", "a2"}),
+                ),
+                "action": [{0: 0, 1: 1, 2: 2, 3: 3}, {0: 2, 1: 3, 2: 0, 3: 1}],
+            },
+        },
+        {
             "label": "PP-SCALE/cpm2-to-3",
             "spec": {
                 "constructor": "PP-SCALE",
@@ -689,7 +711,75 @@ def _constructor_battery_specs() -> list[dict]:
                 "blocks_z": cpm_bz,
             },
         },
+        {
+            "label": "L-BRUHAT/s4-union",
+            "spec": {
+                "constructor": "L-BRUHAT",
+                "coxeter": [[1, 3, 2], [3, 1, 3], [2, 3, 1]],
+                "words": [[0, 1], [1, 2, 1, 0]],
+                "degree": 2,
+            },
+        },
+        {
+            "label": "L-MONOMIAL/rm1-m4",
+            "spec": {
+                "constructor": "L-MONOMIAL",
+                "m": 4,
+                "delta": [[0], [1], [2], [3]],
+                "gamma": [[]],
+            },
+        },
+        {
+            "label": "L-BOOTSTRAP/hgp-210",
+            "spec": {
+                "constructor": "L-BOOTSTRAP",
+                "checks": [[[1, 1, 0], [0, 1, 1]], [[1, 1], [1, 1], [0, 0]]],
+                "q": 1,
+                "w": 0,
+                "solutions": [[[0, 1], [[0], [1]]]],
+            },
+        },
+        {
+            "label": "L-SHEAF/torus2",
+            "spec": dict(_torus2_sheaf(), constructor="L-SHEAF", degree=1),
+        },
+        {
+            "label": "L-CLIFFORD-IMAGE/block4",
+            "spec": {
+                "constructor": "L-CLIFFORD-IMAGE",
+                "n": 4,
+                "block_size": 2,
+                "stabilizers": ["XXXI", "ZZIX"],
+                "cliffords": [
+                    [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+                    [[1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 0, 0]],
+                ],
+            },
+        },
     ]
+
+
+def _torus2_sheaf() -> dict:
+    """The constant sheaf on the 2 x 2 square torus (`L-SHEAF`): vertices,
+    edges h(x, y) = (x, y)-(x+1, y) and v(x, y) = (x, y)-(x, y+1), faces."""
+    def vtx(x, y):
+        return 2 * (x % 2) + y % 2
+
+    def h(x, y):
+        return 4 + vtx(x, y)
+
+    def v(x, y):
+        return 8 + vtx(x, y)
+
+    cells = [0] * 4 + [1] * 8 + [2] * 4
+    incidences = []
+    for x in range(2):
+        for y in range(2):
+            incidences += [(vtx(x, y), h(x, y)), (vtx(x + 1, y), h(x, y)),
+                           (vtx(x, y), v(x, y)), (vtx(x, y + 1), v(x, y)),
+                           (h(x, y), 12 + vtx(x, y)), (h(x, y + 1), 12 + vtx(x, y)),
+                           (v(x, y), 12 + vtx(x, y)), (v(x + 1, y), 12 + vtx(x, y))]
+    return {"cells": cells, "incidences": incidences}
 
 
 def _ref_domination_axes(cand: dict) -> tuple:
@@ -710,6 +800,10 @@ def _ref_domination_prune_indices(batch: list[dict]) -> list[int]:
         dominated = False
         for j, b in enumerate(axes):
             if i == j:
+                continue
+            # k guards: a candidate behind on k never drops one ahead on it.
+            k_top, k_bottom = batch[j].get("k"), batch[i].get("k")
+            if k_top is not None and k_bottom is not None and k_top < k_bottom:
                 continue
             if all(x >= y for x, y in zip(b, a)) and any(x > y for x, y in zip(b, a)):
                 dominated = True
@@ -763,7 +857,7 @@ def run_quadrant_1_oracle_differential(
     pareto_trials: int = 30,
     budget_seconds: float | None = None,
 ) -> dict:
-    """Quadrant 1: all 17 admitted constructors, Pareto/domination brute-force
+    """Quadrant 1: all 21 admitted constructors, Pareto/domination brute-force
     cross-check, and small-n planner/search oracle differential."""
     # Oracle is imported ONLY inside the verifier helper, never by consumer/planner.
     from machine.oracle import ORACLE_N_CEILING, exact_distances
@@ -771,7 +865,7 @@ def run_quadrant_1_oracle_differential(
     t0 = time.monotonic()
     rng = random.Random(seed + 101)
 
-    # 1a. All 17 admitted constructors
+    # 1a. All 21 admitted constructors
     specs = _constructor_battery_specs()
     covered_constructors = set()
     constructor_checks = 0
@@ -1181,7 +1275,7 @@ def run_quadrant_1_oracle_differential(
 
 
 # ---------------------------------------------------------------------------
-# Quadrant 2: Gate differential at medium n (vprusso #3)
+# Quadrant 2: Gate differential at medium n
 # ---------------------------------------------------------------------------
 
 
@@ -1538,7 +1632,7 @@ def run_quadrant_2_gate_differential(
 
 
 # ---------------------------------------------------------------------------
-# Quadrant 3: Invariant fuzzing across all n (vprusso #7)
+# Quadrant 3: Invariant fuzzing across all n
 # ---------------------------------------------------------------------------
 
 
@@ -2392,6 +2486,28 @@ def run_quadrant_4_adversarial(
             },
         ),
         (
+            "clifford_image_nonsplit",
+            {
+                "constructor": "L-CLIFFORD-IMAGE",
+                "n": 4,
+                "block_size": 2,
+                "stabilizers": ["XXXY"],
+                "cliffords": [
+                    [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+                    [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
+                ],
+            },
+        ),
+        (
+            "sheaf_noncomposing_coboundaries",
+            dict(
+                _torus2_sheaf(),
+                constructor="L-SHEAF",
+                degree=1,
+                incidences=_torus2_sheaf()["incidences"][:-1],
+            ),
+        ),
+        (
             "pp_scale_bad_P",
             {
                 "constructor": "PP-SCALE",
@@ -2399,6 +2515,29 @@ def run_quadrant_4_adversarial(
                 "P": 0,
                 "blocks_x": [[(1, 0), (1, 0)]],
                 "blocks_z": [[(1, 0), (1, 0)]],
+            },
+        ),
+        (
+            "bruhat_non_crystallographic",
+            {
+                "constructor": "L-BRUHAT",
+                "coxeter": [[1, 5], [5, 1]],
+                "words": [[0, 1]],
+                "degree": 1,
+            },
+        ),
+        (
+            "monomial_gamma_outside_delta",
+            {"constructor": "L-MONOMIAL", "m": 3, "delta": [[0]], "gamma": [[1]]},
+        ),
+        (
+            "bootstrap_equation_fails",
+            {
+                "constructor": "L-BOOTSTRAP",
+                "checks": [[[1, 1]], [[1, 1]], [[1, 1]]],
+                "q": 2,
+                "w": 0,
+                "solutions": [[[0, 1, 2], [[0]]]],
             },
         ),
     ]
@@ -2510,7 +2649,7 @@ def run_quadrant_4_adversarial(
 
 
 # ---------------------------------------------------------------------------
-# Scale ladder: n = 100-120 named board parents (vprusso #6)
+# Scale ladder: n = 100-120 named board parents
 # ---------------------------------------------------------------------------
 
 
@@ -2746,7 +2885,6 @@ def run_battery(
     total_elapsed = time.monotonic() - t_total
     return {
         "schema": "stress_campaign.v1",
-        "issue": "#577",
         "note": (
             "Empirical discovery-loop stress battery only (AGENTS.md Hard rules): "
             "zero violations means the run failed to falsify, never a proof of soundness."

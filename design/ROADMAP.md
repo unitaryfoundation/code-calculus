@@ -56,21 +56,26 @@ otherwise distance cells remain `unavailable` or `not yet defined`. Interval
 transformer soundness under these hypotheses (`OBL-GATE6-CSS-EXTENSIONS`) is
 discharged by hand derivation in §4.32 and mechanized conditionally in
 [`lean/CodeCalculus/Gate6Soundness.lean`](../lean/CodeCalculus/Gate6Soundness.lean).
+By the 2026-12-02 ladder audit, every admitted operation below rung 6 other
+than `E-GLUE` is at rung 4 (`state-sound`).
 
 | Entry | Rung | Notes |
 | --- | --- | --- |
-| `E-GLUE` | 5 — `contract-stated` | Binary-only expression constructor `glue(e₁, e₂; seams)` ([`spec/TERM_LANGUAGE.md`](../spec/TERM_LANGUAGE.md) §1–§2). Both witness fields are defined ([`spec/STATE_MODEL.md`](../spec/STATE_MODEL.md) §1a; [`WitnessFields.lean`](../lean/CodeCalculus/WitnessFields.lean)). Algebraic extraction and family-level `AdmissibleSeam` soundness are mechanized across `ExactGlue*.lean`, `LogicalWitness.lean`, `AdmissibleSeamFamily.lean`, `Gate6Exact.lean`, and `GlueExtraction.lean`; the remaining geometric step (planar move words $\to$ `AdmissibleSeam`) is recorded in [`ADMISSIBLE_SEAM_FAMILY.md`](ADMISSIBLE_SEAM_FAMILY.md). |
-| `E-GRAFT` | 3 — `transition-defined` | Conditional construction extension; `OBL-GRAFT-TRANSITION-SOUNDNESS`, `OBL-PRICED-INTERVAL-SOUNDNESS`, and `OBL-PRICED-INPUT-SEMANTICS` discharged by hand derivation (§4.12–§4.14). |
-| `E-PEEL`, `E-PUNCTURE` | 3 — `transition-defined` | Typed transitions and carry/refutation derivations in [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §4.28–§4.29; exact peel relations mechanized in [`ExactPeel.lean`](../lean/CodeCalculus/ExactPeel.lean). |
-| `E-EXTEND` | 3 — `transition-defined` | Patch growth / breeding (§4.30), with conditional `extend_distance_loss` cell (`OBL-EXTEND-DISTANCE-LOSS`). |
-| `E-LOCAL-HADAMARD` | 3 — `transition-defined` | Sector swap on $T = Q$ and split-subset $\varnothing \subsetneq T \subsetneq Q$ under the splitting guard (§4.27); involution, conjugation, and split-subset distance laws mechanized in [`DualityAdjunction.lean`](../lean/CodeCalculus/DualityAdjunction.lean) and [`SplitHadamard.lean`](../lean/CodeCalculus/SplitHadamard.lean). |
-| `E-SPLIT` | 3 — `transition-defined` | Separating deletion `split(Q_A; R)` derived over `C-DELETE-CHECK` and `C-SEQUENCE` (§4.48; conditional block-interval cell; [`SplitCommand.lean`](../lean/CodeCalculus/SplitCommand.lean)). Two-state projection is refused. |
-| `C-COLUMN-CNOT` | 3 — `transition-defined` | Invertible CSS-preserving column map `cnotSwap(U)` (§4.42; [`ColumnCnot.lean`](../lean/CodeCalculus/ColumnCnot.lean)). |
-| `P-REBASE` | 3 — `transition-defined` | Presentation rebasing `rebase(τ; M)` (§4.26, discharging `OBL-REBASE-GENERATION`); rank preservation mechanized in [`RebaseRankSector.lean`](../lean/CodeCalculus/RebaseRankSector.lean). |
+| `E-GLUE` | 5 — `contract-stated` | Binary-only expression constructor `glue(e₁, e₂; seams)` ([`spec/TERM_LANGUAGE.md`](../spec/TERM_LANGUAGE.md) §1–§2). Both witness fields are defined ([`spec/STATE_MODEL.md`](../spec/STATE_MODEL.md) §1a; [`WitnessFields.lean`](../lean/CodeCalculus/WitnessFields.lean)). Algebraic extraction, `AdmissibleSeam` $\to$ `glueField` equality, and the closure of the `glueLedger` Z upper endpoint by a witness validated in the glued child are mechanized across `ExactGlue*.lean`, `LogicalWitness.lean`, `AdmissibleSeamFamily.lean`, `Gate6Exact.lean`, and `GlueExtraction.lean`; the remaining geometric step (planar move words $\to$ `AdmissibleSeam`) is recorded in [`ADMISSIBLE_SEAM_FAMILY.md`](ADMISSIBLE_SEAM_FAMILY.md). |
+| `E-GRAFT` | 6 — `contract-proved` (2026-12-02, for its proved properties) | Conditional construction extension; exact post-graft full distance stays `open`/`unavailable` without a supplied price; `OBL-GRAFT-TRANSITION-SOUNDNESS`, `OBL-PRICED-INTERVAL-SOUNDNESS`, and `OBL-PRICED-INPUT-SEMANTICS` discharged by hand derivation (§4.12–§4.14). |
+| `E-PEEL`, `E-PUNCTURE` | 4 — `state-sound` | Typed transitions and carry/refutation derivations in [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §4.28–§4.29; exact peel relations mechanized in [`ExactPeel.lean`](../lean/CodeCalculus/ExactPeel.lean). |
+| `E-EXTEND` | 4 — `state-sound` | Patch growth / breeding (§4.30), with conditional `extend_distance_loss` cell (`OBL-EXTEND-DISTANCE-LOSS`). |
+| `E-LOCAL-HADAMARD` | 4 — `state-sound` | Sector swap on $T = Q$ and split-subset $\varnothing \subsetneq T \subsetneq Q$ under the splitting guard (§4.27); involution, conjugation, and split-subset distance laws mechanized in [`DualityAdjunction.lean`](../lean/CodeCalculus/DualityAdjunction.lean) and [`SplitHadamard.lean`](../lean/CodeCalculus/SplitHadamard.lean). |
+| `E-SPLIT` | 4 — `state-sound` | Separating deletion `split(Q_A; R)` derived over `C-DELETE-CHECK` and `C-SEQUENCE` (§4.48; conditional block-interval cell; [`SplitCommand.lean`](../lean/CodeCalculus/SplitCommand.lean)). Two-state projection is refused. |
+| `C-COLUMN-CNOT` | 4 — `state-sound` | Invertible CSS-preserving column map `cnotSwap(U)` (§4.42; [`ColumnCnot.lean`](../lean/CodeCalculus/ColumnCnot.lean)). |
+| `P-RELABEL` | 4 — `state-sound` | Qubit relabeling as the command `relabel(σ)` (admitted 2026-11-27; [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §4.56, exact carry in [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2n); `OBL-PRESENTATION-CONJUGATION` discharged on its stated scope as a law about commands ([`Relabel.lean`](../lean/CodeCalculus/Relabel.lean)). |
+| `E-DECOUPLE` | 4 — `state-sound` | Certificate-checked translation-invariant decoupling `decouple(L; q; A; γ; T_X, T_Z)` (admitted 2026-11-27; [`spec/TAXONOMY.md`](../spec/TAXONOMY.md) §2.19, [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §4.57, [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2m), derived over `E-EXTEND` and `C-COLUMN-CNOT`; the source paper's criterion is not an input. |
+| `P-REBASE` | 4 — `state-sound` | Presentation rebasing `rebase(τ; M)` (§4.26, discharging `OBL-REBASE-GENERATION`); rank preservation mechanized in [`RebaseRankSector.lean`](../lean/CodeCalculus/RebaseRankSector.lean). |
 
-### Expression constructors (rung 3 — `transition-defined`)
+### Expression constructors (rung 4 — `state-sound`)
 
-All expression constructors below are admitted at rung 3 with productions in
+All 23 expression constructors below are admitted (rung 3) and, by the
+2026-12-02 ladder audit, promoted to rung 4 (`state-sound`), with productions in
 [`spec/TERM_LANGUAGE.md`](../spec/TERM_LANGUAGE.md) §1–§2, cards in
 [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §2, and
 default distance intervals $[0, +\infty)$ per
@@ -93,6 +98,10 @@ distance lower-bound rules):
 - **Nullary and interface constructors:** `L-EMPTY`, `L-FREE`, `A-PULLBACK`,
   and `A-PUSHOUT` ([`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md)
   §4.43; [`NULLARY_AND_INTERFACE_CONSTRUCTORS.md`](NULLARY_AND_INTERFACE_CONSTRUCTORS.md)).
+- **Admitted 2026-11-27:** `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`
+  (§4.50–§4.52), `L-SHEAF` (§4.54), `L-CLIFFORD-IMAGE` (§4.55), and the
+  CSS-preserving instance of `A-QUOTIENT`, `quotient(e; α)` (§4.58), none with a
+  distance rule ([`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md)).
 
 ### Gate-realization and family-level judgment rows
 
@@ -121,10 +130,10 @@ distance lower-bound rules):
 
 ### Deferred CSS-layer operations (rung 1 — `taxonomy-only`)
 
-| Entry | Blocked by | Promotion criterion |
-| --- | --- | --- |
-| `P-RELABEL` | No grammar production; `OBL-PRESENTATION-CONJUGATION` out of scope | Admitting relabeling as ordinary syntax and discharging `OBL-PRESENTATION-CONJUGATION`. |
-| `A-QUOTIENT` | No grammar production (`spec/JUDGMENT_LAYER.md` §2i records the conditional monomial-quotient transfer-theorem slot only) | Typed quotient map/embedding syntax, well-formedness derivation, and distance/parameter cells. |
+None. `P-RELABEL` and `A-QUOTIENT` were the two entries of this table; both
+were admitted on 2026-11-27 (§2 above). `A-QUOTIENT` is admitted for its
+CSS-preserving instance only; the conditional monomial-quotient transfer-theorem
+slot of [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2i is unchanged.
 
 ### Extended-state (non-CSS) layer (rung 1 — `taxonomy-only`, deferred)
 
@@ -133,7 +142,9 @@ codes presented by symplectic check matrices with per-row signs alongside CSS
 codes). It is outside the current `C = (Q, X, Z, pres, used)` scope. A
 consumer-side prototype lives in
 [`machine/symplectic_calculus.py`](../machine/symplectic_calculus.py), which
-admits no calculus rules.
+admits no calculus rules. Admission of the layer was refused for `v0.3.0`
+(2026-11-18); a draft design note for it, with a re-evidencing plan, is proposed
+for review, is not reviewed or accepted, and the refusal stands.
 
 | Entry | Role and promotion prerequisite |
 | --- | --- |
@@ -143,6 +154,7 @@ admits no calculus rules.
 | `X-DRESSED-QUOTIENT` | Commuting-projector dressed quotient from higher-form/cup-polynomial backgrounds. |
 | `X-SUBSYSTEM`, `X-GAUGE-FIX` | Subsystem and gauge-fixing extensions. |
 | `X-WEIGHT-REDUCTION` | 3-local subsystem weight reduction via layer codes. |
+| `X-EAQLRC` | Entanglement-assisted CSS-like constructor: two classical codes (dual-containment dropped) plus $c = \mathrm{rank}(H_X H_Z^T)$ ebits with noiseless receiver halves $B$, giving extended rows that are CSS on $Q \sqcup B$ ([`spec/TAXONOMY.md`](../spec/TAXONOMY.md) §4.9). Stays at rung 1 (2026-11-26): the non-CSS stabilizer sort is not its blocker; it waits on a subset-relative distance and locality property (counted on $Q$ only) and a typed noiseless-register designation. |
 
 ### Other candidate constructions and judgment extensions
 
@@ -152,11 +164,11 @@ admitted to [`spec/`](../spec/) without a formal promotion decision:
 | Candidate | Summary & current status |
 | --- | --- |
 | **Mapping-cone constructor** | Formulated and audited in [`MAPPING_CONE_CONSTRUCTOR.md`](MAPPING_CONE_CONSTRUCTOR.md) with consumer prototype in [`machine/experiments/mapping_cone.py`](../machine/experiments/mapping_cone.py). Needs resolution of distance-formula hypotheses and `L-` placement. |
-| **Decoupling of translation-invariant CSS codes** | Formulated in [`DECOUPLING_CONSTRUCTOR.md`](DECOUPLING_CONSTRUCTOR.md) as a certificate-checked SUM/SWAP circuit relation with prototype in [`machine/experiments/translation_invariant_decoupling.py`](../machine/experiments/translation_invariant_decoupling.py). Requires translation-invariance data outside the core state model. |
+| **Decoupling of translation-invariant CSS codes** | Formulated in [`DECOUPLING_CONSTRUCTOR.md`](DECOUPLING_CONSTRUCTOR.md) as a certificate-checked SUM/SWAP circuit relation with prototype in [`machine/experiments/translation_invariant_decoupling.py`](../machine/experiments/translation_invariant_decoupling.py). Admitted 2026-11-27 as the command `E-DECOUPLE` (§2 above), not as a constructor; the torus is read from the argument, so the state model is unchanged. |
 | **Multi-band patch count** | Construction metadata prototype in [`machine/experiments/multi_band_patch_count.py`](../machine/experiments/multi_band_patch_count.py); physical check-structure reconstruction from geometry remains open. |
 | **Positive composition criteria & insufficiency** | Baseline seam certificate and no-go obstruction are in [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2e; richer interface classification and boundary-signature certificates remain candidate extensions. |
 | **CNOT-disguised direct sums & depth-one equality** | Conditional presentation-transform judgment candidates; must preserve Hamming-weight non-invariance under general Clifford conjugation. |
-| **Hole punch (`E-PUNCTURE` pricing)** | Full hole price remains `unavailable` in [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2f pending acceptance of a strict-interior lower bound. |
+| **Hole punch (`E-PUNCTURE` pricing)** | Full hole price remains `unavailable` in [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2f. A per-puncture conditional cell on supplied minima was admitted 2026-11-28 (§2a) and uses no closed form; a geometric hole-price cell waits on acceptance of a strict-interior lower bound. |
 | **Graphlike exposure & arbitrary-$k_{\mathrm{in}}$ tower pricing** | Price-provider extensions documented in [`DERIVED_RELATIONS.md`](DERIVED_RELATIONS.md) §2a and §3a; column-weight-three hardness stays out of the graphlike provider. |
 
 ### Evaluator and Lean mechanization status

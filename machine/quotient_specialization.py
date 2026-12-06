@@ -6,13 +6,14 @@ transfer-theorem cell (``spec/JUDGMENT_LAYER.md`` §2i; Hsin, arXiv 2611.09538v1
 §3.3).
 
 Boundary:
-    ``A-QUOTIENT`` remains ``taxonomy-only`` at rung 1. This module is **not**
-    an admitted ``EvalExpr`` constructor (it does not register ``A-QUOTIENT`` in
-    ``machine/constructors.py`` ``ADMITTED_CONSTRUCTORS``) and it never computes
-    exact distances, Tate-cohomology counts, or uncertified lower bounds. It
-    enforces the freeness and CSS-preserving applicability constraints, records
-    duality-quotient routing, and records supplied transfer-theorem inputs under
-    the priced-hypothesis boundary.
+    ``A-QUOTIENT`` is admitted (2026-11-27) as the expression
+    production ``quotient(e; alpha)``, CSS-preserving instance only, at
+    ``transition-defined``; the constructor is ``machine/constructors.py``
+    ``quotient_code``, which calls this module for its applicability check.
+    This module never computes exact distances, Tate-cohomology counts, or
+    uncertified lower bounds. It enforces the freeness and CSS-preserving
+    applicability constraints, records duality-quotient routing, and records
+    supplied transfer-theorem inputs under the priced-hypothesis boundary.
 """
 
 from __future__ import annotations
@@ -293,7 +294,7 @@ def route_monomial_quotient(
     base_fields = {
         "taxonomy_id": "A-QUOTIENT",
         "specialization": "monomial-quotient",
-        "taxonomy_status": "taxonomy-only",
+        "taxonomy_status": "transition-defined",
         "qubits": qtuple,
         "orbits": orbits,
         "representatives": chosen_reps,
@@ -495,7 +496,7 @@ def transfer_theorem_cell(
     return {
         "taxonomy_id": "A-QUOTIENT",
         "specialization": "monomial-quotient",
-        "taxonomy_status": "taxonomy-only",
+        "taxonomy_status": "transition-defined",
         "cell_status": "conditional",
         "computed_distance": False,
         "usable_automatic_bound": False,

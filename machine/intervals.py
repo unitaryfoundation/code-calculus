@@ -58,6 +58,19 @@ def _min_upper(left, right):
         return left
     return min(left, right)
 
+def peel_unit_in_span(state, qubit, sector):
+    """Whether e_q lies in the span of the displayed ``sector`` rows.
+
+    The premise of the exact `E-PEEL` cell of
+    spec/OPERATIONAL_SEMANTICS.md §4.61, decided by elimination on the
+    display; no distance is computed.
+    """
+    if qubit not in state.Q:
+        return False
+    return in_span(support_mask((qubit,)),
+                   [row.mask for row in state.sector_rows(sector)])
+
+
 def _transport_interval(lower, upper):
     """Build a transported interval, refusing a contradictory one.
 
@@ -111,12 +124,17 @@ class DistanceLedger:
         # never aliases data owned by the caller.  A witness keeps the
         # confidence label it was given and gets none otherwise: the label
         # describes how deep the search that found the witness went, and the
-        # ledger has no basis for inventing one (issue #632).
+        # ledger has no basis for inventing one.
         self.witnesses = _copy_witnesses({
             "X": (witnesses or {}).get("X", []),
             "Z": (witnesses or {}).get("Z", []),
         })
         self.conditions = _copy_conditions(conditions or [])
+
+    @classmethod
+    def unknown(cls):
+        """Return an uninformative ``[0, +inf)`` ledger with no witnesses or conditions."""
+        return cls(Interval(0, None), {"X": Interval(0, None), "Z": Interval(0, None)})
 
     @classmethod
     def for_constructed(cls, state, lower_bounds=None, witnesses=None, constructor_cell=None, intervals=None):
@@ -340,7 +358,23 @@ class DistanceLedger:
                    witnesses=validated_witnesses, conditions=conditions)
 
     @classmethod
-    def from_challenge(cls, state, document, lower_bounds=None):
+    def from_challenge(cls, state, document, lower_bounds=None, *,
+                       document_lower_bound=False):
+        """The ledger of an ingested challenge entry or parent-pool record.
+
+        Upper endpoints come from the document's validated witnesses. Lower
+        endpoints start at 0 and rise only on a sourced input: an entry of
+        ``lower_bounds`` (``{"value": n, "source": "..."}``), or, only when
+        the caller passes ``document_lower_bound=True``, the full-distance
+        ``distance.lower_bound`` of a qldpc-challenge parent-pool record of
+        tier ``exact`` or ``lower_bounded`` (`challenge_lower_bound`),
+        recorded as an ``input lower bound`` whose source names the field,
+        tier, and slug read. The two combine by max. A full-distance bound
+        also raises both sector lower endpoints, since
+        ``d = min(d_X, d_Z)``. A bound above a validated witness is
+        `Malformed`. By default the document's ``tier`` and ``lower_bound``
+        are not read at all.
+        """
         lower_bounds = lower_bounds or {}
         if not isinstance(lower_bounds, dict):
             raise Malformed("supplied lower bounds must be an object")
@@ -392,6 +426,12 @@ class DistanceLedger:
             )
         if not isinstance(d_lower, int) or isinstance(d_lower, bool) or d_lower < 0:
             raise Malformed("supplied lower bounds must be nonnegative integers")
+        if document_lower_bound:
+            carried = challenge_lower_bound(document)
+            if carried is not None and carried["value"] > d_lower:
+                d_lower = carried["value"]
+                conditions.append({"cell": "input lower bound", "property": "d",
+                                   "source": carried["source"]})
         side_min_lower = min(
             (bound.lower for bound in side_bounds.values() if bound.lower is not None),
             default=None,
@@ -470,6 +510,12 @@ class DistanceLedger:
         extinction_factor = None
         if not isinstance(hypothesis, dict) or not isinstance(observations, dict):
             raise Malformed("hypotheses and observations must be objects")
+        supplied_lb = hypothesis.get("lower_bounds")
+        if supplied_lb is not None and supplied_lb != {}:
+            raise NoDerivation(
+                "supplied lower_bounds are not a licensed propagate hypothesis; "
+                "use a sourced constructor or conditional cell"
+            )
         if not isinstance(operation, dict) or not isinstance(operation.get("op"), str):
             raise Malformed("operation must be an object with a string 'op'")
         out = self.copy()
@@ -620,6 +666,13 @@ class DistanceLedger:
                     out.full = Interval(new_lower, None)
                 else:
                     out.full = Interval(new_lower, out.full.upper)
+            add_cond = {
+                "cell": "C-ADD-CHECK",
+                "status": "structural",
+                "carried": "lower-bounds",
+            }
+            if add_cond not in out.conditions:
+                out.conditions.append(add_cond)
         elif op == "C-DELETE-CHECK":
             out.full = Interval(0, self.full.upper)
             out.sector = {side: Interval(0, self.sector[side].upper)
@@ -834,63 +887,88 @@ class DistanceLedger:
                 # cell, plus a conditional cell when a price is supplied.
                 if selected not in ("X", "Z"):
                     raise Malformed("E-PEEL operation requires sector 'X' or 'Z'")
-                sel_lower = self.sector[selected].lower
-                opp_lower = self.sector[other].lower
-                opp_lower_less_one = (None if opp_lower is None
-                                      else max(opp_lower - 1, 0))
-                opp_upper = self.sector[other].upper
-                sel = Interval(sel_lower, None)
-                opp = _transport_interval(opp_lower_less_one, opp_upper)
-                price = hypothesis.get("peel_price")
-                if price is not None:
-                    if not isinstance(price, dict):
-                        raise NoDerivation("peel price hypothesis must be an object")
-                    evidence = price.get("evidence")
-                    if not isinstance(evidence, str) or not evidence.strip():
-                        raise NoDerivation("peel price requires an evidence reference")
-                    w_expose = price.get("w_expose")
-                    w_avoid = price.get("w_avoid")
-                    if w_expose is None and w_avoid is None:
-                        raise NoDerivation("peel price needs w_expose, w_avoid, or both")
-                    if w_expose is not None and (not isinstance(w_expose, int)
-                                                 or isinstance(w_expose, bool)
-                                                 or w_expose < 0):
-                        raise NoDerivation("peel price w_expose must be a nonnegative integer")
-                    if w_avoid is not None and (not isinstance(w_avoid, int)
-                                                or isinstance(w_avoid, bool)
-                                                or w_avoid <= 0):
-                        raise NoDerivation("peel price w_avoid must be a positive integer")
-                    if w_expose is not None:
-                        # d_sigma' = min(d_sigma, w_expose): the price is
-                        # indexed to the opposite sector, as the graft's.
-                        opp = _transport_interval(
-                            _min_upper(opp_lower, w_expose),
-                            _min_upper(opp_upper, w_expose))
-                    if w_avoid is not None:
-                        # d_tau' = w_avoid exactly; a value below the
-                        # carried selected lower bound contradicts §4.28
-                        # and is refused, not widened.
-                        if sel_lower is not None and w_avoid < sel_lower:
-                            raise NoDerivation(
-                                "peel price w_avoid %d is below the carried "
-                                "selected-sector lower bound %d" % (w_avoid, sel_lower))
-                        sel = Interval(w_avoid, w_avoid)
-                    out.conditions.append({
-                        "cell": "E-PEEL price", "status": "conditional",
-                        "evidence": evidence, "selected_sector": selected,
-                        "exposure_sector": other,
-                        "w_expose": w_expose, "w_avoid": w_avoid})
-                out.sector = {selected: sel, other: opp}
-                # d' = min(d_tau', d_sigma'): both endpoints are minima of
-                # the sector endpoints (`_min_upper` reads None as +inf,
-                # which is the k = 0 reading of a missing lower bound).
-                out.full = _transport_interval(
-                    _min_upper(sel.lower, opp.lower),
-                    _min_upper(sel.upper, opp.upper))
-                out.conditions.append({"cell": "E-PEEL", "status": "structural",
-                                       "carried": "selected-lower,opposite-lower-less-one,"
-                                                  "opposite-upper,full-min",
-                                       "selected_sector": selected})
+                qubit = operation.get("qubit")
+                if (parent_state is not None and isinstance(qubit, int)
+                        and not isinstance(qubit, bool) and qubit >= 0
+                        and peel_unit_in_span(parent_state, qubit, selected)):
+                    # §4.61: e_q lies in the span of the displayed
+                    # selected-sector rows, a rank test on the display. Then
+                    # no opposite-sector logical meets q (w_expose = +inf) and
+                    # some minimum-weight selected-sector logical avoids q
+                    # (w_avoid = d_tau), so §4.28's two relations give
+                    # d_tau' = d_tau, d_sigma' = d_sigma and d' = d: every
+                    # interval carries unchanged. Nothing is supplied, so a
+                    # peel price is refused rather than combined.
+                    if hypothesis.get("peel_price") is not None:
+                        raise NoDerivation(
+                            "peel price is not accepted when e_q lies in the "
+                            "selected sector's row space: every interval "
+                            "carries exactly (spec/OPERATIONAL_SEMANTICS.md "
+                            "§4.61); tighten the parent ledger instead")
+                    out.full = self.full
+                    out.sector = {side: self.sector[side] for side in ("X", "Z")}
+                    out.conditions.append({"cell": "E-PEEL unit in span",
+                                           "status": "structural",
+                                           "carried": "exact",
+                                           "selected_sector": selected})
+                else:
+                    sel_lower = self.sector[selected].lower
+                    opp_lower = self.sector[other].lower
+                    opp_lower_less_one = (None if opp_lower is None
+                                          else max(opp_lower - 1, 0))
+                    opp_upper = self.sector[other].upper
+                    sel = Interval(sel_lower, None)
+                    opp = _transport_interval(opp_lower_less_one, opp_upper)
+                    price = hypothesis.get("peel_price")
+                    if price is not None:
+                        if not isinstance(price, dict):
+                            raise NoDerivation("peel price hypothesis must be an object")
+                        evidence = price.get("evidence")
+                        if not isinstance(evidence, str) or not evidence.strip():
+                            raise NoDerivation("peel price requires an evidence reference")
+                        w_expose = price.get("w_expose")
+                        w_avoid = price.get("w_avoid")
+                        if w_expose is None and w_avoid is None:
+                            raise NoDerivation("peel price needs w_expose, w_avoid, or both")
+                        if w_expose is not None and (not isinstance(w_expose, int)
+                                                     or isinstance(w_expose, bool)
+                                                     or w_expose < 0):
+                            raise NoDerivation("peel price w_expose must be a nonnegative integer")
+                        if w_avoid is not None and (not isinstance(w_avoid, int)
+                                                    or isinstance(w_avoid, bool)
+                                                    or w_avoid <= 0):
+                            raise NoDerivation("peel price w_avoid must be a positive integer")
+                        if w_expose is not None:
+                            # d_sigma' = min(d_sigma, w_expose): the price is
+                            # indexed to the opposite sector, as the graft's.
+                            opp = _transport_interval(
+                                _min_upper(opp_lower, w_expose),
+                                _min_upper(opp_upper, w_expose))
+                        if w_avoid is not None:
+                            # d_tau' = w_avoid exactly; a value below the
+                            # carried selected lower bound contradicts §4.28
+                            # and is refused, not widened.
+                            if sel_lower is not None and w_avoid < sel_lower:
+                                raise NoDerivation(
+                                    "peel price w_avoid %d is below the carried "
+                                    "selected-sector lower bound %d" % (w_avoid, sel_lower))
+                            sel = Interval(w_avoid, w_avoid)
+                        out.conditions.append({
+                            "cell": "E-PEEL price", "status": "conditional",
+                            "evidence": evidence, "selected_sector": selected,
+                            "exposure_sector": other,
+                            "w_expose": w_expose, "w_avoid": w_avoid})
+                    out.sector = {selected: sel, other: opp}
+                    # d' = min(d_tau', d_sigma'): both endpoints are minima of
+                    # the sector endpoints (`_min_upper` reads None as +inf,
+                    # which is the k = 0 reading of a missing lower bound).
+                    out.full = _transport_interval(
+                        _min_upper(sel.lower, opp.lower),
+                        _min_upper(sel.upper, opp.upper))
+                    out.conditions.append({"cell": "E-PEEL", "status": "structural",
+                                           "carried": "selected-lower,opposite-lower-less-one,"
+                                                      "opposite-upper,full-min",
+                                           "selected_sector": selected})
         elif op == "E-PUNCTURE":
             # §4.29: same disposition as the peel -- no distance rule
             # carries; in particular even the qubit-named-by-no-row instance
@@ -898,6 +976,84 @@ class DistanceLedger:
             # can be the parent's lightest). Reset + child-witness uppers.
             out.full = Interval(0, None)
             out.sector = {side: Interval(0, None) for side in ("X", "Z")}
+            price = hypothesis.get("puncture_price")
+            if price is not None:
+                # §4.29 hole-price conditional cell. The
+                # reduction gives, per sector,
+                #   d'_sigma = min(w_avoid,sigma(q), w_hole,sigma(q)),
+                # with w_avoid over the parent's q-free logicals and w_hole
+                # over the q-free operators the deleted rows expose. Both
+                # are supplied, sourced inputs; "inf" means the set is
+                # empty. The consumer checks shape only, never a minimum.
+                if not isinstance(price, dict):
+                    raise NoDerivation("puncture_price hypothesis must be an object")
+                evidence = price.get("evidence")
+                if not isinstance(evidence, str) or not evidence.strip():
+                    raise NoDerivation("puncture_price requires a nonempty "
+                                       "evidence reference")
+                fields = {}
+                for side in ("X", "Z"):
+                    for name in ("w_avoid", "w_hole"):
+                        value = price.get("%s_%s" % (name, side))
+                        if value is None:
+                            continue
+                        if value == "inf" and isinstance(value, str):
+                            fields[(name, side)] = None
+                        elif (isinstance(value, bool) or not isinstance(value, int)
+                              or value <= 0):
+                            raise NoDerivation(
+                                "puncture_price %s_%s must be a positive integer "
+                                "or 'inf'" % (name, side))
+                        else:
+                            fields[(name, side)] = value
+                if not fields:
+                    raise NoDerivation("puncture_price needs a w_avoid or w_hole "
+                                       "for at least one sector")
+                for side in ("X", "Z"):
+                    has_avoid = ("w_avoid", side) in fields
+                    has_hole = ("w_hole", side) in fields
+                    if not (has_avoid or has_hole):
+                        continue
+                    parent_lower = self.sector[side].lower
+                    if has_avoid:
+                        w_avoid = fields[("w_avoid", side)]
+                        # w_avoid >= d_sigma(parent) >= L_sigma: a parent
+                        # logical avoiding q is a parent logical. A value
+                        # below the carried lower endpoint is refused.
+                        if w_avoid is not None and (parent_lower is None
+                                                    or w_avoid < parent_lower):
+                            raise NoDerivation(
+                                "puncture_price w_avoid_%s is below the carried "
+                                "%s lower bound" % (side, side))
+                    if has_avoid and has_hole:
+                        exact = _min_upper(fields[("w_avoid", side)],
+                                           fields[("w_hole", side)])
+                        out.sector[side] = Interval(exact, exact)
+                    elif has_hole:
+                        w_hole = fields[("w_hole", side)]
+                        out.sector[side] = _transport_interval(
+                            _min_upper(parent_lower, w_hole), w_hole)
+                    else:
+                        out.sector[side] = Interval(0, fields[("w_avoid", side)])
+                    if out.sector[side].lower is None and new_state.k() > 0:
+                        # With k' > 0 the child has a logical in each sector,
+                        # so its distance there is finite.
+                        raise NoDerivation(
+                            "puncture_price claims infinite %s distance on a "
+                            "k > 0 child" % side)
+                if new_state.k() == 0 and any(v is not None for v in fields.values()):
+                    # With k' = 0 the child has no logical in either sector,
+                    # so every supplied minimum is over an empty set.
+                    raise NoDerivation("puncture_price supplies a finite minimum "
+                                       "but the child has k = 0")
+                out.full = _transport_interval(
+                    _min_upper(out.sector["X"].lower, out.sector["Z"].lower),
+                    _min_upper(out.sector["X"].upper, out.sector["Z"].upper))
+                out.conditions.append({
+                    "cell": "E-PUNCTURE hole price", "status": "conditional",
+                    "evidence": evidence,
+                    **{"%s_%s" % key: ("inf" if value is None else value)
+                       for key, value in sorted(fields.items())}})
             out.conditions.append({"cell": "E-PUNCTURE", "status": "structural"})
         elif op == "E-EXTEND":
             if parent_state is None:
@@ -917,7 +1073,7 @@ class DistanceLedger:
                 out.full = Interval(0, None)
                 out.sector = {side: Interval(0, None) for side in ("X", "Z")}
                 if loss is not None:
-                    # §4.30 distance-loss conditional cell (issue #677): a supplied,
+                    # §4.30 distance-loss conditional cell: a supplied,
                     # sourced loss ell_tau licenses d'_tau >= d_tau - ell_tau,
                     # so the child lower endpoint is max(0, L_tau - ell_tau).
                     # The consumer checks shape only, never the loss itself.
@@ -1089,6 +1245,133 @@ class DistanceLedger:
                     "sectors": sorted(priced_sectors),
                 })
             out.conditions.append({"cell": "E-SPLIT", "status": "structural"})
+        elif op == "P-RELABEL":
+            # §4.56: relabeling is an isomorphism of presented states, so
+            # every interval carries exactly and each witness is carried
+            # along sigma (its support transported), then revalidated in the
+            # child by the common tail below.
+            from machine.state import relabel_pairs
+            sigma = dict(relabel_pairs(operation.get("mapping")))
+            for side in ("X", "Z"):
+                moved = []
+                for witness in out.witnesses[side]:
+                    if any(q not in sigma for q in witness["support"]):
+                        # dom(sigma) = Q is a premise, so such a witness was
+                        # already invalid in the parent: refuse, never drop.
+                        raise NoDerivation(
+                            "P-RELABEL witness support leaves dom(sigma)")
+                    entry = dict(witness)
+                    entry["support"] = sorted(sigma[q] for q in witness["support"])
+                    moved.append(entry)
+                out.witnesses[side] = moved
+            out.conditions.append({"cell": "P-RELABEL", "status": "structural"})
+        elif op == "E-DECOUPLE":
+            # §4.57: the ancilla extension leaves both sector distances
+            # unchanged, and the circuit's column map U gives the
+            # C-COLUMN-CNOT window [ceil(L / rho^-), rho U] in each sector
+            # (§2k), with the four norms computed from the circuit, never
+            # supplied. Witnesses are not carried; only child-valid ones are.
+            if parent_state is None:
+                raise NoDerivation("E-DECOUPLE transport needs the parent state")
+            from machine import decoupling
+            _child, info = decoupling.decouple(parent_state, *decoupling.parse(operation))
+            norms = decoupling.rho(info["U"], info["U_inverse"])
+            for side in ("X", "Z"):
+                lower, upper = self.sector[side].lower, self.sector[side].upper
+                forward, backward = norms[side], norms[side + "_inverse"]
+                new_lower = None if lower is None else -(-lower // backward)
+                new_upper = None if upper is None else forward * upper
+                out.sector[side] = _transport_interval(new_lower, new_upper)
+            lowers = [out.sector[side].lower for side in ("X", "Z")]
+            uppers = [out.sector[side].upper for side in ("X", "Z")]
+            finite = [value for value in lowers if value is not None]
+            full_lower = min(finite) if finite else None
+            full_upper = _min_upper(uppers[0], uppers[1])
+            # The parent's full interval may be tighter than the minimum of
+            # its sector intervals. Since d' = min(d'_X, d'_Z), the window
+            # [ceil(d / max rho^-), max rho * d] holds for the full distance
+            # too; intersect with it so that information is kept.
+            worst_back = max(norms["X_inverse"], norms["Z_inverse"])
+            worst_forward = max(norms["X"], norms["Z"])
+            parent_lower, parent_upper = self.full.lower, self.full.upper
+            if parent_lower is None:
+                full_lower = None
+            elif full_lower is not None:
+                full_lower = max(full_lower, -(-parent_lower // worst_back))
+            if parent_upper is not None:
+                full_upper = _min_upper(full_upper, worst_forward * parent_upper)
+            out.full = _transport_interval(full_lower, full_upper)
+            out.witnesses = {"X": [], "Z": []}
+            out.conditions.append({"cell": "E-DECOUPLE", "status": "structural",
+                                   "rho": norms, "ancillas": len(info["delta"])})
+        elif op == "C-COLUMN-CNOT":
+            # §4.42 / §2k: rewrite the display by U in GL(Q,2); each
+            # sector's endpoints transform by the computed window
+            # [ceil(L_sigma / rho_sigma^-), rho_sigma * U_sigma], with the
+            # four norms taken from U.  Full-distance endpoints follow the
+            # sector minima.  Witnesses are not carried automatically.
+            U = operation.get("U")
+            if U is None:
+                U = operation.get("matrix")
+            if U is None:
+                raise Malformed("C-COLUMN-CNOT requires 'U'")
+            from machine.css_preserving_cnot_swap import (
+                validate_u, rho_z, rho_z_inv, rho_x, rho_x_inv,
+            )
+            n = len(new_state.Q) if new_state is not None else (
+                len(parent_state.Q) if parent_state is not None else 0)
+            if n == 0:
+                if U not in (None, [], (), [[]]):
+                    raise Malformed(
+                        "C-COLUMN-CNOT matrix U must be 0x0 for an empty Q")
+                M = []
+            else:
+                try:
+                    M = validate_u(U, n)
+                except ValueError as exc:
+                    message = str(exc).lower()
+                    if "invertible" in message:
+                        raise NoDerivation(
+                            "C-COLUMN-CNOT matrix U is not invertible over F_2")
+                    raise Malformed(
+                        "C-COLUMN-CNOT matrix U must be a square binary matrix "
+                        "of side %d: %s" % (n, exc))
+            if n == 0:
+                rhoX = rhoXinv = rhoZ = rhoZinv = 1
+            else:
+                rhoX = rho_x(M)
+                rhoXinv = rho_x_inv(M)
+                rhoZ = rho_z(M)
+                rhoZinv = rho_z_inv(M)
+            norms = {"X": rhoX, "X_inverse": rhoXinv,
+                     "Z": rhoZ, "Z_inverse": rhoZinv}
+            for side, rho_fwd, rho_bwd in (
+                    ("X", rhoX, rhoXinv), ("Z", rhoZ, rhoZinv)):
+                lower = self.sector[side].lower
+                upper = self.sector[side].upper
+                new_lower = None if lower is None else -(-lower // rho_bwd)
+                new_upper = None if upper is None else rho_fwd * upper
+                out.sector[side] = _transport_interval(new_lower, new_upper)
+            lowers = [out.sector[side].lower for side in ("X", "Z")]
+            uppers = [out.sector[side].upper for side in ("X", "Z")]
+            finite_lowers = [v for v in lowers if v is not None]
+            full_lower = min(finite_lowers) if finite_lowers else None
+            full_upper = _min_upper(uppers[0], uppers[1])
+            out.full = _transport_interval(full_lower, full_upper)
+            out.witnesses = {"X": [], "Z": []}
+            out.conditions.append({"cell": "C-COLUMN-CNOT", "status": "structural",
+                                   "rho": norms})
+        elif op == "C-DIRECT-SUM":
+            right_ledger = (operation.get("right_ledger")
+                            or operation.get("right")
+                            or operation.get("other_ledger"))
+            if right_ledger is None and isinstance(hypothesis, dict):
+                right_ledger = (hypothesis.get("right_ledger")
+                                or hypothesis.get("right")
+                                or hypothesis.get("other_ledger"))
+            if not isinstance(right_ledger, DistanceLedger):
+                raise Malformed("C-DIRECT-SUM propagate requires a right_ledger DistanceLedger")
+            out = DistanceLedger.direct_sum(self, right_ledger)
         elif op == "E-GLUE":
             right_ledger = (operation.get("right_ledger")
                             or operation.get("right")
@@ -1110,6 +1393,24 @@ class DistanceLedger:
                             seam_certificate=seam_certificate,
                             child_state=new_state)
             out.conditions = list(out.conditions)
+            if operation.get("lift_witnesses"):
+                right_state = operation.get("right_state")
+                if isinstance(parent_state, CodeState) and isinstance(right_state, CodeState):
+                    from machine.constructors import lift_glue_witnesses
+                    lifted = lift_glue_witnesses(
+                        parent_state,
+                        right_state,
+                        seam_checks=operation.get("seam_checks", ()),
+                        state=new_state,
+                        left_ledger=self,
+                        right_ledger=right_ledger,
+                    )
+                    for side in ("X", "Z"):
+                        for w in lifted.get(side, ()):
+                            out.record_witness(
+                                new_state, side, w["support"],
+                                source=w.get("source", "E-GLUE lifted witness"),
+                            )
         else:
             raise Malformed("unknown operation %s" % op)
 
@@ -1163,7 +1464,7 @@ class DistanceLedger:
         # spec/JUDGMENT_LAYER.md section 2b: `prune` when the upper endpoint
         # is finite and below the target, and nothing else.  The verdict reads
         # the interval only.  A witness confidence label is a record of search
-        # depth and does not gate it (issue #632): every upper endpoint in a
+        # depth and does not gate it: every upper endpoint in a
         # ledger already comes from a validated witness or a licensed rule.
         if self.full.upper is not None and self.full.upper < target:
             return "prune"
@@ -1190,6 +1491,98 @@ class DistanceLedger:
             "witnesses": _copy_witnesses(self.witnesses),
         }
 
+    def detect_inflation(self, state=None, *, reported_distance=None,
+                         sector_distances=None, witnesses=None,
+                         raise_on_contradiction=False):
+        """Check whether reported distances or validated witnesses contradict the ledger.
+
+        Distinguishes two contradiction classes:
+        - ``inflated``: a reported full or sector distance exceeds the carried
+          upper endpoint (i.e. claims more distance than a validated witness
+          allows).
+        - ``lower_contradiction``: a reported distance or a validated witness
+          (requires ``state`` and ``validate_witness`` acceptance) falls below a
+          carried lower endpoint.
+
+        Never promotes a heuristic failure or a high reported distance to a
+        lower bound.
+        """
+        inflation_reasons = []
+        lower_reasons = []
+        if reported_distance is not None:
+            if (isinstance(reported_distance, bool)
+                    or not isinstance(reported_distance, int)
+                    or reported_distance < 0):
+                raise Malformed("reported_distance must be a nonnegative integer")
+            if self.full.upper is not None and reported_distance > self.full.upper:
+                inflation_reasons.append(
+                    f"reported distance {reported_distance} exceeds carried "
+                    f"full upper bound {self.full.upper}"
+                )
+            if self.full.lower is None:
+                lower_reasons.append("full lower bound is +inf on a finite reported distance")
+            elif reported_distance < self.full.lower:
+                lower_reasons.append(
+                    f"reported distance {reported_distance} is below carried "
+                    f"full lower bound {self.full.lower}"
+                )
+        if sector_distances is not None:
+            if not isinstance(sector_distances, dict) or not set(sector_distances) <= {"X", "Z"}:
+                raise Malformed("sector_distances must map 'X' and/or 'Z' to integers")
+            for side, value in sector_distances.items():
+                if value is None:
+                    continue
+                if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                    raise Malformed("sector distance must be a nonnegative integer")
+                upper = self.sector[side].upper
+                if upper is not None and value > upper:
+                    inflation_reasons.append(
+                        f"{side} distance {value} exceeds carried "
+                        f"{side} upper bound {upper}"
+                    )
+                lower = self.sector[side].lower
+                if lower is None:
+                    lower_reasons.append(f"{side} lower bound is +inf on a finite sector distance")
+                elif value < lower:
+                    lower_reasons.append(
+                        f"{side} distance {value} is below carried "
+                        f"{side} lower bound {lower}"
+                    )
+        if witnesses is not None:
+            if not isinstance(witnesses, dict) or not set(witnesses) <= {"X", "Z"}:
+                raise Malformed("witnesses must map 'X' and/or 'Z' to supports")
+            if state is not None:
+                for side, supports in witnesses.items():
+                    if supports is None:
+                        continue
+                    for support in supports:
+                        supp = tuple(sorted(support))
+                        validate_witness(state, side, supp, len(supp))
+                        lower = self.sector[side].lower
+                        if lower is None or len(supp) < lower:
+                            lower_reasons.append(
+                                f"{side} witness of weight {len(supp)} is below carried "
+                                f"{side} lower bound {lower}"
+                            )
+                        if self.full.lower is None or len(supp) < self.full.lower:
+                            lower_reasons.append(
+                                f"{side} witness of weight {len(supp)} is below carried "
+                                f"full lower bound {self.full.lower}"
+                            )
+        reasons = inflation_reasons + lower_reasons
+        if raise_on_contradiction and reasons:
+            raise NoDerivation("; ".join(reasons))
+        return {
+            "inflated": bool(inflation_reasons),
+            "lower_contradiction": bool(lower_reasons),
+            "contradiction": bool(reasons),
+            "inflation_reasons": inflation_reasons,
+            "lower_contradiction_reasons": lower_reasons,
+            "reasons": reasons,
+            "full_lower": self.full.lower,
+            "full_upper": self.full.upper,
+        }
+
     @staticmethod
     def direct_sum(left, right):
         def min_intervals(a, b):
@@ -1207,18 +1600,28 @@ class DistanceLedger:
 
     def glue(self, other, hypothesis=None, seam_certificate=None, child_state=None,
              **kwargs):
-        """E-GLUE ledger transport: min of the two factor intervals, conditional
-        on an admissible seam certificate (JUDGMENT_LAYER.md section 2e).
+        """E-GLUE ledger transport (JUDGMENT_LAYER.md sections 2b and 2e).
+
+        Lower endpoints: in every sector and the full distance, the minimum
+        of the two factors' lower endpoints, sound without a certificate
+        (OPERATIONAL_SEMANTICS.md section 4.31).
+
+        Upper endpoints, the Z sector's included, come only from witnesses
+        that ``validate_witness`` accepts in the glued child. The seam
+        certificate (equal move words plus an evidence reference) is still
+        required for admission and is recorded as evidence for the
+        family-level reading of section 4.31, but it sets no endpoint:
+        d_Z(Q) <= min(d_A, d_B) holds exactly when a minimum-weight factor Z
+        logical is still a Z logical of the child (section 4.33(ii)), and
+        equal move words do not imply that (section 4.33 counterexample).
 
         ``child_state`` is the glued state. When it is supplied, both factors'
         witnesses are carried into the child and kept only where they are
         still logical there (section 2c: a witness certifies an upper bound in
-        the state it is validated in), so the X and full upper endpoints, which
-        the seam certificate never licenses, come from surviving factor
-        witnesses, and a surviving minimum-weight Z witness closes the Z
-        interval without the certificate's claim (OPERATIONAL_SEMANTICS.md
-        section 4.31, instance-wise equality, 2026-11-10). Without a child
-        state no witness is carried: a factor witness may fail to commute with
+        the state it is validated in); a surviving minimum-weight factor Z
+        witness closes the Z interval (section 4.31, instance-wise equality).
+        Without a child state no witness can be revalidated, so every upper
+        endpoint is +inf (unknown): a factor witness may fail to commute with
         a seam check or be absorbed into the glued span, and an unrevalidated
         witness must not be presented as current.
         """
@@ -1280,10 +1683,10 @@ class DistanceLedger:
                 raise NoDerivation("E-GLUE seam certificate requires an evidence reference")
 
         # Lower endpoints are sound without any certificate (adding seam
-        # checks never lowers a distance); the seam certificate of §2e
-        # licenses only the Z sector's upper endpoint, d_Z(Q) =
-        # min(d_A, d_B). The X and full upper endpoints are not licensed
-        # and are left to child-valid witnesses.
+        # checks never lowers a distance). No upper endpoint is set from the
+        # seam certificate (§2e): each comes from a witness that validates in
+        # the glued child. Equal move words are recorded evidence for the
+        # family-level reading of §4.31, not a license for an endpoint.
         merged_full_lower = _min_upper(left.full.lower, right.full.lower)
         # The factors' witnesses, revalidated in the glued child. A witness
         # of a factor is a candidate only: an X seam check can anticommute
@@ -1306,12 +1709,14 @@ class DistanceLedger:
                     carried[side].append({
                         "support": list(support), "value": witness["value"],
                         "source": "factor witness revalidated in the glued child"})
-        sectors = {"X": Interval(_min_upper(left.sector["X"].lower,
-                                            right.sector["X"].lower), None),
-                   "Z": Interval(_min_upper(left.sector["Z"].lower,
-                                            right.sector["Z"].lower),
-                                 _min_upper(left.sector["Z"].upper,
-                                            right.sector["Z"].upper))}
+        # Every upper endpoint, the Z sector's included, starts unknown and
+        # is set below only from witnesses revalidated in the child:
+        # d_Z(Q) <= min(d_A, d_B) holds exactly when a minimum-weight factor
+        # Z logical is still a Z logical of the child (§4.33(ii)), which is a
+        # validate_witness call, not a consequence of equal move words.
+        sectors = {side: Interval(_min_upper(left.sector[side].lower,
+                                             right.sector[side].lower), None)
+                   for side in ("X", "Z")}
         for side in ("X", "Z"):
             witness_upper = min((w["value"] for w in carried[side]), default=None)
             sectors[side] = _transport_interval(
@@ -1329,6 +1734,7 @@ class DistanceLedger:
                 "status": "conditional",
                 "move_word": word_a,
                 "evidence": evidence,
+                "sets_endpoint": False,
             })
         try:
             from machine import entrypoints as _ep
@@ -1415,6 +1821,95 @@ def _bare_weight_one_logicals(state, side):
             found.append(q)
     return tuple(found)
 
+CERTIFIED_LOWER_BOUND_TIERS = ("exact", "lower_bounded")
+
+
+def challenge_lower_bound(document):
+    """The sourced full-distance lower bound a challenge document states.
+
+    A qldpc-challenge parent-pool record (``research/kit/parent_pool.py``)
+    puts ``tier`` and ``lower_bound`` in its ``distance`` block: ``exact``
+    with ``lower_bound`` equal to ``d``, ``lower_bounded`` with the bound a
+    partial certificate proves, or ``upper_bound`` with ``lower_bound`` null.
+    Returns ``{"value", "source", "tier"}`` for the first two. The source
+    says what was read (the field, the tier, and the slug): no certificate
+    file is opened, the manifest carries no certificate reference, and
+    nothing shows that the document came from the board. The consumer checks
+    the bound's shape, not its truth (`spec/JUDGMENT_LAYER.md` §2b, §2c).
+
+    Returns ``None`` for any other tier or none. A bound stated there is
+    uncertified and ignored (`uncertified_bound_reason`). A record of tier
+    ``exact`` or ``lower_bounded`` whose ``lower_bound`` is not a
+    nonnegative integer, or of tier ``exact`` whose ``lower_bound`` is not
+    ``distance.d``, is `Malformed`.
+    """
+    distance = document.get("distance") if isinstance(document, dict) else None
+    if not isinstance(distance, dict):
+        return None
+    tier = distance.get("tier")
+    if tier not in CERTIFIED_LOWER_BOUND_TIERS:
+        return None
+    value = distance.get("lower_bound")
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Malformed("a record of tier %s needs a nonnegative integer "
+                        "distance.lower_bound, not %r" % (tier, value))
+    if tier == "exact":
+        d = distance.get("d")
+        if isinstance(d, bool) or not isinstance(d, int) or value != d:
+            raise Malformed("a record of tier exact needs distance.lower_bound"
+                            " equal to distance.d, not %r and %r" % (value, d))
+    read = "tier `%s`" % tier
+    slug = document.get("slug")
+    if isinstance(slug, str) and slug:
+        read += ", slug `%s`" % slug
+    return {"value": value, "tier": tier,
+            "source": "`distance.lower_bound` of the document (%s)" % read}
+
+
+def uncertified_bound_reason(document):
+    """Why the document's stated lower bound is ignored, or ``None``.
+
+    A ``distance.lower_bound`` other than null or 0 under a tier other than
+    ``exact`` or ``lower_bounded`` is not read: the lower endpoint stays 0
+    and the document still loads.
+    """
+    distance = document.get("distance") if isinstance(document, dict) else None
+    if not isinstance(distance, dict):
+        return None
+    tier = distance.get("tier")
+    value = distance.get("lower_bound")
+    if tier in CERTIFIED_LOWER_BOUND_TIERS or value is None \
+            or (type(value) is int and value == 0):
+        return None
+    return ("distance.lower_bound %r ignored: tier %r is not one of %s"
+            % (value, tier, ", ".join(CERTIFIED_LOWER_BOUND_TIERS)))
+
+
+def propagate_coequalize(
+    ledger,
+    new_state,
+    *,
+    witnesses=None,
+    lower_bounds=None,
+):
+    """Propagate ``ledger`` across ``A-QUOTIENT`` self-zipping coequalizer
+    ``coequalize(e; f, g)`` (`spec/JUDGMENT_LAYER.md` §2g, §4.62).
+
+    No automatic distance cell is admitted; the constructed ledger starts at
+    ``[0, +∞)`` and rises only through a sourced ``lower_bounds`` input or a
+    validated witness (same treatment as ``quotient(e; α)``).
+    """
+    if not isinstance(ledger, DistanceLedger):
+        raise Malformed("propagate_coequalize requires a DistanceLedger")
+    if not isinstance(new_state, CodeState):
+        raise Malformed("propagate_coequalize requires a CodeState")
+    return DistanceLedger.for_constructed(
+        new_state,
+        witnesses=witnesses,
+        lower_bounds=lower_bounds,
+    )
+
+
 def validate_witness(state, side, support, claimed_weight):
     if side not in ("X", "Z"):
         raise Malformed("witness side must be X or Z")
@@ -1449,6 +1944,10 @@ __all__ = [
     '_copy_witnesses',
     '_copy_conditions',
     'DistanceLedger',
+    'peel_unit_in_span',
+    'CERTIFIED_LOWER_BOUND_TIERS',
+    'challenge_lower_bound',
+    'uncertified_bound_reason',
     'validate_witness',
     '_sector_interval_key',
 ]

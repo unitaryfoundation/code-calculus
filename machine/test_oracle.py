@@ -58,7 +58,7 @@ class TestOracle(unittest.TestCase):
         sys.path.insert(0, os.path.join(os.path.dirname(__file__), "experiments"))
         from machine.priced_calculus import CodeState, Row
         from machine.oracle import exact_distances as oracle_exact
-        import issue21_challenge_replay as replay
+        import pinned_challenge_replay as replay
         # simple state
         state = CodeState((0, 1, 2), (Row("r", "X", (0, 1)),), frozenset(("r",)))
         a = oracle_exact(state)

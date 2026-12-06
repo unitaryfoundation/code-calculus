@@ -1,4 +1,4 @@
-"""Split-subset E-LOCAL-HADAMARD (0 < |T| < |Q|), issue #571.
+"""Split-subset E-LOCAL-HADAMARD (0 < |T| < |Q|).
 
 The transition is admitted under the decidable row-space splitting guard
 (`v|_T in X` for all `v in X`, `w|_T in Z` for all `w in Z`) with the

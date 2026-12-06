@@ -4,7 +4,7 @@ import unittest
 from decimal import Decimal
 from fractions import Fraction
 
-from machine.experiments.issue21_challenge_replay import exact_distances
+from machine.experiments.pinned_challenge_replay import exact_distances
 from machine.priced_calculus import (
     CodeState,
     DistanceLedger,
@@ -71,6 +71,32 @@ def graftable_code():
         },
         "provenance": {"authors": ["human"], "construction": "fixture",
                         "date": "2026-10-20", "origin": "submission"},
+    }
+
+def steane_code():
+    """Steane [[7,1,3]] CSS code: both sectors use the [7,4,3] Hamming
+    parity-check matrix, so n=7, k=1, and both X and Z distances are 3.
+
+    Used as a known-good oracle for consumer ingestion / interval
+    consistency (the notes' surface-code theorem is the other candidate),
+    never as a soundness input.
+    """
+    checks = [[0, 2, 4, 6], [1, 2, 5, 6], [3, 4, 5, 6]]
+    return {
+        "schema_version": "0.5",
+        "name": "Steane [[7,1,3]]",
+        "code_type": "CSS",
+        "n": 7,
+        "k": 1,
+        "checks": {"X": [row[:] for row in checks],
+                   "Z": [row[:] for row in checks]},
+        "distance": {
+            "d": 3,
+            "X": {"value": 3, "confidence": "upper_bound", "witness": [0, 1, 2]},
+            "Z": {"value": 3, "confidence": "upper_bound", "witness": [0, 1, 2]},
+        },
+        "provenance": {"authors": ["human"], "construction": "fixture",
+                        "date": "2026-12-01", "origin": "submission"},
     }
 
 
@@ -1560,8 +1586,9 @@ class Gate6ConditionalCellTests(unittest.TestCase):
 
     def test_puncture_ignores_a_supplied_hole_price(self):
         # JUDGMENT_LAYER.md §2f, hole-punch records : the full
-        # hole-punch price is unavailable and no price cell is admitted, so
-        # price-shaped fields on the operation move no endpoint.
+        # hole-punch price is unavailable, and the conditional cell reads only
+        # the `puncture_price` hypothesis, so price-shaped fields on the
+        # operation move no endpoint.
         state = CodeState.from_challenge(graftable_code())
         ledger = DistanceLedger(
             Interval(1, 3), {"X": Interval(1, 3), "Z": Interval(1, 3)},
@@ -1655,7 +1682,7 @@ class Gate6ConditionalCellTests(unittest.TestCase):
 
 
 class AmbientContainmentTests(unittest.TestCase):
-    """Issue #236: every row-introducing transition keeps its rows inside
+    """Every row-introducing transition keeps its rows inside
     the ambient space of its (possibly new) qubit namespace."""
 
     def test_extend_rejects_support_outside_union(self):
@@ -1715,7 +1742,7 @@ class AmbientContainmentTests(unittest.TestCase):
 
 
 class MonomialQuotientEnforcementTests(unittest.TestCase):
-    """Issue #547: enforce CSS-preserving constraints and routing for A-QUOTIENT."""
+    """Enforce CSS-preserving constraints and routing for A-QUOTIENT."""
 
     def test_enforces_css_preserving_and_routes_duality_quotient(self):
         from machine.quotient_specialization import (
@@ -1773,3 +1800,26 @@ class MonomialQuotientEnforcementTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class KnownCodeIngestionSanityTests(unittest.TestCase):
+    """Known-good CSS codes (Steane [[7,1,3]]) ingest cleanly and their
+    supplied exact distance sits inside the consumer's interval.
+
+    These are consistency checks on the consumer's ingestion path, not
+    soundness claims: the distance values are trusted inputs (priced
+    hypotheses), and the consumer only checks input shape.
+    """
+
+    def test_steane_ingests_with_expected_parameters(self):
+        state = CodeState.from_challenge(steane_code())
+        self.assertEqual(state.n(), 7)
+        self.assertEqual(state.k(), 1)
+
+    def test_steane_ledger_contains_supplied_distance(self):
+        doc = steane_code()
+        state = CodeState.from_challenge(doc)
+        ledger = DistanceLedger.from_challenge(state, doc)
+        for bound in (ledger.full, ledger.sector["X"], ledger.sector["Z"]):
+            self.assertLessEqual(bound.lower, 3)
+            self.assertGreaterEqual(bound.upper, 3)

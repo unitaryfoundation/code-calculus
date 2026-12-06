@@ -156,16 +156,16 @@ class ConsumerSoundnessRegressionTests(unittest.TestCase):
                 validate_u(bad)
         self.assertEqual(validate_u([[1, 1], [0, 1]]), [[1, 1], [0, 1]])
 
-    def test_c_column_cnot_is_not_dispatched_by_the_consumer(self):
-        # The command has no transcription in machine/*.json yet, so the
-        # consumer does not execute it (review of this change, item 1).
+    def test_c_column_cnot_is_dispatched_by_the_consumer(self):
         state = CodeState((0, 1), (Row("a1", "X", (0, 1)),), frozenset({"a1"}))
         u = [[1, 1], [0, 1]]
-        with self.assertRaises(Malformed):
-            apply_operation(state, {"op": "C-COLUMN-CNOT", "U": u})
-        ledger = DistanceLedger(Interval(1, 2), {"X": Interval(1, 2), "Z": Interval(1, 2)})
-        with self.assertRaises(Malformed):
-            ledger.propagate({"op": "C-COLUMN-CNOT", "U": u}, state, parent_state=state)
+        child = apply_operation(state, {"op": "C-COLUMN-CNOT", "U": u})
+        self.assertIsInstance(child, CodeState)
+        ledger = DistanceLedger(Interval(3, 3), {"X": Interval(3, 3), "Z": Interval(3, 3)})
+        out = ledger.propagate({"op": "C-COLUMN-CNOT", "U": u}, child, parent_state=state)
+        # All four norms of u are 2, so [L, U] moves to [ceil(L / 2), 2 U].
+        for interval in (out.full, out.sector["X"], out.sector["Z"]):
+            self.assertEqual(interval, Interval(2, 6))
 
     def test_sector_gauging_raises_lower_and_keeps_inf_at_k0(self):
         parent = CodeState(

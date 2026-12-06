@@ -11,19 +11,25 @@ Where this note and `spec/` touch the same ground, `spec/` is authoritative.
 
 Under [`spec/JUDGMENT_LAYER.md`](../spec/JUDGMENT_LAYER.md) §2e, an admissible
 seam certificate for `E-GLUE` (given as identical planar move words over
-$\{U, D, L, R\}^*$) certifies that the seam is admissible and that the glued
-$Z$-sector distance satisfies
+$\{U, D, L, R\}^*$) is required for admission, and the glued $Z$-sector
+distance satisfies $d_Z(Q) \ge \min(d_A, d_B)$. The equality
 
 $$
-d_Z(Q) = \min(d_A, d_B),
+d_Z(Q) = \min(d_A, d_B)
 $$
 
-realized by the embedded factor representative.
+holds exactly when `AdmissibleSeam` does: a minimum-weight factor $Z$
+representative is still a $Z$ logical of the glued child. Equal move words are
+recorded evidence for the family-level reading of
+[`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md) §4.31, not
+a guarantee of survival (§4.33 gives a counterexample), so the consumer sets
+the $Z$ upper endpoint only from a factor representative that validates in the
+child, and never from the certificate.
 
 ## 2. Mechanized family-level guarantees
 
 The Lean development under [`lean/CodeCalculus/`](../lean/CodeCalculus/)
-mechanizes the algebraic and witness-field structure of this guarantee across
+mechanizes the algebraic and witness-field structure of this equality across
 three modules:
 
 ### Witness-field characterization (`LogicalWitness.lean`)
@@ -41,16 +47,22 @@ proves:
   $\mathsf{exactDistance}\,\sigma\,(\mathsf{glueState}\dots) = \min(\mathsf{exactDistance}\,\sigma\,a,\; \mathsf{exactDistance}\,\sigma\,b)$
   on every member.
 
-In the $Z$ sector, an admissible seam provides `GlueExact` via the certified
-bound, and the transported field carries the surviving embedded factor
-representative as a minimum-weight entry (`CarriesMin`).
+In the $Z$ sector, a seam on which `AdmissibleSeam` holds provides
+`GlueExact` (the certificate's equal move words alone do not), and the
+transported field carries the surviving embedded factor representative as a
+minimum-weight entry (`CarriesMin`). The family of seams with equal move words
+is not known to be contained in the family of seams satisfying
+`AdmissibleSeam`, and as a bare certificate field it is not (§4.33).
 
 ### Decidable admissibility (`AdmissibleSeamFamily.lean`)
 
 [`AdmissibleSeamFamily.lean`](../lean/CodeCalculus/AdmissibleSeamFamily.lean)
-isolates the decidable content that an admissible-seam certificate provides:
+isolates the decidable content that the planar source of the admissible-seam
+certificate claims:
 
-- `AdmissibleSeam`: every minimum-weight factor logical survives the seam.
+- `AdmissibleSeam`: every minimum-weight factor logical survives the seam. The
+  certificate does not establish it; the consumer checks survival per
+  instance.
 - `admissible_carriesMin`: at the instance level, an admissible seam with
   sound, complete, and tight factor fields yields `CarriesMin`.
 - `admissible_family_exactDistance_eq_min`: at the family level, on any family
@@ -77,21 +89,41 @@ the algebraic side of [`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMA
   and `glue_universal_min_equality_false` mechanize the linear-algebraic
   class-pair decomposition and the counterexample refuting universal minimum
   equality.
-- **Direct `Option Nat` equality and judgment soundness:**
+- **Direct `Option Nat` equality:**
   `admissibleSeam_exactDistance?_eq_min`,
   `admissible_family_exactDistance?_eq_min`, `admissible_carriesMin_glueField`,
-  `admissible_family_glueField_exact`, `glue_expr_sound_exact_of_admissible`, and
-  `glue_term_sound_exact_of_admissible` derive exact distance equality directly
-  from `AdmissibleSeam` (without requiring `HasMinLogical` or `LogField`),
-  bridge to `glueField` in [`WitnessFields.lean`](../lean/CodeCalculus/WitnessFields.lean),
-  and discharge the certificate premise `hcert` in [`Gate6Exact.lean`](../lean/CodeCalculus/Gate6Exact.lean).
+  and `admissible_family_glueField_exact` derive exact distance equality
+  directly from `AdmissibleSeam` (without requiring `HasMinLogical` or
+  `LogField`) and bridge to `glueField` in
+  [`WitnessFields.lean`](../lean/CodeCalculus/WitnessFields.lean).
+- **Ledger upper endpoints from validated witnesses:** `glueLedger`
+  ([`Gate6Soundness.lean`](../lean/CodeCalculus/Gate6Soundness.lean)) sets
+  every upper endpoint, $Z$ included, to $+\infty$, and an upper endpoint
+  comes only from a witness validated in the glued child, as in
+  `DistanceLedger.glue`. `glue_expr_tighten_sound_exact` states that this
+  tightening is sound for every candidate vector;
+  `glueLedger_tighten_survivesA_z_upper` and
+  `glueLedger_tighten_survivesB_z_upper` state that a surviving factor $Z$
+  logical, lifted into the child, sets the $Z$ upper endpoint to its weight;
+  and `glue_witness_closes_z_of_admissibleA` and
+  `glue_witness_closes_z_of_admissibleB` state that under `AdmissibleSeam` a
+  lifted minimum-weight $Z$ logical of the lighter factor closes the $Z$ upper
+  endpoint at the exact child distance. The seam certificate is an admission
+  premise and sets no endpoint.
 
 ## 3. Remaining mechanization gap
 
 One geometric step remains outside the Lean substrate: deriving
-`AdmissibleSeam` (that every minimum-weight factor logical survives) from
-identical planar move words $w(c_A) = w(c_B)$ over $\{U, D, L, R\}^*$.
-Formalizing that step requires a Lean model of the planar grid and move words
-(currently seams are represented as `List (Sector × List Nat)`). Separately,
+`AdmissibleSeam` (that every minimum-weight factor logical survives) for seams
+*realised* from identical planar move words $w(c_A) = w(c_B)$ over
+$\{U, D, L, R\}^*$ between planar surface-code factors — the planar source's
+claim ([`spec/OPERATIONAL_SEMANTICS.md`](../spec/OPERATIONAL_SEMANTICS.md)
+§4.31). Formalizing that step requires a Lean model of the planar grid,
+surface-code factors, and move words (currently seams are represented as
+`List (Sector × List Nat)`). The step is stated over the realised planar
+geometry, not over a certificate's move-word field: read literally as "equal
+move words imply survival" for an arbitrary seam supplied beside the words, it
+is refuted by the §4.33 counterexample. The consumer depends on neither: it
+checks survival per instance in the glued child. Separately,
 shared-interface gluing with overlapping qubits lies outside disjoint-namespace
 `E-GLUE`.

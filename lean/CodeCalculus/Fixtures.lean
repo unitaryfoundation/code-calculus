@@ -351,4 +351,205 @@ def fixture_W29_result : CodeState := {
   ],
   used := [0, 1, 10000]
 }
+
+-- W30: E-PEEL positive (`peel(1, X; a1)`).
+def fixture_W30_initial : CodeState := {
+  Q := [1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [1, 2] },
+    { id := 10000, sector := Sector.Z, support := [1, 2, 3] }
+  ],
+  used := [0, 10000]
+}
+
+def fixture_W30_result : CodeState := {
+  Q := [2, 3],
+  rows := [
+    { id := 10000, sector := Sector.Z, support := [2, 3] }
+  ],
+  used := [0, 10000]
+}
+
+def fixture_W31_initial : CodeState := fixture_W0_initial
+
+def fixture_W32_initial : CodeState := fixture_W0_initial
+
+-- W32: E-PUNCTURE positive (`puncture(1)` on W0).
+def fixture_W32_result : CodeState := {
+  Q := [2, 3],
+  rows := [
+    { id := 1, sector := Sector.X, support := [2, 3] }
+  ],
+  used := [0, 1, 10000]
+}
+
+def fixture_W33_initial : CodeState := fixture_W0_initial
+
+def fixture_W34_initial : CodeState := fixture_W0_initial
+
+-- W34: E-EXTEND positive (`extend([4]; [(X, [4])])` on W0).
+def fixture_W34_result : CodeState := {
+  Q := [1, 2, 3, 4],
+  rows := [
+    { id := 0, sector := Sector.X, support := [1, 2] },
+    { id := 1, sector := Sector.X, support := [2, 3] },
+    { id := 10000, sector := Sector.Z, support := [1, 2, 3] },
+    { id := 2, sector := Sector.X, support := [4] }
+  ],
+  used := [0, 1, 10000, 2]
+}
+
+def fixture_W35_initial : CodeState := fixture_W0_initial
+
+def fixture_W36_initial : CodeState := fixture_W0_initial
+
+-- W36: E-LOCAL-HADAMARD positive (`hadamard([1, 2, 3])` on W0).
+def fixture_W36_result : CodeState := {
+  Q := [1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.Z, support := [1, 2] },
+    { id := 1, sector := Sector.Z, support := [2, 3] },
+    { id := 10000, sector := Sector.X, support := [1, 2, 3] }
+  ],
+  used := [0, 1, 10000]
+}
+
+def fixture_W37_initial : CodeState := fixture_W0_initial
+
+def fixture_W38_initial : CodeState := fixture_W0_initial
+
+-- W38: P-REBASE positive (`rebase(X; [[1, 1], [0, 1]])` on W0).
+def fixture_W38_result : CodeState := {
+  Q := [1, 2, 3],
+  rows := [
+    { id := 10000, sector := Sector.Z, support := [1, 2, 3] },
+    { id := 2, sector := Sector.X, support := [1, 3] },
+    { id := 3, sector := Sector.X, support := [2, 3] }
+  ],
+  used := [0, 1, 10000, 2, 3]
+}
+
+def fixture_W39_initial : CodeState := fixture_W0_initial
+
+-- W40/W41: E-SPLIT positive and refusal.
+def fixture_W40_initial : CodeState := {
+  Q := [1, 2, 3, 4],
+  rows := [
+    { id := 0, sector := Sector.X, support := [1, 2, 3, 4] },
+    { id := 10000, sector := Sector.Z, support := [1, 2] },
+    { id := 10001, sector := Sector.Z, support := [3, 4] }
+  ],
+  used := [0, 10000, 10001]
+}
+
+def fixture_W40_result : CodeState := {
+  Q := [1, 2, 3, 4],
+  rows := [
+    { id := 10000, sector := Sector.Z, support := [1, 2] },
+    { id := 10001, sector := Sector.Z, support := [3, 4] }
+  ],
+  used := [0, 10000, 10001]
+}
+
+def fixture_W41_initial : CodeState := fixture_W40_initial
+
+def fixture_W42_initial : CodeState := fixture_W0_initial
+
+-- W42: P-RELABEL positive (`relabel([(1, 10), (2, 20), (3, 30)])` on W0).
+def fixture_W42_result : CodeState := {
+  Q := [10, 20, 30],
+  rows := [
+    { id := 0, sector := Sector.X, support := [10, 20] },
+    { id := 1, sector := Sector.X, support := [20, 30] },
+    { id := 10000, sector := Sector.Z, support := [10, 20, 30] }
+  ],
+  used := [0, 1, 10000]
+}
+
+def fixture_W43_initial : CodeState := fixture_W0_initial
+
+-- W44/W45: E-DECOUPLE positive and refusal.
+def fixture_W44_initial : CodeState := {
+  Q := [0, 1],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] },
+    { id := 10000, sector := Sector.Z, support := [0, 1] }
+  ],
+  used := [0, 10000]
+}
+
+def fixture_W44_result : CodeState := {
+  Q := [0, 1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1, 2, 3] },
+    { id := 10000, sector := Sector.Z, support := [0, 1] },
+    { id := 1, sector := Sector.X, support := [2] },
+    { id := 2, sector := Sector.X, support := [3] }
+  ],
+  used := [0, 10000, 1, 2]
+}
+
+def fixture_W45_initial : CodeState := fixture_W44_initial
+
+-- W46/W47: E-GRAFT positive and refusal.
+def fixture_W46_initial : CodeState := {
+  Q := [0, 1, 2, 3, 4],
+  rows := [
+    { id := 0, sector := Sector.X, support := [0, 1] },
+    { id := 1, sector := Sector.X, support := [0, 2, 3, 4] },
+    { id := 10000, sector := Sector.Z, support := [0, 1, 2] },
+    { id := 10001, sector := Sector.Z, support := [3, 4] }
+  ],
+  used := [0, 1, 10000, 10001]
+}
+
+def fixture_W46_result : CodeState := {
+  Q := [1, 2, 3, 4],
+  rows := [
+    { id := 10000, sector := Sector.Z, support := [1, 2] },
+    { id := 10001, sector := Sector.Z, support := [3, 4] },
+    { id := 2, sector := Sector.X, support := [1, 2, 3, 4] }
+  ],
+  used := [0, 1, 10000, 10001, 2]
+}
+
+def fixture_W47_initial : CodeState := fixture_W46_initial
+
+-- W48/W49: C-COLUMN-CNOT positive and refusal.
+def fixture_W48_initial : CodeState := fixture_W0_initial
+
+def fixture_W48_result : CodeState := {
+  Q := [1, 2, 3],
+  rows := [
+    { id := 0, sector := Sector.X, support := [1] },
+    { id := 1, sector := Sector.X, support := [2, 3] },
+    { id := 10000, sector := Sector.Z, support := [2, 3] }
+  ],
+  used := [0, 1, 10000]
+}
+
+def fixture_W49_initial : CodeState := fixture_W0_initial
+
+-- W50: E-LOCAL-HADAMARD positive (split subset).
+def fixture_W50_initial : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5],
+  rows := [
+    { id := 10000, sector := Sector.Z, support := [0, 1, 3, 4] },
+    { id := 10001, sector := Sector.Z, support := [1, 2] },
+    { id := 10002, sector := Sector.Z, support := [3, 4] },
+    { id := 10003, sector := Sector.Z, support := [4, 5] }
+  ],
+  used := [10000, 10001, 10002, 10003]
+}
+
+def fixture_W50_result : CodeState := {
+  Q := [0, 1, 2, 3, 4, 5],
+  rows := [
+    { id := 10000, sector := Sector.X, support := [0, 1] },
+    { id := 10001, sector := Sector.X, support := [1, 2] },
+    { id := 10002, sector := Sector.Z, support := [3, 4] },
+    { id := 10003, sector := Sector.Z, support := [4, 5] }
+  ],
+  used := [10000, 10001, 10002, 10003]
+}
 end CodeCalculus

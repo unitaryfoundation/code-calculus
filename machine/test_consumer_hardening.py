@@ -122,9 +122,11 @@ class PublicEntryPointShapes(unittest.TestCase):
 
 
 class ConsumerDistanceBoundary(unittest.TestCase):
-    def test_deep_verify_true_is_refused(self):
-        with self.assertRaises(Malformed):
-            _deep_corrected_distance(_state(), True)
+    def test_deep_verify_true_asks_no_verifier(self):
+        # Superseded 2026-11-28: True names no verifier,
+        # so nothing is asked, and nothing runs the oracle.
+        self.assertEqual(_deep_corrected_distance(_state(), True),
+                         (None, "unanswered", None))
 
     def test_deep_verify_alias_requires_callable(self):
         with self.assertRaises(Malformed):
@@ -139,8 +141,15 @@ class ConsumerDistanceBoundary(unittest.TestCase):
 
     def test_external_verifier_does_not_write_a_ledger(self):
         ledger = _ledger()
+        # [[4, 2, 2]]: _state() has only k = 0 connected children, which plan
+        # drops.
+        c422 = CodeState(
+            (0, 1, 2, 3),
+            (Row("a9001", "X", (0, 1, 2, 3)), Row("b9001", "Z", (0, 1, 2, 3))),
+            frozenset(("a9001", "b9001")),
+        )
         candidates = plan(
-            _state(), ledger, 3, structural=False, deep_verify=lambda state: 3
+            c422, ledger, 3, structural=False, deep_verify=lambda state: 3
         )
         self.assertTrue(candidates)
         self.assertEqual(ledger.full, Interval(0, 3))

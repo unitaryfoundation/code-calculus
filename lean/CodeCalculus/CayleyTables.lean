@@ -3,8 +3,8 @@ import CodeCalculus.CayleyGroups
 /-!
 # Finite groups by multiplication table
 
-The raw-data presentation of a finite group that the term language carries
-(issue #631): an `ℓ × ℓ` multiplication table on `{0, ..., ℓ - 1}`, as
+The raw-data presentation of a finite group that the term language carries:
+an `ℓ × ℓ` multiplication table on `{0, ..., ℓ - 1}`, as
 `spec/OPERATIONAL_SEMANTICS.md` §2 admits for `L-LIFTED`, `L-GROUP-ALGEBRA`,
 and `L-BALANCED` since 2026-11-22. `StateExpr` derives decidable equality, so
 a production cannot carry a `FiniteGroup` (a structure of functions and

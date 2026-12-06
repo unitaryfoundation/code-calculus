@@ -97,9 +97,12 @@ e ::= S | e₁ ⊕ e₂ | glue(e₁, e₂; u)
  | cone(∂_A, ∂_B, f₁, f₀) | empty | free(Q)
  | pullback(e₁, e₂, e_I; φ₁, φ₂) | pushout(e₁, e₂, e_S; ψ₁, ψ₂)
  | pair_partition(p; B_X, B_Z) | pp_scale(e; P)
+ | bruhat(M; w₁, …, w_r; p) | monomial(m; Δ; Γ) | bootstrap(H₁, …, H_p; q, w; sols)
+ | sheaf(X, F; i) | clifford(n; b; U; S) | quotient(e; α) | coequalize(e; f, g)
 m ::= skip | delete_r | addStab_r | graft(q, τ; [r₁,…])
  | peel(q, τ; r) | puncture_q | extend(Δ; u) | hadamard_T | rebase(τ; M)
- | cnotSwap_U | m₁ ; m₂
+ | cnotSwap_U | split(Q_A; R) | relabel_σ | decouple(L; q; A; γ; T_X, T_Z)
+ | m₁ ; m₂
 ```
 
 A **closed construction term** is `m ▷ e`: evaluate the state expression `e`,
@@ -114,7 +117,9 @@ deletes generator `a` and then adds generator `b`. `C-DIRECT-SUM` (`⊕`),
 `L-LIFTED`, `L-GROUP-ALGEBRA`, `A-CONCAT`, `A-PRODUCT`, `A-DOUBLE`,
 `L-BALANCED`, `L-TANNER`, `L-TILE`, `L-NESTED-CSS`, `L-MAPPING-CONE`,
 `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT`, `L-PAIR-PARTITION`,
-`PP-SCALE`) are expression constructors, not commands over an existing state.
+`PP-SCALE`, `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`, `L-SHEAF`,
+`L-CLIFFORD-IMAGE`, `A-QUOTIENT`) are expression constructors, not commands over
+an existing state.
 
 Three outcomes are kept distinct, and the fixture suite keeps them distinct:
 
@@ -201,7 +206,7 @@ carry only when the consumer supplies a stated hypothesis:
 | `C-DELETE-CHECK` (priced) | exact `d' = min(d, w_del, w_exp)` | minima `w_del`, `w_exp` over promoted/exposed sets |
 | `E-GRAFT` | sector-wise bounds | exposure minimum in the non-spliced sector + coverage condition |
 | `E-PEEL` (priced) | exact `d_τ' = w_avoid,τ(q)`, `d_σ' = min(d_σ, w_expose,σ(q))` | avoidance and exposure minima `w_avoid`, `w_expose` |
-| `E-GLUE` | exact `d_Z = min(d_Z(A), d_Z(B))` (lower bounds unconditional) | admissible planar seam certificate + surviving factor representative |
+| `E-GLUE` | `d_Z ≥ min(d_Z(A), d_Z(B))` (lower bounds unconditional); the upper half `d_Z ≤ min(…)` only from a minimum-weight factor `Z` representative validated in the glued child | admissible planar seam certificate (admission premise; sets no endpoint) + child-validated factor witness (`spec/JUDGMENT_LAYER.md` §2e) |
 | `C-ADD-CHECK` (strict improvement) | `d' ≥ d+1` | exact old `d` + exhaustive minimum-weight-class enumeration |
 | `C-ADD-CHECK` (sector gauging) | raised sector lower bound | sector minima `w_X`, `w_Z` |
 | `C-ADD-CHECK` (direct-sum extinction) | `d' = d_B` | trusted factor distance `d_B` + structural side conditions |
@@ -282,8 +287,58 @@ Lean (toolchain pinned in `lean/lean-toolchain`):
 cd lean && lake build
 ```
 
-The pinned qLDPC replay additionally needs the challenge repository at a pinned
-commit; see `machine/README.md`.
+The pinned qLDPC replay and the full discovery-loop stress battery additionally
+need the challenge repository at a pinned commit and its verifier's dependency:
+
+```sh
+git clone https://github.com/unitaryfoundation/qldpc-challenge ../qldpc-challenge
+cd ../qldpc-challenge && git checkout 9d30c66a43bf7c275196267d369ddab171bfd72f
+cd ../code-calculus && python -m pip install numpy==2.3.5
+python3 machine/experiments/pinned_challenge_replay.py ../qldpc-challenge
+python3 machine/experiments/stress_campaign.py --challenge-root ../qldpc-challenge
+```
+
+## Challenge entries: CSS only
+
+`qldpc-challenge` has two entry types, named by `code_type`; an absent
+`code_type` means `CSS`.
+
+| Entry type | Check lists | Parent in this calculus |
+| --- | --- | --- |
+| `CSS` | `checks.X` and `checks.Z`, no `checks.S` | yes, when it ingests ([`spec/REPRESENTATION.md`](spec/REPRESENTATION.md) §9.2) |
+| `stabilizer` | `checks.S`, no `checks.X` or `checks.Z` | no |
+
+To `CodeState.from_challenge` and to the filter below, any other `code_type`,
+or check lists that do not match the type, is **malformed**. `ingest` follows
+[`spec/REPRESENTATION.md`](spec/REPRESENTATION.md) §9, which does not read
+`code_type`; sort entries with the filter before ingesting them.
+
+**Stabilizer entries are outside the CSS state model.**
+`CodeState.from_challenge` and `ingest` report them as malformed, and no
+interval ledger is built from their Pauli distance (`distance.P`). This says
+nothing about the code itself.
+
+The one route from a stabilizer code to a CSS parent is `L-CLIFFORD-IMAGE`
+([`spec/OPERATIONAL_SEMANTICS.md`](spec/OPERATIONAL_SEMANTICS.md) §4.55): the
+caller writes the `checks.S` generators as Pauli strings and declares the block
+size and block Cliffords. Nothing searches for them. The result is the CSS image
+under its own check display, and no distance claim of the entry is carried to
+it. The board requires a code that is CSS after single-qubit Cliffords to be
+submitted as `CSS`, so an accepted `stabilizer` entry would need larger blocks,
+and may have none. The model in `machine/symplectic_calculus.py` is not
+normative and is not a second route.
+
+To sort a challenge checkout into CSS parents, stabilizer entries, and refused
+documents:
+
+```sh
+python3 machine/challenge_entries.py ../qldpc-challenge/codes
+python3 machine/challenge_entries.py ../qldpc-challenge/codes --list css
+```
+
+A stabilizer entry is classified by its type, its check keys, and `checks.S`
+being a list; its rows are not validated. Every CSS entry is ingested, so a full
+board takes a few minutes.
 
 ## Where to read next (humans)
 
@@ -302,8 +357,8 @@ Agents should read `AGENTS.md` first (read order, hard rules, validation).
 
 ## Non-goals
 
-No complete move set, no target family, no completeness theorem, no inferability
-claim, no unconditional exact deletion distance, no circuit realizations, no
+No complete move set, no target family, no judgment-completeness theorem, no
+inferability claim, no unconditional exact deletion distance, no circuit realizations, no
 DEM-level distance equality, no software code generator beyond the admitted
 consumer, and no load-bearing category theory. The executable consumer is a
 discovery aid whose hypotheses remain explicit and whose traces do not prove
@@ -335,7 +390,7 @@ If you use code-calculus in your work, please cite the repository:
  title = {code-calculus: A formal calculus of transformations on CSS quantum error-correcting codes},
  author = {Mathys Rennela},
  year = {2026},
- version = {0.3.2},
+ version = {0.3.3},
  publisher = {Unitary Foundation},
  url = {https://github.com/unitaryfoundation/code-calculus},
  license = {Apache-2.0}

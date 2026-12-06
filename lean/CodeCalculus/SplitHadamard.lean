@@ -1,7 +1,7 @@
 import CodeCalculus.Gate6Soundness
 
 /-!
-# The split-subset `E-LOCAL-HADAMARD` and the exact distance (issue #571)
+# The split-subset `E-LOCAL-HADAMARD` and the exact distance
 
 `spec/OPERATIONAL_SEMANTICS.md` §4.27(b) derives, for the split-subset
 instance `∅ ⊊ T ⊊ Q` under the row-space splitting guard, that the full

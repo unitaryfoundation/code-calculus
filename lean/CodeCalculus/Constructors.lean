@@ -707,6 +707,111 @@ def pushoutState (s1 s2 sS : CodeState) (psi1 psi2 : List (Nat × Nat)) : CodeSt
   constructedState (pushoutClasses s1 s2 sS psi1 psi2).length
     (pushoutVectors s1 s2 sS psi1 psi2)
 
+/-! ## `A-QUOTIENT`, CSS-preserving instance
+
+The quotient of a presented state by a free permutation action of a finite
+group, every group element listed as a permutation of the namespace by its
+`(q, g(q))` pairs (`spec/OPERATIONAL_SEMANTICS.md` §2 `A-QUOTIENT` card,
+§4.58; transcribed from `machine/constructors.py` `quotient_code`). Orbit `i`,
+the orbits ordered by their least label, becomes qubit `i`; each displayed
+row projects to the mod-2 orbit sum of its support. -/
+
+/-- The image of a qubit under a permutation given by its pairs (the qubit
+    itself outside the listed domain). -/
+def quotientApply (p : List (Nat × Nat)) (q : Nat) : Nat := (p.lookup q).getD q
+
+/-- Whether `p` is a bijection of `Q` onto itself: a map from `Q` into `Q`
+    defined on all of `Q` whose images do not repeat. -/
+def permOfQBool (Q : List Nat) (p : List (Nat × Nat)) : Bool :=
+  qubitMapTyped p Q Q && decide (p.map Prod.snd).Nodup
+
+/-- The typed input: a nonempty list of bijections of `Q`, no two equal on
+    `Q`, that contains the identity and is closed under composition (a finite
+    permutation group listed without repetition). -/
+def quotientTyped (s : CodeState) (perms : List (List (Nat × Nat))) : Bool :=
+  !perms.isEmpty &&
+  perms.all (permOfQBool s.Q) &&
+  decide ((perms.map (fun p => s.Q.map (quotientApply p))).Nodup) &&
+  perms.any (fun p => s.Q.all (fun q => quotientApply p q == q)) &&
+  perms.all (fun p1 => perms.all (fun p2 =>
+    perms.any (fun p3 => s.Q.all (fun q =>
+      quotientApply p3 q == quotientApply p1 (quotientApply p2 q)))))
+
+/-- Freeness, for a group listed without repetition: for every qubit the
+    orbit map `g ↦ g · q` is injective, so no element other than the
+    identity fixes a qubit and every orbit has `|G|` elements. -/
+def quotientFree (s : CodeState) (perms : List (List (Nat × Nat))) : Bool :=
+  s.Q.all (fun q => decide (perms.map (fun p => quotientApply p q)).Nodup)
+
+/-- The image of a row under a permutation (its support transported). -/
+def permRow (p : List (Nat × Nat)) (r : Row) : Row :=
+  { id := r.id, sector := r.sector, support := r.support.map (quotientApply p) }
+
+/-- `G`-invariance of both row spaces: every row's image under every group
+    element lies in the span of its own sector's displayed rows. -/
+def quotientInvariant (s : CodeState) (perms : List (List (Nat × Nat))) : Bool :=
+  perms.all (fun p => s.rows.all (fun r =>
+    inSpanRowsBool s.Q (s.rows.filter (fun r' => r'.sector == r.sector))
+      (rowVector s.Q (permRow p r))))
+
+/-- The least label of the orbit of `q`. -/
+def quotientOrbitMin (perms : List (List (Nat × Nat))) (q : Nat) : Nat :=
+  (perms.map (fun p => quotientApply p q)).foldl min q
+
+/-- The orbit representatives (least labels), in increasing order. -/
+def quotientClasses (s : CodeState) (perms : List (List (Nat × Nat))) : List Nat :=
+  (List.range (s.Q.foldl max 0 + 1)).filter (fun q =>
+    s.Q.contains q && quotientOrbitMin perms q == q)
+
+/-- The new label of a qubit: the position of its orbit's representative. -/
+def quotientIndex (s : CodeState) (perms : List (List (Nat × Nat))) (q : Nat) : Nat :=
+  ((quotientClasses s perms).findIdx? (· == quotientOrbitMin perms q)).getD 0
+
+/-- The projected rows, in display order: each support's mod-2 orbit sum. -/
+def quotientVectors (s : CodeState) (perms : List (List (Nat × Nat))) :
+    List (Sector × List Bool) :=
+  s.rows.map (fun r => (r.sector, (List.range (quotientClasses s perms).length).map
+    (fun i => (r.support.filter (fun q => quotientIndex s perms q == i)).length % 2 == 1)))
+
+/-- The quotient state: the retained display of the projected rows. -/
+def quotientState (s : CodeState) (perms : List (List (Nat × Nat))) : CodeState :=
+  constructedState (quotientClasses s perms).length (quotientVectors s perms)
+
+/-! ## `A-QUOTIENT`, self-zipping coequalizer instance
+
+The self-zipping coequalizer of a presented state along identification pairs
+`(q₁, q₂) ∈ Q × Q` (`spec/OPERATIONAL_SEMANTICS.md` §2 `A-QUOTIENT` card, §4.59;
+transcribed from `machine/constructors.py` `coequalize_code`). -/
+
+/-- Every pair `(q₁, q₂)` references qubits in `s.Q`. -/
+def coequalizeTyped (s : CodeState) (pairs : List (Nat × Nat)) : Bool :=
+  pairs.all (fun p => s.Q.contains p.1 && s.Q.contains p.2)
+
+/-- Each qubit index `0 .. |Q| - 1` paired with its equivalence-class
+    representative under the smallest equivalence relation containing `pairs`. -/
+def coequalizeReps (s : CodeState) (pairs : List (Nat × Nat)) : List (Nat × Nat) :=
+  let idx (q : Nat) : Nat := (s.Q.findIdx? (· == q)).getD 0
+  let idxPairs := pairs.map (fun p => (idx p.1, idx p.2))
+  idxPairs.foldl tileMerge ((List.range s.Q.length).map (fun i => (i, i)))
+
+/-- Equivalence-class representatives of `Q / ~` in increasing order. -/
+def coequalizeClasses (s : CodeState) (pairs : List (Nat × Nat)) : List Nat :=
+  let reps := coequalizeReps s pairs
+  (List.range s.Q.length).filter (fun c => reps.any (fun p => p.2 == c))
+
+/-- The projected rows of `coequalize`, in display order: mod-2 parity per class. -/
+def coequalizeVectors (s : CodeState) (pairs : List (Nat × Nat)) :
+    List (Sector × List Bool) :=
+  let reps := coequalizeReps s pairs
+  let classes := coequalizeClasses s pairs
+  let idx (q : Nat) : Nat := (s.Q.findIdx? (· == q)).getD 0
+  s.rows.map (fun r => (r.sector, classes.map (fun c =>
+    (r.support.filter (fun q => (reps.lookup (idx q)).getD 0 == c)).length % 2 == 1)))
+
+/-- The coequalizer state: the retained display of the projected rows. -/
+def coequalizeState (s : CodeState) (pairs : List (Nat × Nat)) : CodeState :=
+  constructedState (coequalizeClasses s pairs).length (coequalizeVectors s pairs)
+
 
 /-! ## `L-PAIR-PARTITION` and `PP-SCALE` -/
 
@@ -786,6 +891,312 @@ def ppScaleTyped (s0 : CodeState) (P : Nat) (BX BZ : List (List (Nat × Nat))) :
   decide (2 ≤ P) && pairPartitionTyped P BX BZ &&
   decide ((ppScaleState s0 P BX BZ).rows.length < pairPartitionQubits P BX)
 
+/-! ## `L-BRUHAT`
+
+Three consecutive ranks of a down-closed union of lower Bruhat intervals of a
+crystallographic Coxeter group (`spec/OPERATIONAL_SEMANTICS.md` §2 card and
+§4.50). Group elements are represented by their weight `w(ρ)` in
+fundamental-weight coordinates under the generalized Cartan matrix of the
+Coxeter matrix, `ρ = (1, …, 1)`. -/
+
+/-- The generalized Cartan pair `(a_ij, a_ji)`, `i < j`, of a crystallographic
+    Coxeter label (`0` encodes `∞`); `none` outside `{2, 3, 4, 6, ∞}`. -/
+def cartanPair : Nat → Option (Int × Int)
+  | 0 => some (-2, -2)
+  | 2 => some (0, 0)
+  | 3 => some (-1, -1)
+  | 4 => some (-1, -2)
+  | 6 => some (-1, -3)
+  | _ => none
+
+/-- The Coxeter label `m_ij`, `1` outside the matrix. -/
+def coxLabel (M : List (List Nat)) (i j : Nat) : Nat := (M.getD i []).getD j 1
+
+/-- Typing of a Coxeter matrix: non-empty, square, unit diagonal, symmetric,
+    with crystallographic off-diagonal labels. -/
+def coxeterTyped (M : List (List Nat)) : Bool :=
+  decide (1 ≤ M.length) && M.all (fun r => r.length == M.length) &&
+  (List.range M.length).all (fun i => (List.range M.length).all (fun j =>
+    if i = j then coxLabel M i j == 1
+    else coxLabel M i j == coxLabel M j i && (cartanPair (coxLabel M i j)).isSome))
+
+/-- The generalized Cartan entry `a_ij`. -/
+def cartanEntry (M : List (List Nat)) (i j : Nat) : Int :=
+  if i = j then 2
+  else if i < j then ((cartanPair (coxLabel M i j)).getD (0, 0)).1
+  else ((cartanPair (coxLabel M j i)).getD (0, 0)).2
+
+/-- `s_i λ` in fundamental-weight coordinates: `λ'_j = λ_j - λ_i a_ji`. -/
+def reflectWeight (M : List (List Nat)) (lam : List Int) (i : Nat) : List Int :=
+  (List.range lam.length).map (fun j => lam.getD j 0 - lam.getD i 0 * cartanEntry M j i)
+
+/-- `w(ρ)` for `w = s_{i_1} ⋯ s_{i_k}`. -/
+def wordWeight (M : List (List Nat)) (word : List Nat) : List Int :=
+  word.foldr (fun i lam => reflectWeight M lam i) (List.replicate M.length 1)
+
+/-- The least coordinate index with a negative entry. -/
+def firstNegative (lam : List Int) : Option Nat :=
+  (List.range lam.length).find? (fun j => decide (lam.getD j 0 < 0))
+
+/-- The descent word of a weight, with fuel: repeatedly apply `s_i` for the
+    least `i` with `λ_i < 0`. -/
+def descentWord (M : List (List Nat)) : Nat → List Int → List Nat
+  | 0, _ => []
+  | f + 1, lam =>
+      match firstNegative lam with
+      | none => []
+      | some i => i :: descentWord M f (reflectWeight M lam i)
+
+/-- The subwords of a word, one per bitmask over its positions. -/
+def subwordsOf (w : List Nat) : List (List Nat) :=
+  (List.range (2 ^ w.length)).map (fun mask =>
+    (List.range w.length).filterMap (fun a => if mask.testBit a then w[a]? else none))
+
+/-- Typing of `bruhat(M; w₁, …, w_r; p)`. -/
+def bruhatTyped (M : List (List Nat)) (words : List (List Nat)) (p : Nat) : Bool :=
+  coxeterTyped M && decide (1 ≤ p) && !words.isEmpty &&
+  words.all (fun w => w.all (fun i => decide (i < M.length)) &&
+    (descentWord M w.length (wordWeight M w)).length == w.length)
+
+/-- Equality of weights, by structural recursion (the `BEq (List Int)` instance
+    would bring `Classical.choice` into the trust basis). -/
+def weightEq : List Int → List Int → Bool
+  | [], [] => true
+  | a :: as, b :: bs => decide (a = b) && weightEq as bs
+  | _, _ => false
+
+/-- Insert into a list of keys kept with the first occurrence. -/
+def keepFirst (acc : List (List Int × Nat)) (x : List Int × Nat) : List (List Int × Nat) :=
+  if acc.any (fun y => weightEq y.1 x.1) then acc else acc ++ [x]
+
+/-- The selected elements, as `(w(ρ), ℓ(w))` pairs. -/
+def bruhatElements (M : List (List Nat)) (words : List (List Nat)) : List (List Int × Nat) :=
+  (words.flatMap (fun w => (subwordsOf w).map (fun s =>
+    (wordWeight M s, (descentWord M s.length (wordWeight M s)).length)))).foldl keepFirst []
+
+/-- Lexicographic order on weights. -/
+def weightLe : List Int → List Int → Bool
+  | [], _ => true
+  | _ :: _, [] => false
+  | a :: as, b :: bs => decide (a < b) || (decide (a = b) && weightLe as bs)
+
+/-- Insertion into a lexicographically sorted list of weights. -/
+def insertWeight (x : List Int) : List (List Int) → List (List Int)
+  | [] => [x]
+  | y :: ys => if weightLe x y then x :: y :: ys else y :: insertWeight x ys
+
+/-- The selected elements of length `p`, in lexicographic weight order. -/
+def bruhatRank (E : List (List Int × Nat)) (p : Nat) : List (List Int) :=
+  ((E.filter (fun x => x.2 == p)).map (·.1)).foldr insertWeight []
+
+/-- The selected lower covers of a selected element of length `L`: the
+    elements of length `L - 1` among its descent word with one letter deleted. -/
+def bruhatLowerCovers (M : List (List Nat)) (E : List (List Int × Nat)) (c : List Int)
+    (L : Nat) : List (List Int) :=
+  let word := descentWord M L c
+  ((List.range word.length).map (fun a => wordWeight M (word.eraseIdx a))).filter
+    (fun u => E.any (fun x => weightEq x.1 u && x.2 + 1 == L))
+
+/-- The natural rows of `bruhat(M; w₁, …, w_r; p)`. -/
+def bruhatVectors (M : List (List Nat)) (words : List (List Nat)) (p : Nat) :
+    List (Sector × List Bool) :=
+  let E := bruhatElements M words
+  let qs := bruhatRank E p
+  (bruhatRank E (p - 1)).map (fun a =>
+      (Sector.X, qs.map (fun b => (bruhatLowerCovers M E b p).any (weightEq a)))) ++
+  (bruhatRank E (p + 1)).map (fun c =>
+      (Sector.Z, qs.map (fun b => (bruhatLowerCovers M E c (p + 1)).any (weightEq b))))
+
+/-- The number of qubits: the selected elements of length `p`. -/
+def bruhatQubits (M : List (List Nat)) (words : List (List Nat)) (p : Nat) : Nat :=
+  (bruhatRank (bruhatElements M words) p).length
+
+/-- The state update of `L-BRUHAT`. -/
+def bruhatState (M : List (List Nat)) (words : List (List Nat)) (p : Nat) : CodeState :=
+  constructedState (bruhatQubits M words p) (bruhatVectors M words p)
+
+/-! ## `L-MONOMIAL`
+
+The quantum code `Q(Δ, Γ)` of a decreasing monomial code punctured at a downset
+(`spec/OPERATIONAL_SEMANTICS.md` §2 card and §4.51). Points of `𝔽₂^m` and
+monomials are bitmasks below `2^m`. -/
+
+/-- The bitmask of a list of variable indices. -/
+def indexMask (g : List Nat) : Nat := g.foldl (fun acc v => acc ||| (1 <<< v)) 0
+
+/-- The down-closure of a list of generator subsets. -/
+def downClosure (m : Nat) (gens : List (List Nat)) : List Nat :=
+  (List.range (2 ^ m)).filter (fun x => gens.any (fun g => x &&& indexMask g == x))
+
+/-- The dual downset `Δ^⊥ = {A : complement(A) ∉ Δ}`. -/
+def dualDownset (m : Nat) (D : List Nat) : List Nat :=
+  (List.range (2 ^ m)).filter (fun a => !D.contains (2 ^ m - 1 - a))
+
+/-- Typing of `monomial(m; Δ; Γ)`: `m ≥ 1`, variable indices below `m`, and
+    `∅ ∈ Γ ⊆ Δ ⊆ Δ^⊥`. -/
+def monomialTyped (m : Nat) (delta gamma : List (List Nat)) : Bool :=
+  let D := downClosure m delta
+  let G := downClosure m gamma
+  decide (1 ≤ m) &&
+  delta.all (fun g => g.all (fun v => decide (v < m))) &&
+  gamma.all (fun g => g.all (fun v => decide (v < m))) &&
+  G.contains 0 && G.all (fun x => D.contains x) &&
+  D.all (fun x => (dualDownset m D).contains x)
+
+/-- The unpunctured points, in increasing order. -/
+def monomialPoints (m : Nat) (gamma : List (List Nat)) : List Nat :=
+  (List.range (2 ^ m)).filter (fun x => !(downClosure m gamma).contains x)
+
+/-- The natural rows: `ev(x^A)` on the unpunctured points for `A ∈ Δ \ Γ`
+    (`X`), then for `A ∈ Δ^⊥ \ Γ` (`Z`). -/
+def monomialVectors (m : Nat) (delta gamma : List (List Nat)) : List (Sector × List Bool) :=
+  let D := downClosure m delta
+  let G := downClosure m gamma
+  let pts := monomialPoints m gamma
+  ((D.filter (fun a => !G.contains a)).map (fun a =>
+      (Sector.X, pts.map (fun x => x &&& a == a)))) ++
+  (((dualDownset m D).filter (fun a => !G.contains a)).map (fun a =>
+      (Sector.Z, pts.map (fun x => x &&& a == a))))
+
+/-- The state update of `L-MONOMIAL`. -/
+def monomialState (m : Nat) (delta gamma : List (List Nat)) : CodeState :=
+  constructedState (monomialPoints m gamma).length (monomialVectors m delta gamma)
+
+/-! ## `L-BOOTSTRAP`
+
+The `(p, q, w)` quantum bootstrap product (`spec/OPERATIONAL_SEMANTICS.md` §2
+card and §4.52). Components of the tensor complex are bitmasks `S` over the
+`p` factors; factor `i` contributes its bits when `i ∈ S` and its checks
+otherwise. -/
+
+/-- The number of set bits of `x` below position `p`. -/
+def bitCount (x p : Nat) : Nat := ((List.range p).filter (fun i => x.testBit i)).length
+
+/-- The mixed-radix digit tuples, the first factor most significant. -/
+def digitTuples : List Nat → List (List Nat)
+  | [] => [[]]
+  | d :: ds => (List.range d).flatMap (fun a => (digitTuples ds).map (a :: ·))
+
+/-- The factor sizes of component `S`. -/
+def bootSizes (H : List (List (List Bool))) (S : Nat) : List Nat :=
+  (List.range H.length).map (fun i =>
+    if S.testBit i then matCols (H.getD i []) else (H.getD i []).length)
+
+/-- The basis of the degree-`k` part: components in increasing mask order. -/
+def bootBasis (H : List (List (List Bool))) (k : Nat) : List (Nat × List Nat) :=
+  ((List.range (2 ^ H.length)).filter (fun S => bitCount S H.length == k)).flatMap
+    (fun S => (digitTuples (bootSizes H S)).map (fun d => (S, d)))
+
+/-- The coefficient of `tgt` in `δ^T src`. -/
+def bootCoeff (H : List (List (List Bool))) (T : Nat) (src tgt : List Nat) : Bool :=
+  (List.range H.length).all (fun i =>
+    if T.testBit i then matEntry (H.getD i []) (tgt.getD i 0) (src.getD i 0)
+    else tgt.getD i 0 == src.getD i 0)
+
+/-- Typing of a solution `(I, P)`: distinct factor indices, `q < |I| ≤ p`, and
+    a non-empty list of distinct `(|I| - q)`-subsets of `I`. -/
+def bootSolutionTyped (p q : Nat) (sol : List Nat × List (List Nat)) : Bool :=
+  decide sol.1.Nodup && sol.1.all (fun i => decide (i < p)) &&
+  decide (q < sol.1.length) && decide (sol.1.length ≤ p) && !sol.2.isEmpty &&
+  sol.2.all (fun U => decide U.Nodup && U.all (fun i => sol.1.contains i) &&
+    U.length == sol.1.length - q) &&
+  decide (sol.2.map indexMask).Nodup
+
+/-- Typing of `bootstrap(H₁, …, H_p; q, w; sols)`. -/
+def bootTyped (H : List (List (List Bool))) (q w : Nat)
+    (sols : List (List Nat × List (List Nat))) : Bool :=
+  decide (2 ≤ H.length) && H.all binaryMatrixTyped &&
+  decide (w < q) && decide (q < H.length) && !sols.isEmpty &&
+  sols.all (bootSolutionTyped H.length q)
+
+/-- The bootstrap equation `R_I[∂₁] ∂₂ = 0` of one solution, in
+    `𝔽₂[δ₁, …, δ_p]/(δ_i²)`. -/
+def bootEquation (p q w : Nat) (sol : List Nat × List (List Nat)) : Bool :=
+  let I := indexMask sol.1
+  let terms := ((List.range (2 ^ p)).filter (fun T =>
+      T &&& I == T && bitCount T p == q - w)).flatMap (fun T =>
+    (sol.2.map indexMask).filterMap (fun U => if T &&& U == 0 then some (T ||| U) else none))
+  terms.all (fun v => terms.count v % 2 == 0)
+
+/-- The natural rows: rows of `∂₁` (`X`), then each solution's columns of `∂₂`
+    (`Z`). -/
+def bootVectors (H : List (List (List Bool))) (q w : Nat)
+    (sols : List (List Nat × List (List Nat))) : List (Sector × List Bool) :=
+  let qs := bootBasis H q
+  (bootBasis H w).map (fun y =>
+      (Sector.X, qs.map (fun x =>
+        x.1 &&& y.1 == y.1 && bitCount (x.1 ^^^ y.1) H.length == q - w &&
+        bootCoeff H (x.1 ^^^ y.1) x.2 y.2))) ++
+  sols.flatMap (fun sol =>
+    let I := indexMask sol.1
+    (digitTuples (bootSizes H I)).map (fun z =>
+      (Sector.Z, qs.map (fun x =>
+        x.1 &&& I == x.1 && (sol.2.map indexMask).contains (I ^^^ x.1) &&
+        bootCoeff H (I ^^^ x.1) z x.2))))
+
+/-- The state update of `L-BOOTSTRAP`. -/
+def bootState (H : List (List (List Bool))) (q w : Nat)
+    (sols : List (List Nat × List (List Nat))) : CodeState :=
+  constructedState (bootBasis H q).length (bootVectors H q w sols)
+/-! ## `L-SHEAF` -/
+
+/-- A matrix with exactly `r` rows, each of length `c` (zero dimensions
+    allowed). -/
+def matShape (M : List (List Bool)) (r c : Nat) : Bool :=
+  M.length == r && M.all (fun row => row.length == c)
+
+/-- The dimension of cell `j` of a cell list of `(dimension, stalk)` pairs. -/
+def cellDim (cells : List (Nat × Nat)) (j : Nat) : Nat := (cells.getD j (0, 0)).1
+
+/-- The stalk dimension of cell `j`. -/
+def cellStalk (cells : List (Nat × Nat)) (j : Nat) : Nat := (cells.getD j (0, 0)).2
+
+/-- Typing of `sheaf(X, F; i)`: every incidence `(σ, τ, M)` names two cells,
+    `τ` has dimension one more than `σ`, and the restriction map
+    `M : F(σ) → F(τ)` is a `stalk(τ) × stalk(σ)` binary matrix. -/
+def sheafTyped (cells : List (Nat × Nat)) (incs : List (Nat × Nat × List (List Bool)))
+    (_deg : Nat) : Bool :=
+  incs.all (fun t =>
+    decide (t.1 < cells.length) && decide (t.2.1 < cells.length) &&
+    cellDim cells t.2.1 == cellDim cells t.1 + 1 &&
+    matShape t.2.2 (cellStalk cells t.2.1) (cellStalk cells t.1))
+
+/-- The basis of the cochain space `C^d = ⊕_{dim c = d} F(c)`: the pairs
+    `(c, a)` of a `d`-cell and a stalk coordinate, cells in list order. -/
+def cochainBasis (cells : List (Nat × Nat)) (d : Nat) : List (Nat × Nat) :=
+  (List.range cells.length).flatMap (fun j =>
+    if cellDim cells j = d then (List.range (cellStalk cells j)).map (fun a => (j, a))
+    else [])
+
+/-- The coboundary entry `δ[(τ, a), (σ, b)]`: the `(a, b)` entries of the
+    restriction maps of the face relation `σ < τ`, summed over `F₂`. -/
+def coboundaryEntry (incs : List (Nat × Nat × List (List Bool)))
+    (tau a sigma b : Nat) : Bool :=
+  incs.foldl (fun acc t =>
+    if t.1 == sigma && t.2.1 == tau then xor acc (matEntry t.2.2 a b) else acc) false
+
+/-- The number of qubits of `sheaf(X, F; i)`: `dim C^i`. -/
+def sheafQubits (cells : List (Nat × Nat)) (deg : Nat) : Nat :=
+  (cochainBasis cells deg).length
+
+/-- The natural rows of `sheaf(X, F; i)` over the basis of `C^i`: the columns
+    of `δ^{i-1}` as `X`-rows (none when `i = 0`), then the rows of `δ^i` as
+    `Z`-rows, so `H_X = (δ^{i-1})^T` and `H_Z = δ^i`. -/
+def sheafVectors (cells : List (Nat × Nat)) (incs : List (Nat × Nat × List (List Bool)))
+    (deg : Nat) : List (Sector × List Bool) :=
+  (if deg = 0 then [] else
+    (cochainBasis cells (deg - 1)).map (fun sb =>
+      (Sector.X, (cochainBasis cells deg).map (fun ta =>
+        coboundaryEntry incs ta.1 ta.2 sb.1 sb.2)))) ++
+  (cochainBasis cells (deg + 1)).map (fun rc =>
+    (Sector.Z, (cochainBasis cells deg).map (fun ta =>
+      coboundaryEntry incs rc.1 rc.2 ta.1 ta.2)))
+
+/-- The state update of `L-SHEAF`. -/
+def sheafState (cells : List (Nat × Nat)) (incs : List (Nat × Nat × List (List Bool)))
+    (deg : Nat) : CodeState :=
+  constructedState (sheafQubits cells deg) (sheafVectors cells incs deg)
+
 /-! ## Retention of factor rows by `A-CONCAT` -/
 
 /-- The natural list of `A-CONCAT` has one entry per inner row per block and
@@ -798,5 +1209,86 @@ theorem concatVectors_length (O I : CodeState) (blocks repsX repsZ : List (List 
   simp only [List.length_append, List.length_flatMap, List.length_map, List.map_const',
     List.length_range]
   rw [List.sum_replicate_nat]
+
+/-! ## `L-CLIFFORD-IMAGE` -/
+
+/-- The symplectic form `⟨u, v⟩ = Σᵢ (uₓᵢ v_zᵢ + u_zᵢ vₓᵢ)` of two binary vectors
+    `x ‖ z` on `m` qubits. -/
+def symFormBool (m : Nat) (u v : List Bool) : Bool :=
+  (List.range m).foldl (fun acc i =>
+    xor acc (xor (u.getD i false && v.getD (m + i) false)
+      (u.getD (m + i) false && v.getD i false))) false
+
+/-- The column `j` of a matrix. -/
+def matCol (M : List (List Bool)) (j : Nat) : List Bool :=
+  M.map (fun row => row.getD j false)
+
+/-- The unit vector `e_i` of length `m`. -/
+def unitVec (m i : Nat) : List Bool := (List.range m).map (fun t => decide (t = i))
+
+/-- `M` is symplectic over `F₂`: `M^T J M = J`, that is `⟨M e_i, M e_j⟩ = ⟨e_i, e_j⟩`
+    for a `2b × 2b` matrix with coordinates `(x_block, z_block)`. -/
+def isSymplecticBool (b : Nat) (M : List (List Bool)) : Bool :=
+  (List.range (2 * b)).all (fun i => (List.range (2 * b)).all (fun j =>
+    symFormBool b (matCol M i) (matCol M j) ==
+      symFormBool b (unitVec (2 * b) i) (unitVec (2 * b) j)))
+
+/-- The matrix-vector product over `F₂`. -/
+def matVecF2 (M : List (List Bool)) (w : List Bool) : List Bool :=
+  M.map (fun row => (List.zipWith (fun a c => a && c) row w).foldl xor false)
+
+/-- Typing of `clifford(n; b; U; S)`: `n ≥ 1`, `b ≥ 1` divides `n`, `U` lists `n / b` symplectic
+    `2b × 2b` blocks, and every generator is an `x ‖ z` vector of length `2n`. -/
+def cliffordTyped (n b : Nat) (Ms : List (List (List Bool))) (gens : List (List Bool)) : Bool :=
+  decide (1 ≤ n) && decide (1 ≤ b) && n % b == 0 && Ms.length == n / b &&
+    Ms.all (fun M => matShape M (2 * b) (2 * b) && isSymplecticBool b M) &&
+    gens.all (fun g => g.length == 2 * n)
+
+/-- The `j`-th block of an `x ‖ z` vector on `n` qubits, in the order
+    `(x_block, z_block)`: the entries of qubits `j b, …, j b + b - 1`. -/
+def blockPart (n b j : Nat) (v : List Bool) : List Bool :=
+  ((v.take n).drop (j * b)).take b ++ ((v.drop n).drop (j * b)).take b
+
+/-- The image `U v` of an `x ‖ z` vector under the block Cliffords, in the same layout:
+    the block images are concatenated in block order, `X`-parts first. -/
+def cliffordImageVec (n b : Nat) (Ms : List (List (List Bool))) (v : List Bool) :
+    List Bool :=
+  let imgs := (List.range (n / b)).map (fun j =>
+    matVecF2 (Ms.getD j []) (blockPart n b j v))
+  (imgs.flatMap (fun w => w.take b)) ++ (imgs.flatMap (fun w => w.drop b))
+
+/-- The image generators `U g` of `S`. -/
+def cliffordImageGens (n b : Nat) (Ms : List (List (List Bool))) (gens : List (List Bool)) :
+    List (List Bool) :=
+  gens.map (cliffordImageVec n b Ms)
+
+/-- The pure `X`-part `(x, 0)` of an `x ‖ z` vector on `n` qubits. -/
+def pureXPart (n : Nat) (v : List Bool) : List Bool := v.take n ++ List.replicate n false
+
+/-- The pure `Z`-part `(0, z)` of an `x ‖ z` vector on `n` qubits. -/
+def pureZPart (n : Nat) (v : List Bool) : List Bool := List.replicate n false ++ v.drop n
+
+/-- Computable `F₂`-span membership of a vector of length `m` in the span of `gens`. -/
+def vecSpanBool (m : Nat) (gens : List (List Bool)) (v : List Bool) : Bool :=
+  (allBoolLists gens.length).any (fun cs => combineRows m gens cs == v)
+
+/-- The split of the image: every pure part of every image generator lies in the
+    image group, so the image group is generated by its pure-`X` and pure-`Z`
+    elements (section 4.55). -/
+def splitBool (n : Nat) (imgs : List (List Bool)) : Bool :=
+  imgs.all (fun g =>
+    vecSpanBool (2 * n) imgs (pureXPart n g) && vecSpanBool (2 * n) imgs (pureZPart n g))
+
+/-- The natural rows of `clifford(n; b; U; S)`: the `X`-parts of the image generators,
+    then their `Z`-parts. -/
+def cliffordImageVectors (n b : Nat) (Ms : List (List (List Bool)))
+    (gens : List (List Bool)) : List (Sector × List Bool) :=
+  (cliffordImageGens n b Ms gens).map (fun g => (Sector.X, g.take n)) ++
+  (cliffordImageGens n b Ms gens).map (fun g => (Sector.Z, g.drop n))
+
+/-- The state update of `L-CLIFFORD-IMAGE`: the retained display of the natural rows. -/
+def cliffordImageState (n b : Nat) (Ms : List (List (List Bool)))
+    (gens : List (List Bool)) : CodeState :=
+  constructedState n (cliffordImageVectors n b Ms gens)
 
 end CodeCalculus

@@ -263,7 +263,7 @@ def binding_failures(text, name, document):
 
 
 
-# Size limits for generated Lean modules (issue #653). The measurements
+# Size limits for generated Lean modules. The measurements
 # behind them are in `machine/experiments/benchmark_formal_cert.py`.
 #
 # `<name>_wellFormed` is decided by enumerating, for each retained row, every

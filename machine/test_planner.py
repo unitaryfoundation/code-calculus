@@ -1,5 +1,6 @@
 import unittest
 
+from machine.connectivity import board_connected
 from machine.planner import (
     _extend_candidates,
     _graft_candidates,
@@ -31,23 +32,30 @@ def structural_prefilter_state():
     return state
 
 
-def dominated_batch_state():
-    """Parent with x0 = X{0,1}, z0 = Z{0,1}, z1 = Z{1,2}.
+def steane_state():
+    """The [[7,1,3]] Steane code: X and Z checks on the Hamming(7,4) rows.
 
-    Column weights: qubit 2 sits in one check only (z1), so the z1
-    deletion is screened at the candidate list; the x0 deletion survives
-    it, reaches the same verdict and interval as the puncture of qubit 0,
-    and is strictly dominated by it on n (3 against 2).
+    It is board-connected (one Tanner component, one stabilizer block), and
+    so is every child the planner proposes from it, so the domination tests
+    run under the default admissibility rule.
     """
-    return CodeState(
-        (0, 1, 2),
-        (
-            Row("a9001", "X", (0, 1)),
-            Row("b9001", "Z", (0, 1)),
-            Row("b9002", "Z", (1, 2)),
-        ),
-        frozenset(("a9001", "b9001", "b9002")),
-    )
+    hamming = ((0, 2, 4, 6), (1, 2, 5, 6), (3, 4, 5, 6))
+    rows = (tuple(Row("a%d" % (9001 + i), "X", r) for i, r in enumerate(hamming))
+            + tuple(Row("b%d" % (9001 + i), "Z", r) for i, r in enumerate(hamming)))
+    return CodeState(tuple(range(7)), rows, frozenset(r.id for r in rows))
+
+
+def steane_ledger():
+    """The [[7,1,3]] ledger with d = d_X = d_Z = 3 supplied as an input.
+
+    Domination compares verdicts and lower endpoints only. Under
+    `carried_ledger` every lower endpoint is 0, so only a k = 0 certify child
+    can shadow a sibling, and a board-connected parent rarely has one at
+    target 2. With the parent's lower endpoints supplied, children differ on
+    the lower endpoints they carry, and domination acts. The value 3 is a
+    priced hypothesis (the code's distance by exhaustion), not computed here.
+    """
+    return DistanceLedger(Interval(3, 3), {"X": Interval(3, 3), "Z": Interval(3, 3)})
 
 
 def carried_ledger():
@@ -102,20 +110,23 @@ class ChildScreenTests(unittest.TestCase):
     def test_every_move_on_a_weight_one_row_lands_bare_and_is_skipped(self):
         # x0 = X{0,1} is the only check; deleting it, peeling either qubit,
         # or puncturing either qubit leaves a one-qubit child with no check
-        # at all.  The child screen drops those (their distance is exactly 1
-        # by construction); the E-EXTEND single-check addition survives.
+        # at all.  The child screen drops those.  The E-EXTEND single-check
+        # addition X{0} would freeze qubit 0 into its own stabilizer block
+        # (the board's stabilizer_group_connected rule), so it is refused too:
+        # every candidate is inadmissible and the screen returns nothing.
         state = CodeState((0, 1), (Row("a9001", "X", (0, 1)),), frozenset(("a9001",)))
         self.assertEqual(
-            [r["operation"] for r in plan(state, carried_ledger(), 2)],
-            [{"op": "E-EXTEND", "new_qubits": (), "additions": [["X", [0]]]}])
+            [r["operation"] for r in plan(state, carried_ledger(), 2)], [])
         # With the screen off the candidates come back (the raw batch),
         # reduced to one representative by the permutation dedup.
         raw = plan(state, carried_ledger(), 2,
                    structural=False, reduce_by_domination=False)
+        # The E-EXTEND child is board-disconnected and stays out even with
+        # the screen off; the a9001 peel is admissible and is the one raw
+        # candidate left.
         self.assertEqual(
             _summary(raw),
-            [({"op": "E-EXTEND", "new_qubits": (), "additions": [["X", [0]]]}, "certify", 2, 0),
-             ({"op": "E-PEEL", "qubit": 0, "sector": "X", "row_id": "a9001"}, "re-measure", 1, 1)])
+            [({"op": "E-PEEL", "qubit": 0, "sector": "X", "row_id": "a9001"}, "re-measure", 1, 1)])
 
     def test_puncture_that_frees_a_bare_qubit_is_skipped_even_when_disconnected_children_are_included(self):
         # puncture(1) drops every check touching qubit 1 and leaves Q = {0,2}
@@ -151,40 +162,68 @@ class ChildScreenTests(unittest.TestCase):
              ({"op": "E-PEEL", "qubit": 2, "sector": "Z", "row_id": "b9001"}, "re-measure", 2, 1)])
 
 
+PEEL_X = ({"op": "E-PEEL", "qubit": 0, "sector": "X", "row_id": "a9001"},
+          "certify", 6, 1)
+PEEL_Z = ({"op": "E-PEEL", "qubit": 0, "sector": "Z", "row_id": "b9001"},
+          "certify", 6, 1)
+RATE_AHEAD = [
+    ({"op": "E-PUNCTURE", "qubit": 0}, "re-measure", 6, 2),
+    ({"op": "C-DELETE-CHECK", "row_id": "a9001"}, "re-measure", 7, 2),
+    ({"op": "C-DELETE-CHECK", "row_id": "b9001"}, "re-measure", 7, 2),
+]
+GRAFTS = [
+    ({"op": "E-GRAFT", "qubit": 2, "sector": "X",
+      "ordered_row_ids": ["a9001", "a9002"]}, "re-measure", 6, 1),
+    ({"op": "E-GRAFT", "qubit": 6, "sector": "X",
+      "ordered_row_ids": ["a9001", "a9002", "a9003"]}, "re-measure", 6, 1),
+    ({"op": "E-GRAFT", "qubit": 2, "sector": "Z",
+      "ordered_row_ids": ["b9001", "b9002"]}, "re-measure", 6, 1),
+    ({"op": "E-GRAFT", "qubit": 6, "sector": "Z",
+      "ordered_row_ids": ["b9001", "b9002", "b9003"]}, "re-measure", 6, 1),
+]
+
+
 class DominationTests(unittest.TestCase):
-    def batch(self):
-        """Parent with x0 = X{0,1}, z0 = Z{0,1}, z1 = Z{1,2}."""
-        state = dominated_batch_state()
-        return plan(state, carried_ledger(), 2)
+    """Domination on the Steane code's batch at target 2.
 
-    def test_deletion_dominated_by_the_smaller_sibling(self):
-        on = self.batch()
-        off = plan(dominated_batch_state(), carried_ledger(), 2,
-                   reduce_by_domination=False)
-        raw = plan(dominated_batch_state(), carried_ledger(), 2,
-                   structural=False, reduce_by_domination=False)
-        # The x0 deletion (re-measure, k=1, n=3, interval [0,3]) is dropped
-        # by the qubit-0 puncture (re-measure, k=1, n=2, same interval);
-        # the z1 deletion never reaches transport (the candidate-list
-        # screen drops it), so raw and dom-off agree here.
-        # Under the admitted transport, puncture resets the upper endpoint
-        # to unbounded while deletion carries it, so the deletion is not
-        # dominated by the puncture; both survive.  Domination is exercised
-        # directly in the domination_prune unit tests.
-        self.assertEqual(
-            _summary(on),
-            [({"op": "E-PEEL", "qubit": 0, "sector": "X", "row_id": "a9001"}, "certify", 2, 0),
-             ({"op": "E-PEEL", "qubit": 2, "sector": "Z", "row_id": "b9002"}, "certify", 2, 0)])
-        self.assertEqual(_summary(off), _summary(raw))
+    Axes (verdict, full, X and Z lower endpoints): each peel certifies with
+    lowers (2, 3, 2) or (2, 2, 3); each graft is re-measure with lowers
+    (0, 3, 0) or (0, 0, 3); the puncture and both deletions are re-measure
+    with lowers (0, 0, 0) and k = 2, one ahead of every other child.
+    """
 
-    def test_certify_children_are_kept_even_when_a_re_measure_sibling_shadows_them(self):
-        # The k=0 vacancy is the only certificate the unpriced trunk can
-        # reach; the certify candidates tie on the whole axis vector and
-        # are all kept.
-        on = self.batch()
+    def batch(self, **kwargs):
+        """The planner's batch on [[7,1,3]] under default admissibility."""
+        return plan(steane_state(), steane_ledger(), 2, **kwargs)
+
+    def test_every_candidate_is_board_connected(self):
+        # The fixture exercises domination on children the board accepts.
+        self.assertTrue(board_connected(steane_state()))
+        for result in self.batch(reduce_by_domination=False):
+            self.assertTrue(board_connected(result["state"]),
+                            result["operation"])
+
+    def test_grafts_dominated_by_the_certify_peels(self):
+        # A certify peel is ahead on the verdict and at least as good on
+        # every lower endpoint of each graft, at the same k: all four grafts
+        # are dropped.  The rate-ahead children survive (next test).
+        self.assertEqual(_summary(self.batch(reduce_by_domination=False)),
+                         [PEEL_X, PEEL_Z] + RATE_AHEAD + GRAFTS)
+        self.assertEqual(_summary(self.batch()), [PEEL_X, PEEL_Z] + RATE_AHEAD)
+
+    def test_a_child_ahead_on_k_is_never_dropped(self):
+        # The certify peels beat the puncture and the deletions on every
+        # axis, but they are behind on k (1 against 2).  k is a guard, so
+        # those children survive.
+        on = _summary(self.batch())
+        for item in RATE_AHEAD:
+            self.assertIn(item, on)
+
+    def test_certify_children_are_kept(self):
+        # No certify child is removed by domination.
         self.assertEqual(
-            [r["verdict"] for r in on],
-            ["certify", "certify"])
+            [item for item in _summary(self.batch()) if item[1] == "certify"],
+            [PEEL_X, PEEL_Z])
 
     def test_tighter_upper_endpoint_dominates(self):
         tight = _result(DistanceLedger(
@@ -233,6 +272,22 @@ class DominationTests(unittest.TestCase):
         self.assertEqual([r["operation"]["row_id"] for r in
                           domination_prune([big_k, small_k])], ["big_k", "small_k"])
 
+    def test_k_guards_against_a_candidate_behind_on_k(self):
+        # strong is better on every axis, but behind on k: it does not drop
+        # weak_more_k.  It drops weak_same_k, which is not ahead on k.
+        strong = _result(DistanceLedger(
+            Interval(2, 3), {"X": Interval(2, 3), "Z": Interval(2, 3)}),
+            "certify", 3, 1, row_id="strong")
+        weak_more_k = _result(DistanceLedger(
+            Interval(0, 3), {"X": Interval(0, 3), "Z": Interval(0, 3)}),
+            "re-measure", 3, 2, row_id="weak_more_k")
+        weak_same_k = _result(DistanceLedger(
+            Interval(0, 3), {"X": Interval(0, 3), "Z": Interval(0, 3)}),
+            "re-measure", 3, 1, row_id="weak_same_k")
+        self.assertEqual([r["operation"]["row_id"] for r in
+                          domination_prune([strong, weak_more_k, weak_same_k])],
+                         ["strong", "weak_more_k"])
+
     def test_exact_ties_on_every_axis_are_kept(self):
         first = _result(DistanceLedger(
             Interval(0, 3), {"X": Interval(0, 3), "Z": Interval(0, 3)}),
@@ -256,14 +311,13 @@ class PlanChainForwardingTests(unittest.TestCase):
     def test_flags_are_forwarded_to_every_plan_call(self):
         # Default flags screen every candidate (bare child), so the frontier
         # is empty; with the screens off the candidates come back.
+        # Under the board's connectivity rule the E-EXTEND X{0} child freezes
+        # qubit 0 and is refused; the frontier is empty by default.
         depth_one = self._first_moves()
-        self.assertEqual(
-            depth_one,
-            [{"op": "E-EXTEND", "new_qubits": (), "additions": [["X", [0]]]}])
+        self.assertEqual(depth_one, [])
         raw = self._first_moves(structural=False, reduce_by_domination=False)
         self.assertEqual(
-            raw, [{"op": "E-EXTEND", "new_qubits": (), "additions": [["X", [0]]]},
-                  {"op": "E-PEEL", "qubit": 0, "sector": "X",
+            raw, [{"op": "E-PEEL", "qubit": 0, "sector": "X",
                    "row_id": "a9001"}])
 
 
@@ -346,3 +400,107 @@ class CandidateGeneratorTests(unittest.TestCase):
         ops = list(_graft_candidates(state))
         self.assertTrue(any(o["op"] == "E-GRAFT" and o["sector"] == "X"
                             and o["ordered_row_ids"] == ["a9001"] for o in ops))
+
+
+class Issue763PromotionAndFactorPoolTests(unittest.TestCase):
+    def test_local_hadamard_is_enabled_by_default_in_applicability_record(self):
+        from machine.planner import new_applicability_record
+        record = new_applicability_record()
+        self.assertTrue(record["E-LOCAL-HADAMARD"]["enabled"])
+        self.assertFalse(record["P-REBASE"]["enabled"])
+
+    def test_plan_offers_sector_swap_by_default_when_beneficial(self):
+        from machine.intervals import DistanceLedger, Interval
+        state = CodeState(
+            (0, 1, 2, 3),
+            (
+                Row("a1", "X", (0, 1, 2, 3)),
+                Row("b1", "Z", (0, 1)),
+                Row("b2", "Z", (2, 3)),
+            ),
+            frozenset({"a1", "b1", "b2"}),
+        )
+        ld = DistanceLedger(
+            Interval(2, 2),
+            {"X": Interval(2, 2), "Z": Interval(4, 4)},
+        )
+        results = plan(state, ld, target=4, sector_targeted=True, target_sector="X")
+        self.assertTrue(
+            any(r["operation"]["op"] == "E-LOCAL-HADAMARD" for r in results)
+        )
+
+    def test_factor_pool_offers_direct_sum_in_plan_and_run_campaign(self):
+        from machine.intervals import DistanceLedger, Interval
+        from machine.planner import run_campaign
+        left = CodeState(
+            (0, 1, 2, 3),
+            (
+                Row("a1", "X", (0, 1, 2, 3)),
+                Row("b1", "Z", (0, 1)),
+                Row("b2", "Z", (2, 3)),
+            ),
+            frozenset({"a1", "b1", "b2"}),
+        )
+        right = CodeState(
+            (4, 5, 6, 7),
+            (
+                Row("c1", "X", (4, 5, 6, 7)),
+                Row("d1", "Z", (4, 5)),
+                Row("d2", "Z", (6, 7)),
+            ),
+            frozenset({"c1", "d1", "d2"}),
+        )
+        ld_left = DistanceLedger(Interval(2, 4), {"X": Interval(2, 4), "Z": Interval(2, 4)})
+        ld_right = DistanceLedger(Interval(2, 4), {"X": Interval(2, 4), "Z": Interval(2, 4)})
+        results = plan(
+            left, ld_left, target=2,
+            include_disconnected=True,
+            factor_pool=[(right, ld_right)],
+        )
+        self.assertTrue(any(r["operation"]["op"] == "C-DIRECT-SUM" for r in results))
+        history = run_campaign(
+            left, ld_left, target=2, steps=1,
+            include_disconnected=True,
+            support_search=False,
+            factor_pool=[(right, ld_right)],
+        )
+        self.assertEqual(len(history), 1)
+        self.assertIn("applicability", history[0])
+
+    def test_factor_pool_reports_disconnected_and_validates_entries(self):
+        from machine.intervals import DistanceLedger, Interval
+        from machine.planner import applicability_blocking, new_applicability_record
+        from machine.priced_calculus import Malformed
+
+        left = CodeState(
+            (0, 1, 2, 3),
+            (
+                Row("a1", "X", (0, 1, 2, 3)),
+                Row("b1", "Z", (0, 1)),
+                Row("b2", "Z", (2, 3)),
+            ),
+            frozenset({"a1", "b1", "b2"}),
+        )
+        right = CodeState(
+            (4, 5, 6, 7),
+            (
+                Row("c1", "X", (4, 5, 6, 7)),
+                Row("d1", "Z", (4, 5)),
+                Row("d2", "Z", (6, 7)),
+            ),
+            frozenset({"c1", "d1", "d2"}),
+        )
+        ld_left = DistanceLedger(Interval(2, 4), {"X": Interval(2, 4), "Z": Interval(2, 4)})
+        diag = new_applicability_record()
+        results = plan(
+            left, ld_left, target=2,
+            diagnostics=diag,
+            factor_pool=[(right, ld_left)],
+        )
+        self.assertFalse(any(r["operation"]["op"] == "C-DIRECT-SUM" for r in results))
+        applicability_blocking(diag, results)
+        self.assertEqual(diag["C-DIRECT-SUM"]["disconnected"], 1)
+        self.assertEqual(diag["C-DIRECT-SUM"]["blocking"], "disconnected")
+
+        with self.assertRaises(Malformed):
+            plan(left, ld_left, target=2, factor_pool=[(right, None)])

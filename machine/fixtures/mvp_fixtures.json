@@ -31,8 +31,9 @@
   "usage": {
     "consumer": "Full kernel conformance evaluator (state-level replay: machine/fixture_conformance.py) or Lean 4 mechanization; the separate consumer in machine/priced_calculus.py implements a separate transition subset and does not consume this fixture file.",
     "contract": "each entry is an acceptance test: evaluation of `term` on `initial_state` must produce `expected` exactly, or fail exactly as specified (no derivation, no stuck residual, no partial state)",
+    "fixture_only_spellings": "In W30-W50, `extend([4]; [('X', [4])])`, `split([1, 2]; ['a1'])`, `graft(0, X; ['a1', 'a2'])`, `relabel([(1, 10), ...])`, and `decouple({json})` are fixture-only Python/JSON spellings parsed by `machine/fixture_conformance.py`; `spec/TERM_LANGUAGE.md` owns the normative grammar.",
     "big_step_only": "the semantics is partial big-step: no residual commands or partial states are exposed (W10)",
-    "priced_consumer_boundary": "Issue #21 construction and interval tests live in machine/test_priced_calculus.py and the conformance harness W0-W16 acceptance content and W21/W22 supplementary probes are unchanged."
+    "priced_consumer_boundary": "The priced-consumer construction and interval tests live in machine/test_priced_calculus.py and the conformance harness W0-W16 acceptance content and W21/W22 supplementary probes are unchanged."
   },
   "fixtures": [
     {
@@ -2258,6 +2259,816 @@
           "k": 2
         }
       }
+    },
+    {
+      "id": "W30",
+      "kind": "E-PEEL positive",
+      "initial_state": {
+        "Q": [
+          1,
+          2,
+          3
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "12"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "123"
+          }
+        ],
+        "used": [
+          "a1",
+          "b1"
+        ]
+      },
+      "term": "peel(1, X; a1)",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            2,
+            3
+          ],
+          "rows_X": [],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "23"
+            }
+          ],
+          "used": [
+            "a1",
+            "b1"
+          ]
+        },
+        "parameters": {
+          "n": 2,
+          "dim_X": 0,
+          "dim_Z": 1,
+          "k": 1
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W31",
+      "kind": "E-PEEL refusal (non-unique touch)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "peel(2, X; a1)",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W32",
+      "kind": "E-PUNCTURE positive",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "puncture(1)",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            2,
+            3
+          ],
+          "rows_X": [
+            {
+              "id": "a2",
+              "support": "23"
+            }
+          ],
+          "rows_Z": [],
+          "used": [
+            "a1",
+            "a2",
+            "b1"
+          ]
+        },
+        "parameters": {
+          "n": 2,
+          "dim_X": 1,
+          "dim_Z": 0,
+          "k": 1
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W33",
+      "kind": "E-PUNCTURE refusal (qubit outside Q)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "puncture(9)",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W34",
+      "kind": "E-EXTEND positive",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "extend([4]; [['X', [4]]])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "rows_X": [
+            {
+              "id": "a1",
+              "support": "12"
+            },
+            {
+              "id": "a2",
+              "support": "23"
+            },
+            {
+              "id": "a3",
+              "support": "4"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "123"
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1",
+            "a3"
+          ]
+        },
+        "parameters": {
+          "n": 4,
+          "dim_X": 3,
+          "dim_Z": 1,
+          "k": 0
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W35",
+      "kind": "E-EXTEND refusal (qubit already in Q)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "extend([1]; [])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W36",
+      "kind": "E-LOCAL-HADAMARD positive (T = Q)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "hadamard([1, 2, 3])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3
+          ],
+          "rows_X": [
+            {
+              "id": "b1",
+              "support": "123"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "a1",
+              "support": "12"
+            },
+            {
+              "id": "a2",
+              "support": "23"
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1"
+          ]
+        },
+        "parameters": {
+          "n": 3,
+          "dim_X": 1,
+          "dim_Z": 2,
+          "k": 0
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W37",
+      "kind": "E-LOCAL-HADAMARD refusal (splitting guard fails)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "hadamard([1])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W38",
+      "kind": "P-REBASE positive",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "rebase(X; [[1, 1], [0, 1]])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3
+          ],
+          "rows_X": [
+            {
+              "id": "a3",
+              "support": "13"
+            },
+            {
+              "id": "a4",
+              "support": "23"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "123"
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1",
+            "a3",
+            "a4"
+          ]
+        },
+        "parameters": {
+          "n": 3,
+          "dim_X": 2,
+          "dim_Z": 1,
+          "k": 0
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W39",
+      "kind": "P-REBASE refusal (singular matrix)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "rebase(X; [[1, 1], [1, 1]])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W40",
+      "kind": "E-SPLIT positive",
+      "initial_state": {
+        "Q": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "1234"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "12"
+          },
+          {
+            "id": "b2",
+            "support": "34"
+          }
+        ],
+        "used": [
+          "a1",
+          "b1",
+          "b2"
+        ]
+      },
+      "term": "split([1, 2]; ['a1'])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "rows_X": [],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "12"
+            },
+            {
+              "id": "b2",
+              "support": "34"
+            }
+          ],
+          "used": [
+            "a1",
+            "b1",
+            "b2"
+          ]
+        },
+        "parameters": {
+          "n": 4,
+          "dim_X": 0,
+          "dim_Z": 2,
+          "k": 2
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W41",
+      "kind": "E-SPLIT refusal (cut omits crossing row)",
+      "initial_state": {
+        "Q": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "1234"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "12"
+          },
+          {
+            "id": "b2",
+            "support": "34"
+          }
+        ],
+        "used": [
+          "a1",
+          "b1",
+          "b2"
+        ]
+      },
+      "term": "split([1, 2]; [])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W42",
+      "kind": "P-RELABEL positive",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "relabel([(1, 10), (2, 20), (3, 30)])",
+      "expected": {
+        "outcome": "derivable",
+        "parameters": {
+          "n": 3,
+          "dim_X": 2,
+          "dim_Z": 1,
+          "k": 0
+        },
+        "result_state": {
+          "Q": [
+            10,
+            20,
+            30
+          ],
+          "rows_X": [
+            {
+              "id": "a1",
+              "support": [
+                10,
+                20
+              ]
+            },
+            {
+              "id": "a2",
+              "support": [
+                20,
+                30
+              ]
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": [
+                10,
+                20,
+                30
+              ]
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1"
+          ]
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W43",
+      "kind": "P-RELABEL refusal (domain != Q)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "relabel([(1, 10), (2, 20)])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W44",
+      "kind": "E-DECOUPLE positive",
+      "initial_state": {
+        "Q": [
+          0,
+          1
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "01"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "01"
+          }
+        ],
+        "used": [
+          "a1",
+          "b1"
+        ]
+      },
+      "term": "decouple({\"periods\": [2], \"sites\": 1, \"ancillas\": [\"X\"], \"circuit\": [[\"sum\", 1, 0, [[0]]]], \"target_x\": [[[[0], [1]], []], [[], [[0]]]], \"target_z\": [[[[0], [1]], []]]})",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "rows_X": [
+            {
+              "id": "a1",
+              "support": "0123"
+            },
+            {
+              "id": "a2",
+              "support": "2"
+            },
+            {
+              "id": "a3",
+              "support": "3"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "01"
+            }
+          ],
+          "used": [
+            "a1",
+            "b1",
+            "a2",
+            "a3"
+          ]
+        },
+        "parameters": {
+          "n": 4,
+          "dim_X": 3,
+          "dim_Z": 1,
+          "k": 0
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W45",
+      "kind": "E-DECOUPLE refusal (target span mismatch)",
+      "initial_state": {
+        "Q": [
+          0,
+          1
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "01"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "01"
+          }
+        ],
+        "used": [
+          "a1",
+          "b1"
+        ]
+      },
+      "term": "decouple({\"periods\": [2], \"sites\": 1, \"ancillas\": [\"X\"], \"circuit\": [], \"target_x\": [[[[0], [1]], []], [[], [[0], [1]]]], \"target_z\": [[[[0], [1]], []]]})",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W46",
+      "kind": "E-GRAFT positive",
+      "initial_state": {
+        "Q": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "rows_X": [
+          {
+            "id": "a1",
+            "support": "01"
+          },
+          {
+            "id": "a2",
+            "support": "0234"
+          }
+        ],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "012"
+          },
+          {
+            "id": "b2",
+            "support": "34"
+          }
+        ],
+        "used": [
+          "a1",
+          "a2",
+          "b1",
+          "b2"
+        ]
+      },
+      "term": "graft(0, X; ['a1', 'a2'])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "rows_X": [
+            {
+              "id": "a3",
+              "support": "1234"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "12"
+            },
+            {
+              "id": "b2",
+              "support": "34"
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1",
+            "b2",
+            "a3"
+          ]
+        },
+        "parameters": {
+          "n": 4,
+          "dim_X": 1,
+          "dim_Z": 2,
+          "k": 1
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W47",
+      "kind": "E-GRAFT refusal (chain omits touching row)",
+      "initial_state": {
+        "ref": "W46"
+      },
+      "term": "graft(0, X; ['a1'])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W48",
+      "kind": "C-COLUMN-CNOT positive",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "cnotSwap([[1, 1, 0], [0, 1, 0], [0, 0, 1]])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            1,
+            2,
+            3
+          ],
+          "rows_X": [
+            {
+              "id": "a1",
+              "support": "1"
+            },
+            {
+              "id": "a2",
+              "support": "23"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b1",
+              "support": "23"
+            }
+          ],
+          "used": [
+            "a1",
+            "a2",
+            "b1"
+          ]
+        },
+        "parameters": {
+          "n": 3,
+          "dim_X": 2,
+          "dim_Z": 1,
+          "k": 0
+        }
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W49",
+      "kind": "C-COLUMN-CNOT refusal (singular matrix)",
+      "initial_state": {
+        "ref": "W0"
+      },
+      "term": "cnotSwap([[1, 1, 0], [1, 1, 0], [0, 0, 1]])",
+      "expected": {
+        "outcome": "no_derivation"
+      },
+      "acceptance_surface": true
+    },
+    {
+      "id": "W50",
+      "kind": "E-LOCAL-HADAMARD positive (split subset)",
+      "initial_state": {
+        "Q": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5
+        ],
+        "rows_X": [],
+        "rows_Z": [
+          {
+            "id": "b1",
+            "support": "0134"
+          },
+          {
+            "id": "b2",
+            "support": "12"
+          },
+          {
+            "id": "b3",
+            "support": "34"
+          },
+          {
+            "id": "b4",
+            "support": "45"
+          }
+        ],
+        "used": [
+          "b1",
+          "b2",
+          "b3",
+          "b4"
+        ]
+      },
+      "term": "hadamard([0, 1, 2])",
+      "expected": {
+        "outcome": "derivable",
+        "result_state": {
+          "Q": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "rows_X": [
+            {
+              "id": "b1",
+              "support": "01"
+            },
+            {
+              "id": "b2",
+              "support": "12"
+            }
+          ],
+          "rows_Z": [
+            {
+              "id": "b3",
+              "support": "34"
+            },
+            {
+              "id": "b4",
+              "support": "45"
+            }
+          ],
+          "used": [
+            "b1",
+            "b2",
+            "b3",
+            "b4"
+          ]
+        },
+        "parameters": {
+          "n": 6,
+          "dim_X": 2,
+          "dim_Z": 2,
+          "k": 2
+        }
+      },
+      "acceptance_surface": true
     }
   ],
   "excluded": [

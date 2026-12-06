@@ -23,7 +23,7 @@ def z_column_weights(state):
 
     Keyed by label, not by position: `Q` keeps the parent's labels after
     `E-GRAFT` (graft filters the namespace), so labels can exceed `n() - 1`
-    and position indexing would miss them (the #45 trap recorded in
+    and position indexing would miss them (the label-indexing trap recorded in
     the conformance harness).
     """
     counts = {q: 0 for q in state.Q}
@@ -428,3 +428,14 @@ __all__ = [
     'stabilizer_group_components',
     'is_stabilizer_group_connected',
 ]
+
+
+def board_connected(state):
+    """The board's connectivity rule, as qldpc-challenge verify applies it.
+
+    Both checks are required: `tanner_connected` (the Tanner graph of the
+    rows, isolated qubits included) and `stabilizer_group_connected` (the
+    stabilizer group is one block). The Tanner check alone admits a code whose
+    group splits, which the board refuses.
+    """
+    return tanner_components(state) == 1 and is_stabilizer_group_connected(state)

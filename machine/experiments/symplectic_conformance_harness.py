@@ -6,7 +6,7 @@ random stabilizer codes, applies every move of the symplectic move set
 (``SYM-SKIP``, ``SYM-ADD-CHECK``, ``SYM-DELETE-CHECK``, ``SYM-DIRECT-SUM``,
 ``X-SYMPLECTIC-DOUBLE``, ``X-SYMPLECTIC-HALVE``), measures the exact Pauli
 distance of every parent and child with the exhaustive oracle below (the
-CSS child of a doubling with the CSS oracle of ``issue21_challenge_replay``),
+CSS child of a doubling with the CSS oracle of ``pinned_challenge_replay``),
 and asserts that every interval the ledger emits contains the exact value.
 It also replays the fixtures of ``machine/fixtures/symplectic_fixtures.json``.
 
@@ -43,7 +43,7 @@ for path in (MACHINE, ROOT, HERE):
 
 from machine import priced_calculus as pc
 from machine import symplectic_calculus as sc
-from issue21_challenge_replay import exact_distances
+from pinned_challenge_replay import exact_distances
 
 MOVES = ("SYM-SKIP", "SYM-ADD-CHECK", "SYM-DELETE-CHECK", "SYM-DIRECT-SUM",
          "X-SYMPLECTIC-DOUBLE", "X-SYMPLECTIC-HALVE")

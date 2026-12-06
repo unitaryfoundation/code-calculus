@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print the move applicability report of one parent (issue #592).
+"""Print the move applicability report of one parent.
 
     python3 machine/experiments/applicability_report.py ENTRY.json
         [--weight-cap W] [--include-disconnected] [--json]

@@ -436,7 +436,7 @@ if __name__ == "__main__":
 
 
 # ---------------------------------------------------------------------------
-# Issue #540: implement the mapping-cone / chain-map constructor as judgment
+# The mapping-cone / chain-map constructor, implemented as judgment
 # records (conditional price, pushout audit, metric semantics, no exactness
 # claim beyond the source theorem).  Nothing here admits a constructor to the
 # calculus; spec/ is untouched.

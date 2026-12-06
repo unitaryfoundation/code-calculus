@@ -1,10 +1,11 @@
-"""Tests for the gate-realization judgment rows (issues #452, #543, #572).
+"""Tests for the gate-realization judgment rows (issues #452 and #543) and
+their frame-reading extension.
 
 The harness checks the rows of `spec/JUDGMENT_LAYER.md` §2h,
 `spec/OPERATIONAL_SEMANTICS.md` §4.37, and `GATE_REALIZATION_ROWS.md`
 against a state-vector oracle, and checks the consumer-side
-`DistanceLedger.equal_syndrome_weight_floor` weakening transport. Issue #572
-adds the any-angle preservation test, the frame-reading predicates (frame
+`DistanceLedger.equal_syndrome_weight_floor` weakening transport. The frame-reading
+extension adds the any-angle preservation test, the frame-reading predicates (frame
 sector preservation, sector phase, conjugation image, addressability), and
 their carry cells.
 """
@@ -83,8 +84,8 @@ from machine.intervals import DistanceLedger, Interval  # noqa: E402
 from machine.state import CodeState, Row  # noqa: E402
 
 QUARTER = math.pi / 4
-# Angles of the any-angle tests are rational multiples of pi (issue #572,
-# review of PR #665): Q4 is pi/4 as a coefficient of pi.
+# Angles of the any-angle tests are rational multiples of pi (a
+# review finding): Q4 is pi/4 as a coefficient of pi.
 Q4 = Fraction(1, 4)
 
 
@@ -179,7 +180,7 @@ class SurvivalRow(unittest.TestCase):
             "does_not_carry",
         )
         # Branch 3: anticommuting generator at an angle != pi/4 is decided by
-        # the any-angle test at s for rational multiples of pi (issue #572);
+        # the any-angle test at s for rational multiples of pi;
         # radian angles are outside the decision domain.
         self.assertEqual(
             addition_survival_verdict(
@@ -299,7 +300,7 @@ class WeightRow(unittest.TestCase):
 
 
 class AnyAnglePreservation(unittest.TestCase):
-    """Lemmas 5-8 of §4.37 (issue #572): the frame-free preservation test at
+    """Lemmas 5-8 of §4.37: the frame-free preservation test at
     every angle, and the `C-ADD-CHECK` cell it decides."""
 
     def test_lemma7_contains_lemma3(self):
@@ -331,7 +332,7 @@ class AnyAnglePreservation(unittest.TestCase):
     def test_angle_domain_is_exact(self):
         # exp(i pi Z_0) = -I preserves the code with row X_0; an angle 1e-12
         # off pi does not, although a 1e-9 floating-point tolerance would
-        # accept it (review of PR #665).
+        # accept it.
         display = Display.from_supports(1, [[0]], [])
         gens = [pauli_from_string("Z")]
         self.assertTrue(preserves_any_angle(display, gens, [1], [F(1)]))
@@ -498,7 +499,7 @@ class FrameCarryCells(unittest.TestCase):
         self.assertFalse(preserves_in_frame(child, child_frame, gens, eps, [Q4]))
         self.assertIsNone(sector_phase(child, child_frame, gens, eps, [Q4]))
         self.assertFalse(addresses(child, child_frame, set(), gens, eps, [Q4]))
-        # The split cell (review of PR #665): F' is consistent (empty) and the
+        # The split cell: F' is consistent (empty) and the
         # inclusion fails, so the cell is refuted, not unstated.
         self.assertEqual(addition_frame_cell(parent, frame, gens, eps, [Q4], sector, row), "does_not_carry")
 
@@ -673,7 +674,7 @@ class Transcription(unittest.TestCase):
                 {"C-SKIP", "C-ADD-CHECK", "C-DELETE-CHECK", "C-DIRECT-SUM", "C-SEQUENCE"},
             )
         self.assertEqual(frame["source"], "spec/JUDGMENT_LAYER.md §2h")
-        # Review of PR #665: the angle domain is stated, and the addition cell
+        # A review finding: the angle domain is stated, and the addition cell
         # of Rows C and D separates the refuted case from the unstated one.
         self.assertIn("rational", frame["angle_domain"])
         self.assertIn("rational angles", rules["C-ADD-CHECK"])

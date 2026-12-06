@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure generation and `lake build` time of formal-certificate modules (issue #653).
+"""Measure generation and `lake build` time of formal-certificate modules.
 
     python3 machine/experiments/benchmark_formal_cert.py [--codes NAME ...]
         [--timeout SECONDS] [--no-build] [--no-well-formedness]

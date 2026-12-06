@@ -138,6 +138,16 @@
           "argument": "Q_A (canonical step key `block`) is a list of distinct qubit labels in Q; R (canonical step key `cut_ids`) is a list of distinct displayed generator identifiers covering every displayed row crossing (Q_A, Q \\ Q_A); repeats in Q_A or R, missing required keys, or unexpected alias keys are malformed"
         },
         {
+          "symbol": "relabel_sigma",
+          "id": "P-RELABEL",
+          "argument": "sigma (canonical step key `mapping`) is a finite bijection given by its (q, sigma(q)) pairs or as a mapping; a repeated source or image label is malformed; sources other than exactly Q are inapplicable"
+        },
+        {
+          "symbol": "decouple_{L;q;A;gamma;T_X,T_Z}",
+          "id": "E-DECOUPLE",
+          "argument": "canonical step keys `periods` (L, positive integers), `sites` (q >= 1), `ancillas` (list of sectors X/Z, one per ancilla site), `circuit` (gates ('sum', c, t, f) with c != t and f a list of exponent tuples, or ('swap', a, b), on the q + |A| sites), `target_x` and `target_z` (matrices over F_2[G] with q + |A| columns); a mistyped argument or unexpected key is malformed"
+        },
+        {
           "symbol": "m1 ; m2",
           "id": "C-SEQUENCE",
           "order": "conventional left-to-right; the second command's applicability is checked against the INTERMEDIATE state, not the original"
@@ -154,16 +164,12 @@
     "note": "The five core primitives remain the kernel. E-GRAFT, the five Gate 6 CSS cells admitted 2026-10-23, C-COLUMN-CNOT (admitted 2026-11-18), and the binary E-GLUE evaluator transition (section 4.31, 2026-10-27) are separately admitted as conditional construction transitions. Other operations outside these productions have NO production and are not encoded as commands over an existing CSS state.",
     "excluded": [
       {
-        "id": "P-RELABEL",
-        "reason": "Presentation operation. A congruence to be PROVED (OBL-PRESENTATION-CONJUGATION), not a command."
-      },
-      {
         "id": "P-REBASE",
         "reason": "Admitted as a conditional extension transition (see admitted_extensions), not one of the kernel five."
       },
       {
-        "id": "A-QUOTIENT",
-        "reason": "Needs typed quotient and embedding inputs; the fifteen admitted constructors (L-HGP, L-LIFTED, L-GROUP-ALGEBRA, A-CONCAT, L-BALANCED, L-TANNER, L-TILE, A-PRODUCT, A-DOUBLE, L-NESTED-CSS, L-MAPPING-CONE, L-EMPTY, L-FREE, A-PULLBACK, A-PUSHOUT) have expression productions in categories.expression."
+        "id": "A-QUOTIENT (general record)",
+        "reason": "The CSS-preserving free-group quotient quotient(e; alpha) (2026-11-27) and self-zipping coequalizer coequalize(e; f, g) (2026-12-03) are admitted; the general umbrella record is closed over these concrete CSS instances."
       },
       {
         "id": "X-*",
@@ -171,7 +177,7 @@
       },
       {
         "id": "E-* (unadmitted)",
-        "reason": "None among the CSS-level E-* extensions: E-SPLIT (separating deletion, command production split_{Q_A;R}) was admitted 2026-11-25 at transition-defined (issue #546; two-state projection refused) and is listed in admitted_extensions. E-GLUE is binary-only (expression production glue(e1, e2; u) in categories.expression, no unary command production; decided 2026-11-18) and is listed in admitted_extensions at contract-stated (rung 5, conditional cell; Gate 6 ratified 2026-11-19). The five Gate 6 cells admitted 2026-10-23 (P-REBASE, E-PEEL, E-PUNCTURE, E-EXTEND, E-LOCAL-HADAMARD) and C-COLUMN-CNOT (admitted 2026-11-18) are listed in admitted_extensions."
+        "reason": "None among the CSS-level E-* extensions: E-SPLIT (separating deletion, command production split_{Q_A;R}) was admitted 2026-11-25 at transition-defined (two-state projection refused) and is listed in admitted_extensions. E-GLUE is binary-only (expression production glue(e1, e2; u) in categories.expression, no unary command production; decided 2026-11-18) and is listed in admitted_extensions at contract-stated (rung 5, conditional cell; Gate 6 ratified 2026-11-19). The five Gate 6 cells admitted 2026-10-23 (P-REBASE, E-PEEL, E-PUNCTURE, E-EXTEND, E-LOCAL-HADAMARD) and C-COLUMN-CNOT (admitted 2026-11-18) are listed in admitted_extensions."
       }
     ],
     "admitted_extensions": [
@@ -187,13 +193,13 @@
       },
       {
         "id": "E-PEEL",
-        "classification": "transition-defined; conditional cell; no distance rule (refusal by design: derived sector inequalities unpriced)",
-        "judgment_inputs": "none"
+        "classification": "transition-defined; conditional cell; unpriced sector carries from the two \u00a74.28 relations (selected lower, opposite within one), two price cells, and an exact carry of every interval when e_q lies in the span of the displayed selected-sector rows (\u00a74.61, 2026-12-03)",
+        "judgment_inputs": "optional peel_price (w_expose, w_avoid, nonempty evidence reference); none for the \u00a74.61 exact carry, whose premise is a rank test on the display"
       },
       {
         "id": "E-PUNCTURE",
-        "classification": "transition-defined; conditional cell; no distance rule (refusal by design: sector direction depends on deleted qubit; hole-punch pricing blocked on D2)",
-        "judgment_inputs": "none"
+        "classification": "transition-defined; conditional cell; no unpriced distance rule (refusal by design: sector direction depends on deleted qubit); conditional hole-price cell (2026-11-28); geometric hole-punch pricing blocked on D2",
+        "judgment_inputs": "optional puncture_price (w_avoid_X, w_hole_X, w_avoid_Z, w_hole_Z, each a positive integer or 'inf', plus nonempty evidence reference); d'_sigma = min(w_avoid, w_hole) per sector"
       },
       {
         "id": "E-EXTEND",
@@ -208,12 +214,22 @@
       {
         "id": "E-GLUE",
         "classification": "binary-only state-expression constructor glue(e1, e2; u) (decided 2026-11-18,; no unary command production); conditional cell (sections 2e/2f); contract-index row contract-stated (rung 5, 2026-11-18); future-Pi fields defined (STATE_MODEL.md section 1a); CSS-level algebra of section 4.31/4.33 mechanized (lean/CodeCalculus/GlueExtraction.lean) with geometric move-word gap recorded; sound admission discharged (OBL-GATE6-CSS-EXTENSIONS, section 4.32)",
-        "judgment_inputs": "seam certificate (identical move words plus an evidence reference) for the Z-sector upper endpoint; lower endpoints need none"
+        "judgment_inputs": "seam certificate (identical move words plus an evidence reference), required for admission and recorded as evidence for the family-level reading of section 4.31; it sets no endpoint (sections 4.31/4.33). Every upper endpoint, the Z sector's included, comes from witnesses validated in the glued child; lower endpoints need no input"
       },
       {
         "id": "E-SPLIT",
-        "classification": "derived command production split_{Q_A;R} over C-DELETE-CHECK and C-SEQUENCE (admitted 2026-11-25, issue #546; two-state projection refused); transition-defined, meeting spec/VERSIONING.md section 4.2 at patch level on stdCSS-3; conditional block-interval cell (section 2a/2f, section 4.48)",
+        "classification": "derived command production split_{Q_A;R} over C-DELETE-CHECK and C-SEQUENCE (admitted 2026-11-25; two-state projection refused); transition-defined, meeting spec/VERSIONING.md section 4.2 at patch level on stdCSS-3; conditional block-interval cell (section 2a/2f, section 4.48)",
         "judgment_inputs": "optional split_block_intervals (restriction-display intervals [L_A, U_A], [L_B, U_B] per sector plus nonempty evidence reference); unpriced upper endpoints carry and lower endpoints reset to zero"
+      },
+      {
+        "id": "P-RELABEL",
+        "classification": "command production relabel_sigma (admitted 2026-11-27); transition-defined; an isomorphism of presented states; OBL-PRESENTATION-CONJUGATION discharged as a law about commands on its stated scope (section 4.56)",
+        "judgment_inputs": "none (every interval carries exactly; witnesses carried along sigma and revalidated)"
+      },
+      {
+        "id": "E-DECOUPLE",
+        "classification": "command production decouple_{L;q;A;gamma;T_X,T_Z} (admitted 2026-11-27); transition-defined; derived over E-EXTEND and C-COLUMN-CNOT under a span certificate; exact n, k; computed distance window (section 4.57, JUDGMENT_LAYER.md section 2m)",
+        "judgment_inputs": "none (the four norms are computed from U_gamma, never supplied)"
       }
     ]
   },
@@ -520,7 +536,7 @@
         "steps": "not read"
       },
       "inapplicable_when": "q not in Q; no other premise (I1-I5 hold automatically, \u00a74.29)",
-      "standing": "transition specified (the check-puncturing induced stabilizer update required by TAXONOMY.md \u00a72.8); no distance rule carries, and hole-punch pricing is blocked on the D2 lower bound ",
+      "standing": "transition specified (the check-puncturing induced stabilizer update required by TAXONOMY.md \u00a72.8); no unpriced distance rule carries; one conditional cell takes supplied puncture minima (2026-11-28), and geometric hole-punch pricing is blocked on the D2 lower bound ",
       "source": "spec/OPERATIONAL_SEMANTICS.md \u00a74.29"
     },
     {
@@ -594,7 +610,7 @@
         "steps": "not read"
       },
       "inapplicable_when": "A qubit-namespace or identifier collision, or a seam check failing commutation or independence (no derivation). A seam certificate, when supplied, is consumed for admissibility only (JUDGMENT_LAYER.md section 2e): differing move words, or a certificate without an evidence reference, give no derivation.",
-      "standing": "binary-only expression constructor (TERM_LANGUAGE.md sections 1-2, decided 2026-11-18,; no unary command production); contract-stated (rung 5, 2026-11-18,; conditional cell). Output well-formedness follows C-DIRECT-SUM plus seam independence (section 4.31; mechanized wf_glueState_of_eval_glueCommand and evalExpr_glue_iff_evalTerm_glueCommand in GlueExtraction.lean). Both future-Pi fields are defined in full (STATE_MODEL.md section 1a; WitnessFields.lean). CSS-level algebra of the extracted Theorem 4 / claim 7.4 derivation (w_re = +inf, Claim 2 Steps 1 & 3-5, Consequence (iii), refutation, and AdmissibleSeam -> glueField / glueLedger soundness) is mechanized in ExactGlue*.lean, LogicalWitness.lean, AdmissibleSeamFamily.lean, Gate6Exact.lean, and GlueExtraction.lean; the geometric implication from planar move-word equality w(c_A) = w(c_B) to AdmissibleSeam remains a recorded substrate gap. The scalar relation d = min(d_A, d_B) is not admitted, and sound admission is discharged (OBL-GATE6-CSS-EXTENSIONS, section 4.32).",
+      "standing": "binary-only expression constructor (TERM_LANGUAGE.md sections 1-2, decided 2026-11-18,; no unary command production); contract-stated (rung 5, 2026-11-18,; conditional cell). Output well-formedness follows C-DIRECT-SUM plus seam independence (section 4.31; mechanized wf_glueState_of_eval_glueCommand and evalExpr_glue_iff_evalTerm_glueCommand in GlueExtraction.lean). Both future-Pi fields are defined in full (STATE_MODEL.md section 1a; WitnessFields.lean). CSS-level algebra of the extracted Theorem 4 / claim 7.4 derivation (w_re = +inf, Claim 2 Steps 1 & 3-5, Consequence (iii), refutation, and AdmissibleSeam -> glueField equality and the witness-validated closure of the glueLedger Z upper endpoint) is mechanized in ExactGlue*.lean, LogicalWitness.lean, AdmissibleSeamFamily.lean, Gate6Exact.lean, and GlueExtraction.lean; the geometric implication from planar move-word equality w(c_A) = w(c_B) to AdmissibleSeam remains a recorded substrate gap. The scalar relation d = min(d_A, d_B) is not admitted, and sound admission is discharged (OBL-GATE6-CSS-EXTENSIONS, section 4.32).",
       "source": "spec/OPERATIONAL_SEMANTICS.md \u00a74.31"
     },
     {
@@ -842,6 +858,32 @@
       "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-NESTED-CSS"
     },
     {
+      "form": "EvalExpr(cone(d_a, d_b, f1, f0), S)",
+      "id": "L-MAPPING-CONE",
+      "inapplicable_when": "The chain-map premise fails (no derivation); matrices that are non-binary, non-rectangular, or of incompatible shapes are malformed at the encoding.",
+      "premises": [
+        {
+          "formula": "d_a, d_b, f1, f0 are rectangular binary matrices of shapes a_1 x a_0, b_1 x b_0, a_1 x b_1, a_0 x b_0",
+          "predicate": "well_typed_inputs"
+        },
+        {
+          "formula": "the chain-map premise d_a f_0 = f_1 d_b holds (equivalently the natural rows commute); a failed premise is a no-derivation",
+          "predicate": "natural_rows_commute"
+        },
+        {
+          "formula": "every natural row has support in the fresh namespace 0..a_0+b_1-1 by construction",
+          "predicate": "ambient_membership"
+        }
+      ],
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-MAPPING-CONE",
+      "standing": "transition specified 2026-11-18, transition-defined; output well-formed under the chain-map premise and n = a_0 + b_1, k per section 4.41; no distance rule (JUDGMENT_LAYER.md section 2g)",
+      "update": {
+        "Q": "fresh 0..a_0+b_1-1, first a_0 labels basis of A_0, remaining b_1 labels basis of B_1",
+        "rows": "Z-rows from delta_2(a_1) = (d_a a_1, f_1 a_1) for each basis element of A_1; X-rows from delta_1(a_0,b_1) = f_0 a_0 + d_b b_1 for each basis element of B_0; displayed rows are the retained independent display per sector (section 4.34)",
+        "used": "the canonically minted identifiers"
+      }
+    },
+    {
       "id": "L-EMPTY",
       "form": "EvalExpr(empty, S)",
       "premises": [],
@@ -989,6 +1031,136 @@
       "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7PP-SCALE"
     },
     {
+      "id": "L-BRUHAT",
+      "form": "EvalExpr(bruhat(M; w_1, ..., w_r; p), S)",
+      "premises": [
+        {
+          "predicate": "well_typed_inputs",
+          "formula": "M a symmetric Coxeter matrix with unit diagonal and off-diagonal labels in {2, 3, 4, 6, infinity} (crystallographic; infinity encoded as 0); w_1, ..., w_r (r >= 1) reduced words over the generators; p >= 1"
+        },
+        {
+          "predicate": "natural_rows_commute",
+          "formula": "derived from the thinness of Bruhat intervals on the down-closed selection D = [e, w_1] u ... u [e, w_r] (section 4.50); checked as a premise, and a failure would be a no-derivation"
+        },
+        {
+          "predicate": "ambient_membership",
+          "formula": "every natural row has support in the fresh namespace by construction"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, one label per element of D of length p, in lexicographic order of the weight w(rho)",
+        "rows": "one X-row per element a of D of length p - 1, on the qubits b with a covered by b; then one Z-row per element c of D of length p + 1, on the qubits b covered by c; displayed rows are the retained independent display per sector (section 4.34)",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "A non-crystallographic or malformed Coxeter matrix, a word that is not reduced, an index out of range, no word, or p = 0 is malformed at the encoding.",
+      "standing": "transition specified 2026-11-27, transition-defined; output well-formed by thinness and n = |D_p| exact (section 4.50; the weight encoding is injective for singular Cartan matrices too, by the descent argument there; a degree above the top length gives the empty state); k by rank bookkeeping; no automatic distance rule",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-BRUHAT"
+    },
+    {
+      "id": "L-MONOMIAL",
+      "form": "EvalExpr(monomial(m; Delta; Gamma), S)",
+      "premises": [
+        {
+          "predicate": "well_typed_inputs",
+          "formula": "m >= 1; Delta and Gamma down-closures in 2^[m] of supplied generator subsets with variable indices below m; the empty set in Gamma, Gamma <= Delta <= Delta^perp"
+        },
+        {
+          "predicate": "natural_rows_commute",
+          "formula": "derived: for A in Delta \\ Gamma and B in Delta^perp \\ Gamma the overlap on the unpunctured points is 2^(m - |A u B|), even since A u B != [m] (section 4.51); checked as a premise"
+        },
+        {
+          "predicate": "ambient_membership",
+          "formula": "every natural row has support in the fresh namespace by construction"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, one label per point of F_2^m outside Gamma, in increasing bitmask order; n = 2^m - |Gamma|",
+        "rows": "the evaluations ev(x^A) on the unpunctured points for A in Delta \\ Gamma as X-rows, then for A in Delta^perp \\ Gamma as Z-rows, each in increasing bitmask order; independent, so the retained display drops none",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "m = 0, a variable index out of range, an empty Gamma, Gamma not contained in Delta, or Delta not contained in Delta^perp is malformed at the encoding.",
+      "standing": "transition specified 2026-11-27, transition-defined; output well-formed, n = 2^m - |Gamma| and k = |Gamma| exact (section 4.51); the closed-form distance of Wills (arXiv 2608.24000) is not a cell: a distance enters only as a sourced lower bound or a validated witness",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-MONOMIAL"
+    },
+    {
+      "id": "L-BOOTSTRAP",
+      "form": "EvalExpr(bootstrap(H_1, ..., H_p; q, w; (I_1, P_1), ..., (I_s, P_s)), S)",
+      "premises": [
+        {
+          "predicate": "well_typed_inputs",
+          "formula": "p >= 2 binary matrices H_i (m_i x n_i); p > q > w >= 0; s >= 1 solutions, each a set I_l of t_l distinct factor indices with q < t_l <= p and a non-empty list P_l of distinct (t_l - q)-subsets of I_l"
+        },
+        {
+          "predicate": "bootstrap_equation",
+          "formula": "R_{I_l}[e_{q-w}] * sum_{U in P_l} delta^U = 0 in F_2[delta_1, ..., delta_p]/(delta_i^2) for every solution; a failure is a no-derivation"
+        },
+        {
+          "predicate": "natural_rows_commute",
+          "formula": "derived from the bootstrap equation: d_1 d_2^l = 0 on the component I_l (section 4.52); checked as a premise"
+        },
+        {
+          "predicate": "ambient_membership",
+          "formula": "every natural row has support in the fresh namespace by construction"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, one label per basis vector of the degree-q part of the tensor complex: components S (|S| = q) in increasing mask order, then mixed-radix digits with factor 0 most significant",
+        "rows": "one X-row per basis vector of the degree-w part (the rows of d_1 = sum_{|T| = q - w} delta^T), then for each solution in order one Z-row per basis vector of the component I_l (the columns of d_2^l = sum_{U in P_l} delta^U); displayed rows are the retained independent display per sector (section 4.34)",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "A failed bootstrap equation gives no derivation; fewer than two matrices, p > q > w violated, an empty or ill-shaped solution, or a non-binary entry is malformed at the encoding.",
+      "standing": "transition specified 2026-11-27, transition-defined; output well-formed under the bootstrap equation and n = dim C_q exact (section 4.52); k by rank bookkeeping; no automatic distance rule; (2, 1, 0) is L-HGP with the second input transposed, up to qubit relabeling",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-BOOTSTRAP"
+    },
+    {
+      "id": "L-SHEAF",
+      "form": "EvalExpr(sheaf(X, F; i), S)",
+      "premises": [
+        {
+          "predicate": "typed_sheaf",
+          "formula": "every incidence (sigma, tau, M) names two cells with dim tau = dim sigma + 1 and M a stalk(tau) x stalk(sigma) binary matrix"
+        },
+        {
+          "predicate": "cochain_condition",
+          "formula": "delta^i delta^(i-1) = 0 over F_2, i.e. the natural X-rows (columns of delta^(i-1)) and Z-rows (rows of delta^i) have pairwise even overlap"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, n = dim C^i",
+        "rows": "retained independent display of H_X = (delta^(i-1))^T then H_Z = delta^i (section 4.54)",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "Ill-typed incidences or coboundaries that do not compose to zero in degree i give no derivation.",
+      "standing": "transition specified 2026-11-27, transition-defined; output well-formed and n = dim C^i (section 4.54); k = dim H^i by rank bookkeeping; no automatic distance rule",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-SHEAF"
+    },
+    {
+      "id": "L-CLIFFORD-IMAGE",
+      "form": "EvalExpr(clifford(n; b; U; S), C)",
+      "premises": [
+        {
+          "predicate": "typed_blocks",
+          "formula": "n = b * m with m = n / b >= 1; U lists m binary 2b x 2b matrices M_j with M_j^T J M_j = J over F_2, coordinates (x_block, z_block); S lists Pauli strings over IXYZ of length n, signs omitted"
+        },
+        {
+          "predicate": "split_image",
+          "formula": "for every generator g of S, with image g' = U g, the pure parts (x(g'), 0) and (0, z(g')) lie in the F_2-span of the image generators"
+        },
+        {
+          "predicate": "commuting_natural_rows",
+          "formula": "the natural X-rows x(g') and Z-rows z(g') have pairwise even overlap"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, n the parent's qubit count",
+        "rows": "retained independent display of the X-parts of the image generators (X) then their Z-parts (Z) (section 4.55)",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "Ill-typed blocks (n not divisible by b, a non-symplectic block, a malformed or signed Pauli string) are malformed; an image that does not split into pure-X and pure-Z stabilizers, or whose natural rows do not commute, gives no derivation.",
+      "standing": "transition specified 2026-11-27 (the Clifford-image option), transition-defined; output well-formed, n preserved, k = n - rank(S) by Clifford invariance (section 4.55); the parent-child distance is conditional on the declared block Clifford and is not computed (no distance rule)",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7L-CLIFFORD-IMAGE"
+    },
+    {
       "id": "C-COLUMN-CNOT",
       "kind": "command",
       "term_form": "cnotSwap_U",
@@ -1035,8 +1207,99 @@
         "used": "unchanged (identifiers in R retired and retained in used; nothing minted)"
       },
       "inapplicable_when": "Any qubit in Q_A lies outside Q, any identifier in R is not displayed in C, or any displayed row crossing (Q_A, Q \\ Q_A) is omitted from R (no_derivation, W10). Repeated labels in Q_A, repeated identifiers in R, missing required step keys (`block`, `cut_ids`), or unexpected step keys are malformed.",
-      "standing": "admitted 2026-11-25 (issue #546), transition-defined; derived over C-DELETE-CHECK and C-SEQUENCE (section 4.48); output well-formed, n' = n, k' = k + |R| = k(C'|_A) + k(C'|_B), separated at Q_A, d_sigma(C') = min(d_sigma(C'|_A), d_sigma(C'|_B)) = min(d_sigma(C), w_del,sigma, w_exp,sigma) <= d_sigma(C); conditional priced block-interval cell (JUDGMENT_LAYER.md section 2a/2b/2c/2f); two-state projection refused",
+      "standing": "admitted 2026-11-25, transition-defined; derived over C-DELETE-CHECK and C-SEQUENCE (section 4.48); output well-formed, n' = n, k' = k + |R| = k(C'|_A) + k(C'|_B), separated at Q_A, d_sigma(C') = min(d_sigma(C'|_A), d_sigma(C'|_B)) = min(d_sigma(C), w_del,sigma, w_exp,sigma) <= d_sigma(C); conditional priced block-interval cell (JUDGMENT_LAYER.md section 2a/2b/2c/2f); two-state projection refused",
       "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7E-SPLIT"
+    },
+    {
+      "id": "P-RELABEL",
+      "kind": "command",
+      "form": "Eval(relabel_sigma, C, C')",
+      "step_keys": {
+        "mapping": "a mapping {q: sigma(q)} or a list of (q, sigma(q)) pairs (no aliases)"
+      },
+      "premises": [
+        {
+          "predicate": "bijection_typed",
+          "formula": "no source label and no image label repeats (repeats are malformed)"
+        },
+        {
+          "predicate": "domain_is_namespace",
+          "formula": "the sources of sigma are exactly Q"
+        }
+      ],
+      "update": {
+        "Q": "sigma(Q), presented in increasing order",
+        "rows": "every displayed row keeps its identifier and sector; its support becomes sigma(supp), re-sorted",
+        "used": "unchanged (nothing minted or retired)"
+      },
+      "inapplicable_when": "The sources of sigma are not exactly Q (a missing qubit or an extra label).",
+      "standing": "admitted 2026-11-27, transition-defined; output well-formed; n, k, w, Tanner components, d_X, d_Z, d carried exactly; r carried under the transported layout; conjugation law m ; relabel_(sigma restricted to the namespace of m's child) == relabel_sigma ; sigma(m) on C-SKIP, C-ADD-CHECK, C-DELETE-CHECK, C-SEQUENCE, E-GRAFT, E-SPLIT, and P-RELABEL with a permutation of Q; unrestricted it is false for E-GRAFT; C-DIRECT-SUM keeps the expression-level congruence of section 4.25 (section 4.56)",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7P-RELABEL"
+    },
+    {
+      "id": "E-DECOUPLE",
+      "kind": "command",
+      "form": "Eval(decouple_{L;q;A;gamma;T_X,T_Z}, C, C')",
+      "step_keys": {
+        "periods": "periods L of the torus group G",
+        "sites": "q, the number of sites per cell of C",
+        "ancillas": "ancilla sectors, one per ancilla site q + j",
+        "circuit": "translation-invariant SUM and SWAP gates on the q + |A| sites",
+        "target_x": "target X matrix over F_2[G]",
+        "target_z": "target Z matrix over F_2[G]"
+      },
+      "premises": [
+        {
+          "predicate": "torus_presentation",
+          "formula": "|Q| = q |G|; the i-th label of sorted Q is site i mod q of cell i div q (cells in lexicographic order); ancilla site q + j of cell c is labelled max(Q) + 1 + c |A| + j"
+        },
+        {
+          "predicate": "factorization_evaluates",
+          "formula": "Eval(extend_{Delta; ancilla rows} ; cnotSwap_{U_gamma}, C, C')"
+        },
+        {
+          "predicate": "span_certificate",
+          "formula": "in each sector the rows of C' and the torus display of the target span the same space"
+        }
+      ],
+      "update": {
+        "Q": "Q union Delta",
+        "rows": "carried rows transformed by U_gamma^{-1} (X) and U_gamma^T (Z) with identifiers retained; one canonically minted single-qubit ancilla row per ancilla, then transformed",
+        "used": "used plus the minted ancilla identifiers"
+      },
+      "inapplicable_when": "|Q| is not q |G|, a premise of the factorization fails, or the image does not span the target display in some sector. A mistyped argument is malformed.",
+      "standing": "admitted 2026-11-27, transition-defined; n' = n + |A| |G| and k' = k exact; d_sigma in [ceil(d_sigma / rho_sigma^-), rho_sigma d_sigma] with the four norms of U_gamma computed (section 4.57); the source paper's decoupling criterion is not an input",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7E-DECOUPLE"
+    },
+    {
+      "id": "A-QUOTIENT",
+      "form": "EvalExpr(quotient(e; alpha), S)",
+      "premises": [
+        {
+          "predicate": "permutation_group",
+          "formula": "alpha lists every element of a finite group G as a permutation of the namespace of the value C of e (identity present, closed under composition; malformed otherwise)"
+        },
+        {
+          "predicate": "free_action",
+          "formula": "for every qubit q the orbit map g -> g q is injective"
+        },
+        {
+          "predicate": "invariant_row_spaces",
+          "formula": "the image of every displayed row under every g lies in its own sector's span"
+        },
+        {
+          "predicate": "projected_rows_commute",
+          "formula": "the projected X and Z rows (mod-2 orbit sums) have pairwise even overlap; implied by freeness and invariance (section 4.58)"
+        }
+      ],
+      "update": {
+        "Q": "fresh 0..n-1, n = |Q|/|G|, orbit i (ordered by least label) becoming qubit i",
+        "rows": "retained independent display of the projected rows in parent display order",
+        "used": "the canonically minted identifiers"
+      },
+      "inapplicable_when": "A non-free action, a row space that is not G-invariant, a sector-swapping or sector-mixing single-qubit Clifford, or projected rows that do not commute give no derivation.",
+      "standing": "admitted 2026-11-27, transition-defined, CSS-preserving instance only; output well-formed; n = |Q|/|G| exact; k by rank bookkeeping; w' <= w; no distance rule (the JUDGMENT_LAYER.md section 2i transfer slot stays conditional)",
+      "source": "spec/OPERATIONAL_SEMANTICS.md \u00a7A-QUOTIENT"
     }
   ],
   "layout_cells": {
@@ -1294,7 +1557,51 @@
         "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
         "evidence": "proved",
         "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.47",
-
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "L-BRUHAT": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: no parent to compare with",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.50",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "L-MONOMIAL": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: no parent to compare with",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.51",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "L-BOOTSTRAP": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: no parent to compare with",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.52",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "L-SHEAF": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..dim C^i - 1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: no parent to compare with",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.54",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "L-CLIFFORD-IMAGE": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: the parent is not a state of the model, so no parent comparison is made",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.55",
         "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
       },
       "C-COLUMN-CNOT": {
@@ -1314,6 +1621,42 @@
         "evidence": "proved",
         "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.48",
         "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
+      },
+      "P-RELABEL": {
+        "child_layout": "lambda o sigma^{-1} on sigma(Q), the transported layout",
+        "radius": "r' = r, exact under the transported layout; recomputed under any other supplied layout",
+        "direction": "r' = r under the transported layout",
+        "honesty": "preserved under the transported layout",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.56",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72n"
+      },
+      "E-DECOUPLE": {
+        "child_layout": "not inherited: the parent layout covers Q only, so a layout on Q union Delta must be supplied",
+        "radius": "r' = max { diam_lambda'(s) : s in rows' }, recomputed",
+        "direction": "none guaranteed",
+        "honesty": "not automatic: the supplied layout must be honest",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.57",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72m"
+      },
+      "A-QUOTIENT": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "direction": "none: no parent to compare with",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "evidence": "proved",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.58",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72g"
+      },
+      "L-MAPPING-CONE": {
+        "child_layout": "none inherited: a constructor has no parent; a layout on the constructed qubits 0..n-1 must be supplied",
+        "derivation": "spec/OPERATIONAL_SEMANTICS.md \u00a74.41",
+        "direction": "none: no parent to compare with",
+        "evidence": "proved",
+        "honesty": "not automatic: the supplied layout must be honest (conditional cell)",
+        "radius": "r = max { diam(s) : s a displayed row } over the constructed display, exact, when a layout is supplied; no radius otherwise",
+        "source": "spec/JUDGMENT_LAYER.md \u00a72d.5"
       }
     }
   },
@@ -1321,7 +1664,7 @@
     "Does not compute exact distance. Conditional deletion and graft prices and exhaustive minimum-weight-class enumerations are consumer judgment inputs, not verified by the state transition.",
     "Does not exhibit a residual. An inapplicable command has no derivation, so nothing says WHERE a sequence got stuck.",
     "Does not read `steps`. No premise and no judgment consults provenance.",
-    "Does not quotient by presentation. P-RELABEL is a congruence to be proved, not a built-in equality.",
+    "Does not quotient by presentation. P-RELABEL is a command (admitted 2026-11-27); its commutation with other commands is a law to be proved (OBL-PRESENTATION-CONJUGATION, section 4.56), not a built-in equality.",
     {
       "id": "E-GLUE",
       "note": "The evaluator transition (section 4.31, 2026-10-27) defines the state update only. No distance relation is admitted beyond the section 2e/2f conditional cell; the logical-witness and boundary/edge-label fields are defined as future-Pi type sketches (STATE_MODEL.md section 1/1a), and the scalar relation d = min(d_A, d_B) is not admitted."

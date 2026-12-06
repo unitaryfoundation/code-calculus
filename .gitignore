@@ -4,8 +4,8 @@ __pycache__/
 .pytest_cache/
 
 # Generated reports
-the conformance harness*_report.json
-the conformance harness
+machine/experiments/*_report.json
+!machine/experiments/stress_campaign_report.json
 
 # Build output
 *.pdf

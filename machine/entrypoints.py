@@ -121,7 +121,8 @@ def heuristic_outcome(procedure, universe, evaluated, *, budget=None, exhausted=
         "source": HEURISTIC_OUTCOME_SOURCE,
     }
 
-def admissible_added_checks(state, *, max_weight=8, sectors=("X", "Z")):
+def admissible_added_checks(state, *, max_weight=8, sectors=("X", "Z"),
+                            max_examined=None):
     """Yield ``(support, sector)`` pairs admissible for ``C-ADD-CHECK``.
 
     A candidate passes when its support lies in ``Q``, commutes with every
@@ -130,7 +131,9 @@ def admissible_added_checks(state, *, max_weight=8, sectors=("X", "Z")):
     (capped at ``n``); within a weight, combinations are lexicographic in
     the sorted qubit labels.  This is the cheap enumeration a campaign needs
     to construct valid ``C-ADD-CHECK`` strict-improvement instances, instead
-    of guessing supports that the cell rejects.  Machine-side only.
+    of guessing supports that the cell rejects.  ``max_examined`` (default
+    ``None``: no limit) stops after that many supports have been tested in a
+    sector, admissible or not.  Machine-side only.
     """
     labels = sorted(state.Q)
     n = len(labels)
@@ -141,14 +144,16 @@ def admissible_added_checks(state, *, max_weight=8, sectors=("X", "Z")):
         other = "Z" if sector == "X" else "X"
         same_rows = [row.mask for row in state.sector_rows(sector)]
         other_rows = [row.mask for row in state.sector_rows(other)]
-        for weight in range(1, cap + 1):
-            for combo in itertools.combinations(labels, weight):
-                mask = support_mask(combo)
-                if not commutes(mask, other_rows):
-                    continue
-                if in_span(mask, same_rows):
-                    continue
-                yield (list(combo), sector)
+        supports = itertools.chain.from_iterable(
+            itertools.combinations(labels, weight)
+            for weight in range(1, cap + 1))
+        for combo in itertools.islice(supports, max_examined):
+            mask = support_mask(combo)
+            if not commutes(mask, other_rows):
+                continue
+            if in_span(mask, same_rows):
+                continue
+            yield (list(combo), sector)
 
 def bare_logical_qubits(state, sector):
     """Qubits whose singleton support is a logical operator in ``sector``."""
@@ -383,9 +388,6 @@ def fix_support(state, bare_set=None, added_sector=None, *, sector=None,
     return _fix_support_solve(state, bare_set, added_sector, samples=samples,
                              rng_seed=rng_seed)
 
-parity_repair = fix_support
-
-repair_support = fix_support
 
 def strict_improvement_feasible(state, added_support, added_sector, base_distance,
                                 witnesses=None, ledger=None, *,
@@ -785,9 +787,6 @@ def multi_check_strict_improvement_feasible(state, added_checks, base_distance,
             "enumeration": {"performed": False, "supports_examined": 0,
             "total": math.comb(n, base_distance)}}
 
-collective_strict_improvement_feasible = multi_check_strict_improvement_feasible
-
-strict_improvement_feasible_multi = multi_check_strict_improvement_feasible
 
 def revalidate_carried(parent, child, sector, *, ledger=None, max_weight=None,
                        budget=None, **kwargs):
@@ -876,13 +875,6 @@ def min_weight_class_census(state, *, sectors=("X", "Z"), max_weight=None,
                           "counts": counts[sector]}
     return result
 
-minimum_weight_class_count = min_weight_class_census
-
-min_weight_class_count = min_weight_class_census
-
-class_census = min_weight_class_census
-
-weight_class_census = min_weight_class_census
 
 def _d1_exact_witness(state, added_sector, witness=None, witnesses=None,
                       ledger=None, k=None):
@@ -1051,8 +1043,7 @@ def sector_swap_exploitation(state, ledger, target_sector,
     witness on its new side.
 
     ``min_sector_gap`` (default 0, disabled) and ``require_exact_full_distance``
-    (default False) are opt-in guards (see the diary fragment for this change):
-    the former refuses the swap unless ``other.lower - target.upper`` is at
+    (default False) are opt-in guards: the former refuses the swap unless ``other.lower - target.upper`` is at
     least ``min_sector_gap``; the latter refuses it unless the carried full
     interval is exact (``lower == upper``).  A refused swap carries
     ``guard`` naming the guard that refused it (or ``None``).
@@ -1235,9 +1226,6 @@ def enumerate_seam_checks(left, right, *, max_size=3, sectors=("X", "Z")):
                 out.append(key)
     return out
 
-seam_enumerator = enumerate_seam_checks
-
-enumerate_seams = enumerate_seam_checks
 
 def witness_confidence(trials, deep_threshold=200000):
     """Map a trial count to a witness confidence label."""
@@ -1255,11 +1243,6 @@ def certified_distance(state):
         "supply a verifier callable or use machine/oracle directly"
     )
 
-certified_distances = certified_distance
-
-exact_certified_distance = certified_distance
-
-exact_distance_certified = certified_distance
 
 def certified_distance_check(state, claimed=None, depths=None, trials=None, sectors=("X", "Z"),
                             max_weight=None, budget_per_depth=None, seeds=None,
@@ -1331,21 +1314,14 @@ def certified_distance_check(state, claimed=None, depths=None, trials=None, sect
     }
     return result
 
-certified_check = certified_distance_check
-
-exact_distance_check = certified_distance_check
-
-exact_check = certified_distance_check
 
 def staged_distance_check(*args, **kwargs):
     from machine import planner as _planner_mod
     return _planner_mod.staged_distance_check(*args, **kwargs)
 
-staged_distance = staged_distance_check
 
 staged_check = staged_distance_check
 
-layout_aware_distance_check = certified_distance_check
 
 def _existing_slug_names(existing):
     names = set()
@@ -1388,60 +1364,16 @@ def variant_slug(base_slug, existing=None, existing_slugs=None, board_slugs=None
         i += 1
     return "%s-%d" % (base_slug, i)
 
-auto_variant = variant_slug
-
-auto_variant_name = variant_slug
-
-auto_variant_slug = variant_slug
-
-variant_name = variant_slug
-
-variant_suffix = variant_slug
-
-unique_slug = variant_slug
-
-next_variant_slug = variant_slug
-
-auto_variant_suffix = variant_slug
-
-unique_submission_slug = unique_slug
-
-submission_filename = submission_slug
 
 def layout_aware_support_search(*args, **kwargs):
     from machine import planner as _p
     return _p.layout_aware_support_search(*args, **kwargs)
 
-layout_aware_witness_search = layout_aware_support_search
-
-layout_aware_search = layout_aware_support_search
-
-locality_aware_support_search = layout_aware_support_search
-
-locality_aware_witness_search = layout_aware_support_search
-
-layout_witness_search = layout_aware_support_search
 
 def layout_aware_staged_distance_check(*args, **kwargs):
     from machine import planner as _p
     kwargs.setdefault("layout_aware", True)
     return _p.staged_distance_check(*args, **kwargs)
-
-layout_aware_staged_check = layout_aware_staged_distance_check
-
-staged_distance_check_layout_aware = layout_aware_staged_distance_check
-
-for _name in ["witness_search_layout_aware","bounded_support_search_layout_aware",
-              "layout_aware_bounded_support_search","layout_aware_bounded_search",
-              "local_search","local_witness_search","spatial_witness_search",
-              "layout_search","layout_aware_witness_search"]:
-    globals()[_name]=layout_aware_support_search
-
-for _name in ["certified_path","certified_distance_path","certified_distance_check_path"]:
-    globals()[_name]=certified_distance_check
-
-for _name in ["settled_distance_check","settled_check","distance_settle_check"]:
-    globals()[_name]=staged_distance_check
 
 
 def _coerce_bool(value, default=None):
@@ -1730,19 +1662,11 @@ __all__ = [
     'bare_logical_qubits',
     '_fix_support_solve',
     'fix_support',
-    'parity_repair',
-    'repair_support',
     'strict_improvement_feasible',
     '_normalize_added_checks',
     'multi_check_strict_improvement_feasible',
-    'collective_strict_improvement_feasible',
-    'strict_improvement_feasible_multi',
     'revalidate_carried',
     'min_weight_class_census',
-    'minimum_weight_class_count',
-    'min_weight_class_count',
-    'class_census',
-    'weight_class_census',
     '_d1_exact_witness',
     'strict_improvement_d1_feasible',
     'd1_discharge',
@@ -1750,43 +1674,15 @@ __all__ = [
     'sector_swap_exploitation',
     'sector_swap_if_beneficial',
     'enumerate_seam_checks',
-    'seam_enumerator',
-    'enumerate_seams',
     'witness_confidence',
     'certified_distance',
-    'certified_distances',
-    'exact_certified_distance',
-    'exact_distance_certified',
     'certified_distance_check',
-    'certified_check',
-    'exact_distance_check',
-    'exact_check',
     'staged_distance_check',
-    'staged_distance',
     'staged_check',
-    'layout_aware_distance_check',
     '_existing_slug_names',
     'submission_slug',
     'variant_slug',
-    'auto_variant',
-    'auto_variant_name',
-    'auto_variant_slug',
-    'variant_name',
-    'variant_suffix',
-    'unique_slug',
-    'next_variant_slug',
-    'auto_variant_suffix',
-    'unique_submission_slug',
-    'submission_filename',
     'layout_aware_support_search',
-    'layout_aware_witness_search',
-    'layout_aware_search',
-    'locality_aware_support_search',
-    'locality_aware_witness_search',
-    'layout_witness_search',
-    'layout_aware_staged_distance_check',
-    'layout_aware_staged_check',
-    'staged_distance_check_layout_aware',
     'interface_classification',
     'classify_interface',
     'interface_classify',

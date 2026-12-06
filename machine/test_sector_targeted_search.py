@@ -12,6 +12,21 @@ from machine.priced_calculus import (
 
 
 def _state():
+    # [[4,1,2]]: one weight-4 X row, two weight-2 Z rows.
+    return CodeState(
+        (0, 1, 2, 3),
+        (
+            Row("a9001", "X", (0, 1, 2, 3)),
+            Row("b9001", "Z", (0, 1)),
+            Row("b9002", "Z", (2, 3)),
+        ),
+        frozenset(("a9001", "b9001", "b9002")),
+    )
+
+
+def _anticommuting_state():
+    # Not a code: X(0,1) and Z(1,2) overlap in one qubit. This was the old
+    # `_state()`; bounded_sector_search did not validate its parent.
     return CodeState(
         (0, 1, 2),
         (
@@ -40,16 +55,17 @@ def _k_ge_one_state():
 
 
 def _no_improvement_state():
-    # A valid state whose applicable moves do not improve the target sector.
+    # A [[4,1,2]] code whose applicable moves do not improve the target
+    # sector. (The previous helper was not a code: X(0,1) and Z(0,2)
+    # anticommute.)
     return CodeState(
         (0, 1, 2, 3),
         (
             Row("a9001", "X", (0, 1)),
             Row("a9002", "X", (2, 3)),
-            Row("b9001", "Z", (0, 2)),
-            Row("b9002", "Z", (1, 3)),
+            Row("b9001", "Z", (0, 1, 2, 3)),
         ),
-        frozenset(("a9001", "a9002", "b9001", "b9002")),
+        frozenset(("a9001", "a9002", "b9001")),
     )
 
 
@@ -85,7 +101,8 @@ class TestBoundedSectorSearch(unittest.TestCase):
     def test_budget_exhaustion(self):
         state = _state()
         ledger = _ledger()
-        result = bounded_sector_search(state, ledger, "Z", budget=1)
+        result = bounded_sector_search(state, ledger, "Z", budget=1,
+                                       include_disconnected=True)
         self.assertTrue(result["budget_used"] <= 1)
         self.assertEqual(result["stop_reason"], "budget-exhausted")
         self.assertEqual(result["budget_declined"], 0)
@@ -96,12 +113,22 @@ class TestBoundedSectorSearch(unittest.TestCase):
         result = bounded_sector_search(state, ledger, "Z", budget=10)
         self.assertFalse(result["exhausted"])
         self.assertEqual(result["stop_reason"], "frontier-exhausted")
-        self.assertEqual(result["budget_declined"], 10)
+        self.assertGreater(result["budget_used"], 0)
+        self.assertEqual(result["budget_declined"],
+                         result["budget"] - result["budget_used"])
 
     def test_max_depth_reached_declines_remaining_budget(self):
-        state = _state()
+        # _state()'s depth-1 improvements were k = 0 children, whose vacuous
+        # interval "improves" every sector; plan now drops them.  A [[4,2,2]]
+        # parent improves on weight at depth 1 with k > 0 children.
+        state = CodeState(
+            (0, 1, 2, 3),
+            (Row("a9001", "X", (0, 1, 2, 3)), Row("b9001", "Z", (0, 1, 2, 3))),
+            frozenset(("a9001", "b9001")),
+        )
         ledger = _ledger()
-        result = bounded_sector_search(state, ledger, "Z", budget=10)
+        result = bounded_sector_search(state, ledger, "Z", budget=10,
+                                       objective="weight")
         self.assertFalse(result["exhausted"])
         self.assertEqual(result["stop_reason"], "max-depth-reached")
         self.assertEqual(result["budget_declined"],
@@ -136,6 +163,10 @@ class TestBoundedSectorSearch(unittest.TestCase):
         # non-CodeState
         with self.assertRaises(Malformed):
             bounded_sector_search("not-a-state", ledger, "Z", budget=10)
+        # a CodeState that is not a code (anticommuting rows)
+        with self.assertRaises(Malformed):
+            bounded_sector_search(_anticommuting_state(), ledger, "Z",
+                                  budget=10)
         # a valid empty state is not malformed
         empty_state = CodeState((), (), frozenset())
         result = bounded_sector_search(empty_state, ledger, "Z", budget=10)

@@ -24,6 +24,9 @@ import CodeCalculus.TermSoundness
 import CodeCalculus.Gate6Soundness
 import CodeCalculus.SplitHadamard
 import CodeCalculus.ExactPeel
+import CodeCalculus.CnotWellFormedness
+import CodeCalculus.Gate6WellFormedness
+import CodeCalculus.GateRealization
 import CodeCalculus.ExactDirectSum
 import CodeCalculus.ExactPermute
 import CodeCalculus.ExactGraft
@@ -37,6 +40,7 @@ import CodeCalculus.WitnessFields
 import CodeCalculus.FuturePiFields
 import CodeCalculus.AdmissibleSeamFamily
 import CodeCalculus.Gate6Exact
+import CodeCalculus.PricedExact
 import CodeCalculus.GlueExtraction
 import CodeCalculus.CertificateChecker
 import CodeCalculus.CertificateInstances
@@ -69,4 +73,12 @@ import CodeCalculus.WellFormedBool
 import CodeCalculus.FixtureEvalReplay
 import CodeCalculus.ExpandedSoundness
 import CodeCalculus.ColumnCnot
+import CodeCalculus.Relabel
+import CodeCalculus.ExtendDistanceLoss
+import CodeCalculus.DerivesTranslation
+import CodeCalculus.Reachability
+import CodeCalculus.FamilyPaths
+import CodeCalculus.HgpNonReachability
+import CodeCalculus.FamilyTransitions
+import CodeCalculus.ExactReachability
 import CodeCalculus.AxiomAudit

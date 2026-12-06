@@ -1,4 +1,4 @@
-"""External code ingestion (`spec/REPRESENTATION.md` §9; issue #620).
+"""External code ingestion (`spec/REPRESENTATION.md` §9).
 
 `lake build` is the authority for the theorems of
 `lean/CodeCalculus/IngestedInstances.lean` and runs in its own CI job.

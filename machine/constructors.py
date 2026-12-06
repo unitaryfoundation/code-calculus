@@ -5,6 +5,7 @@ import re
 import itertools
 import json
 import math
+import random
 from collections import deque
 from dataclasses import dataclass
 from decimal import Decimal
@@ -22,7 +23,9 @@ ADMITTED_CONSTRUCTORS = ("L-HGP", "L-LIFTED", "L-GROUP-ALGEBRA", "A-CONCAT",
                          "L-BALANCED", "L-TANNER", "L-TILE", "A-PRODUCT",
                          "A-DOUBLE", "L-NESTED-CSS", "L-MAPPING-CONE",
                          "L-EMPTY", "L-FREE", "A-PULLBACK", "A-PUSHOUT",
-                         "L-PAIR-PARTITION", "PP-SCALE")
+                         "L-PAIR-PARTITION", "PP-SCALE", "L-BRUHAT",
+                         "L-MONOMIAL", "L-BOOTSTRAP", "L-SHEAF",
+                         "L-CLIFFORD-IMAGE", "A-QUOTIENT")
 
 UNADMITTED_CONSTRUCTORS = {}
 
@@ -526,6 +529,144 @@ def lifted_product(group, A, B, subgroup=None):
                 rows.append(("Z", mask))
     return _constructed_state(n, rows)
 
+
+def _abelian_generators(info):
+    """Canonical generators of an abelian group from its cyclic orders."""
+    orders = info["orders"]
+    gens = []
+    for axis, order in enumerate(orders):
+        if order > 1:
+            e = [0] * len(orders)
+            e[axis] = 1
+            gens.append(tuple(e))
+    return gens
+
+
+def _center_generators(info):
+    """Generators of the center Z(G) for a finite group, plus |Z(G)|."""
+    elements = info["elements"]
+    mul = info["mul"]
+    identity = info["identity"]
+    center = [
+        z for z in elements
+        if all(mul(z, h) == mul(h, z) for h in elements)
+    ]
+    if len(center) <= 1:
+        return [], 1
+    generated = {identity}
+    gens = []
+    for z in center:
+        if z in generated:
+            continue
+        gens.append(z)
+        frontier = list(generated)
+        while frontier:
+            cur = frontier.pop()
+            for g in gens:
+                nxt = mul(cur, g)
+                if nxt not in generated:
+                    generated.add(nxt)
+                    frontier.append(nxt)
+        if len(generated) == len(center):
+            break
+    return gens, len(center)
+
+
+def _block_symmetry_metadata(group, n_blocks, subgroup=None):
+    """Search-control symmetry metadata for L-LIFTED / L-GROUP-ALGEBRA.
+
+    Returns ``{"kind": "qubit-permutations", "group_order": int,
+    "generators": [tuple[int, ...], ...]}``. Each generator is a permutation
+    over ``0..n-1`` acting identically on every block of size ``ell``.
+    """
+    info = _group_spec(group)
+    mul = info["mul"]
+    if info["kind"] == "abelian":
+        sym_gens = _abelian_generators(info)
+        sym_order = len(info["elements"])
+    else:
+        sym_gens, sym_order = _center_generators(info)
+
+    if subgroup is not None:
+        _, _, representatives, coset_of = _coset_spec(info, subgroup)
+        ell = len(representatives)
+        block_perms = []
+        for g in sym_gens:
+            perm = [coset_of[mul(g, rep)] for rep in representatives]
+            if len(set(perm)) == ell and any(perm[i] != i for i in range(ell)):
+                block_perms.append(perm)
+        if info["kind"] == "abelian":
+            sym_order = ell
+    else:
+        elements = info["elements"]
+        index = info["index"]
+        ell = len(elements)
+        block_perms = []
+        for g in sym_gens:
+            perm = [index[mul(g, h)] for h in elements]
+            if any(perm[i] != i for i in range(ell)):
+                block_perms.append(perm)
+
+    generators = []
+    for bperm in block_perms:
+        full_perm = []
+        for block in range(n_blocks):
+            offset = block * ell
+            full_perm.extend(offset + bperm[i] for i in range(ell))
+        generators.append(tuple(full_perm))
+    return {
+        "kind": "qubit-permutations",
+        "group_order": sym_order,
+        "generators": generators,
+    }
+
+
+def _balanced_symmetry_metadata(group, H1, action1, H2, action2):
+    """Search-control symmetry metadata for L-BALANCED."""
+    info = _group_spec(group)
+    H1 = _binary_matrix(H1, "H1")
+    H2 = _binary_matrix(H2, "H2")
+    m1, n1 = len(H1), len(H1[0])
+    m2, n2 = len(H2), len(H2[0])
+    if info["kind"] == "abelian":
+        orders = info["orders"]
+        rows1 = _group_action(orders, action1["rows"], m1, "action1 rows")
+        cols1 = _group_action(orders, action1["cols"], n1, "action1 cols")
+        rows2 = _group_action(orders, action2["rows"], m2, "action2 rows")
+        cols2 = _group_action(orders, action2["cols"], n2, "action2 cols")
+        sym_gens = _abelian_generators(info)
+        sym_order = len(info["elements"])
+    else:
+        rows1 = _nonabelian_group_action(info, action1["rows"], m1, True, "action1 rows")
+        cols1 = _nonabelian_group_action(info, action1["cols"], n1, True, "action1 cols")
+        rows2 = _nonabelian_group_action(info, action2["rows"], m2, False, "action2 rows")
+        cols2 = _nonabelian_group_action(info, action2["cols"], n2, False, "action2 cols")
+        sym_gens, sym_order = _center_generators(info)
+
+    left_of, left = _orbits(n1, n2, cols1, cols2)
+    right_of, right = _orbits(m1, m2, rows1, rows2)
+    n_left = len(left)
+    generators = []
+    if info["kind"] == "abelian":
+        action_pairs = [
+            (cols1[axis], rows1[axis])
+            for axis, order in enumerate(info["orders"])
+            if order > 1
+        ]
+    else:
+        index = info["index"]
+        action_pairs = [(cols1[index[g]], rows1[index[g]]) for g in sym_gens]
+    for c1, r1 in action_pairs:
+        perm = [left_of[(c1[orbit[0][0]], orbit[0][1])] for orbit in left]
+        perm.extend(n_left + right_of[(r1[orbit[0][0]], orbit[0][1])] for orbit in right)
+        if any(perm[i] != i for i in range(len(perm))):
+            generators.append(tuple(perm))
+    return {
+        "kind": "qubit-permutations",
+        "group_order": sym_order,
+        "generators": generators,
+    }
+
 def hypergraph_product(H1, H2):
     """`L-HGP`: the hypergraph product of two binary parity-check matrices.
 
@@ -582,6 +723,339 @@ def two_block_code(group, a, b):
     rows = [("X", la[h] | (rb[h] << ell)) for h in range(ell)]
     rows += [("Z", rbt[h] | (lat[h] << ell)) for h in range(ell)]
     return _constructed_state(2 * ell, rows)
+
+
+# Spec keys of the cyclic-polynomial presentation of `L-GROUP-ALGEBRA`.
+POLYNOMIAL_RECIPE_KEYS = ("P", "f", "g", "index")
+
+
+def _exponent_family(value, name):
+    """A polynomial over F_2[Z_P] given by its exponent list, or a family of
+    them (a list of exponent lists). Returns a list of exponent lists."""
+    if not isinstance(value, (list, tuple)) or not value:
+        raise Malformed("%s must be a non-empty exponent list or a list of them" % name)
+    if all(isinstance(e, (list, tuple)) for e in value):
+        family = [list(member) for member in value]
+    elif any(isinstance(e, (list, tuple)) for e in value):
+        raise Malformed("%s mixes exponents and exponent lists" % name)
+    else:
+        family = [list(value)]
+    for member in family:
+        if any(isinstance(e, bool) or not isinstance(e, int) for e in member):
+            raise Malformed("%s exponents must be integers" % name)
+    return family
+
+
+def _reduced_exponents(exponents, P):
+    """The support of sum_e x^e in F_2[x]/(x^P - 1): exponents mod P, with
+    repeated terms cancelling in pairs."""
+    support = set()
+    for e in exponents:
+        support ^= {e % P}
+    return tuple(sorted(support))
+
+
+def polynomial_recipe(P, f, g, index=0):
+    """Normalize the cyclic-polynomial presentation of `L-GROUP-ALGEBRA`.
+
+    ``P`` is the order of the cyclic group Z_P; ``f`` and ``g`` are exponent
+    lists of the polynomials f(x), g(x) in F_2[x]/(x^P - 1), or families
+    f_0, f_1, ... and g_0, g_1, ... of them, of which ``index`` selects the
+    pair (f_index, g_index). Returns the normalized recipe: the group orders,
+    the two reduced exponent tuples, and the row weight wt(f) + wt(g).
+    """
+    if isinstance(P, bool) or not isinstance(P, int) or P < 1:
+        raise Malformed("L-GROUP-ALGEBRA polynomial recipe: P must be a positive integer")
+    if isinstance(index, bool) or not isinstance(index, int) or index < 0:
+        raise Malformed("L-GROUP-ALGEBRA polynomial recipe: index must be a nonnegative integer")
+    f_family = _exponent_family(f, "f")
+    g_family = _exponent_family(g, "g")
+    if index >= len(f_family) or index >= len(g_family):
+        raise Malformed("L-GROUP-ALGEBRA polynomial recipe: index %d selects no "
+                        "(f, g) pair (%d f and %d g polynomials given)"
+                        % (index, len(f_family), len(g_family)))
+    a = _reduced_exponents(f_family[index], P)
+    b = _reduced_exponents(g_family[index], P)
+    return {"group": (P,), "a": a, "b": b, "P": P, "index": index,
+            "weight": len(a) + len(b)}
+
+
+def _f2_poly_mul(a, b):
+    res = 0
+    while b:
+        lsb = b & -b
+        res ^= a << (lsb.bit_length() - 1)
+        b ^= lsb
+    return res
+
+
+def _f2_poly_divmod(a, b):
+    if b == 0:
+        raise ZeroDivisionError("polynomial division by zero")
+    deg_b = b.bit_length() - 1
+    q = 0
+    while a and a.bit_length() - 1 >= deg_b:
+        shift = (a.bit_length() - 1) - deg_b
+        q ^= 1 << shift
+        a ^= b << shift
+    return q, a
+
+
+def _f2_poly_gcd(a, b):
+    while b:
+        _, r = _f2_poly_divmod(a, b)
+        a, b = b, r
+    return a
+
+
+def _f2_poly_powmod(base, exp, mod):
+    res = 1
+    cur = _f2_poly_divmod(base, mod)[1]
+    while exp > 0:
+        if exp & 1:
+            res = _f2_poly_divmod(_f2_poly_mul(res, cur), mod)[1]
+        cur = _f2_poly_divmod(_f2_poly_mul(cur, cur), mod)[1]
+        exp >>= 1
+    return res
+
+
+def _f2_poly_deriv(a):
+    # Over F_2, d/dx (x^k) = x^(k-1) for odd k, 0 for even k.
+    out = 0
+    bit = 1
+    while (1 << bit) <= a:
+        if (a >> bit) & 1:
+            out |= 1 << (bit - 1)
+        bit += 2
+    return out
+
+
+def _f2_irreducible_factors(poly):
+    """Deterministic irreducible factorization of a non-zero F_2[x] polynomial."""
+    if poly <= 1:
+        return []
+    factors = []
+    rng = random.Random(0)
+
+    def _factor_sqfree(u):
+        d = 1
+        x_pow = 2  # x^(2^1) mod u
+        while u > 1 and (u.bit_length() - 1) >= 2 * d:
+            _, x_pow = _f2_poly_divmod(_f2_poly_mul(x_pow, x_pow), u) if d > 1 else _f2_poly_divmod(2, u)
+            if d == 1:
+                x_pow = _f2_poly_divmod(4, u)[1]  # x^2 mod u
+            g = _f2_poly_gcd(u, x_pow ^ 2)
+            if g > 1:
+                # Split g into degree-d irreducibles via F_2 trace map.
+                stack = [g]
+                while stack:
+                    cur = stack.pop()
+                    deg_cur = cur.bit_length() - 1
+                    if deg_cur == d:
+                        factors.append(cur)
+                        continue
+                    while True:
+                        a = rng.randrange(2, 1 << deg_cur)
+                        tr = a
+                        t_cur = a
+                        for _ in range(d - 1):
+                            t_cur = _f2_poly_divmod(_f2_poly_mul(t_cur, t_cur), cur)[1]
+                            tr ^= t_cur
+                        split = _f2_poly_gcd(cur, tr)
+                        if 1 < split < cur:
+                            stack.append(split)
+                            stack.append(_f2_poly_divmod(cur, split)[0])
+                            break
+                u = _f2_poly_divmod(u, g)[0]
+                if u > 1:
+                    _, x_pow = _f2_poly_divmod(x_pow, u)
+            d += 1
+        if u > 1:
+            factors.append(u)
+
+    # Yun-style square-free decomposition over F_2.
+    queue = [poly]
+    while queue:
+        cur = queue.pop()
+        if cur <= 1:
+            continue
+        deriv = _f2_poly_deriv(cur)
+        if deriv == 0:
+            # All exponents are even: cur = root^2.
+            root = 0
+            bit = 0
+            while (1 << (2 * bit)) <= cur:
+                if (cur >> (2 * bit)) & 1:
+                    root |= 1 << bit
+                bit += 1
+            queue.append(root)
+            queue.append(root)
+        else:
+            g = _f2_poly_gcd(cur, deriv)
+            sqfree = _f2_poly_divmod(cur, g)[0]
+            _factor_sqfree(sqfree)
+            if g > 1:
+                queue.append(g)
+    factors.sort(key=lambda p: (p.bit_length(), p))
+    return factors
+
+
+def _mask_to_exponents(mask):
+    return [i for i in range(mask.bit_length()) if (mask >> i) & 1]
+
+
+def sample_factor_sharing_polynomials(P, *, min_k=2, seed=0, factor=None,
+                                      max_weight=None):
+    """Sample ``(f, g)`` over F_2[x]/(x^P - 1) sharing a non-trivial factor.
+
+    Guarantees ``deg gcd(f, g, x^P - 1) >= 1`` (and ``2 * deg(h) >= min_k``)
+    so the resulting ``L-GROUP-ALGEBRA`` two-block cyclic code has ``k >= min_k``.
+    Returns a dict ``{"P": P, "f": [...], "g": [...], "factor": [...], "min_k": ...}``.
+    """
+    if isinstance(P, bool) or not isinstance(P, int) or P < 2:
+        raise Malformed("sample_factor_sharing_polynomials: P must be an integer >= 2")
+    if isinstance(min_k, bool) or not isinstance(min_k, int) or min_k < 2:
+        raise Malformed("sample_factor_sharing_polynomials: min_k must be an integer >= 2")
+    if min_k > 2 * (P - 1):
+        raise Malformed("sample_factor_sharing_polynomials: min_k=%d exceeds 2*(P-1)=%d"
+                        % (min_k, 2 * (P - 1)))
+    mod = (1 << P) ^ 1
+    if factor is not None:
+        exps = _reduced_exponents(factor, P)
+        h = sum(1 << e for e in exps)
+        if h <= 1 or _f2_poly_divmod(mod, h)[1] != 0:
+            raise Malformed("factor must be a non-trivial divisor of x^P - 1 over F_2")
+        if 2 * (h.bit_length() - 1) < min_k:
+            raise Malformed("factor degree %d cannot achieve min_k=%d"
+                            % (h.bit_length() - 1, min_k))
+    else:
+        irreds = _f2_irreducible_factors(mod)
+        # Prefer factors of smallest degree >= ceil(min_k / 2), or combine smallest.
+        needed_deg = (min_k + 1) // 2
+        candidates = [f for f in irreds if (f.bit_length() - 1) >= needed_deg]
+        if candidates:
+            h = candidates[0]
+        else:
+            h = 1
+            for fac in irreds:
+                cand = _f2_poly_mul(h, fac)
+                if cand.bit_length() - 1 < P and _f2_poly_divmod(mod, cand)[1] == 0:
+                    h = cand
+                    if (h.bit_length() - 1) >= needed_deg:
+                        break
+            if h <= 1 or (h.bit_length() - 1) < needed_deg:
+                raise Malformed("no proper factor of x^%d - 1 achieves min_k=%d" % (P, min_k))
+
+    deg_h = h.bit_length() - 1
+    rem_deg = P - deg_h
+    rng = random.Random(seed)
+
+    def _draw_quotient():
+        # Bias toward low-weight quotients when max_weight is given, else general.
+        if max_weight is not None and rem_deg > 1:
+            w = rng.randint(1, min(rem_deg, max(1, max_weight // 2)))
+            bits = rng.sample(range(rem_deg), w)
+            val = 0
+            for b in bits:
+                val |= 1 << b
+            return val or 1
+        return rng.randrange(1, 1 << rem_deg)
+
+    best_pair = None
+    attempts = 64 if max_weight is not None else 1
+    for _ in range(attempts):
+        q1 = _draw_quotient()
+        q2 = _draw_quotient()
+        f_mask = _f2_poly_divmod(_f2_poly_mul(h, q1), mod)[1]
+        g_mask = _f2_poly_divmod(_f2_poly_mul(h, q2), mod)[1]
+        if f_mask == 0 or g_mask == 0:
+            continue
+        w_sum = f_mask.bit_count() + g_mask.bit_count()
+        if max_weight is None or w_sum <= max_weight:
+            best_pair = (f_mask, g_mask)
+            break
+        if best_pair is None or w_sum < (best_pair[0].bit_count() + best_pair[1].bit_count()):
+            best_pair = (f_mask, g_mask)
+    if best_pair is None:
+        best_pair = (h, h)
+    f_mask, g_mask = best_pair
+    return {
+        "P": P,
+        "f": _mask_to_exponents(f_mask),
+        "g": _mask_to_exponents(g_mask),
+        "factor": _mask_to_exponents(h),
+        "min_k": 2 * deg_h,
+    }
+
+
+def polynomial_two_block_code(P, f, g, index=0):
+    """`L-GROUP-ALGEBRA` presented by polynomials over F_2[Z_P].
+
+    The generalized-bicycle recipe: the circulants A = f(S), B = g(S) of the
+    cyclic shift S of order P give H_X = [A | B] and H_Z = [B^T | A^T] on
+    2P qubits, which is exactly ``two_block_code((P,), f, g)``
+    (`spec/TAXONOMY.md` §3.8, *Specialization note: polynomial recipe*). No
+    new production: the recipe is an input presentation of the existing
+    one. Returns (state, dropped_rows).
+    """
+    recipe = polynomial_recipe(P, f, g, index)
+    return two_block_code(recipe["group"], list(recipe["a"]), list(recipe["b"]))
+
+
+def gala_abelian_code(L, J, m, F_shifts, G_shifts):
+    """Abelian-H truncated two-block subcase helper (`L-GROUP-ALGEBRA` / `nested`).
+
+    Given even ``L >= 2``, active block-row count ``1 <= J <= L // 2``, cyclic
+    bottom order ``m >= 1``, and generator shift tables ``F_shifts``, ``G_shifts``
+    of length ``h = L // 2`` over C_m, lowers to ``two_block_code((h, m), a, b)``
+    when ``J == h``. When ``J < h``, it builds a fresh state via
+    ``_constructed_state`` from the first ``J * m`` natural rows per side; its
+    X and Z row spaces match ``two_block_code((h, m), a, b)`` followed by
+    ``P-REBASE`` and ``C-DELETE-CHECK`` on the inactive ``(h - J) * m`` rows
+    per sector (not state ``≡``, because ``C-DELETE-CHECK`` leaves retired
+    identifiers in ``used`` and ``twoblock`` displays only an independent
+    subset). Note that full GALA (arXiv:2608.07431) uses a non-abelian factor
+    H_k to supply active orthogonality; the abelian-H subcase is a truncated
+    two-block code whose full parent is already orthogonal for all F, G.
+    Returns (state, dropped_rows).
+    """
+    if isinstance(L, bool) or not isinstance(L, int) or L < 2 or L % 2 != 0:
+        raise Malformed("gala_abelian_code: L must be an even positive integer")
+    h = L // 2
+    if isinstance(J, bool) or not isinstance(J, int) or not (1 <= J <= h):
+        raise Malformed("gala_abelian_code: J must satisfy 1 <= J <= L // 2")
+    if isinstance(m, bool) or not isinstance(m, int) or m < 1:
+        raise Malformed("gala_abelian_code: m must be a positive integer")
+    if not isinstance(F_shifts, (list, tuple)) or len(F_shifts) != h:
+        raise Malformed("gala_abelian_code: F_shifts must have length L // 2")
+    if not isinstance(G_shifts, (list, tuple)) or len(G_shifts) != h:
+        raise Malformed("gala_abelian_code: G_shifts must have length L // 2")
+
+    def _to_elements(table):
+        support = set()
+        for p, entry in enumerate(table):
+            shifts = entry if isinstance(entry, (list, tuple)) else [entry]
+            for s in shifts:
+                if isinstance(s, bool) or not isinstance(s, int):
+                    raise Malformed("gala_abelian_code: shifts must be integers")
+                support ^= {(p, s % m)}
+        return sorted(support)
+
+    a = _to_elements(F_shifts)
+    b = _to_elements(G_shifts)
+    if J == h:
+        return two_block_code((h, m), a, b)
+    info = _group_spec((h, m))
+    ell = len(info["elements"])
+    la = _left_lift_rows(_algebra_element(a, info, "gala F"), info)
+    rb = _right_lift_rows(_algebra_element(b, info, "gala G"), info)
+    lat = _left_lift_rows(_involution(_algebra_element(a, info, "gala F"), info), info)
+    rbt = _right_lift_rows(_involution(_algebra_element(b, info, "gala G"), info), info)
+    active = J * m
+    rows = [("X", la[r] | (rb[r] << ell)) for r in range(active)]
+    rows += [("Z", rbt[r] | (lat[r] << ell)) for r in range(active)]
+    return _constructed_state(2 * ell, rows)
+
 
 def concatenate(outer, inner, groups, representatives=None):
     """`A-CONCAT`: the inner CSS code on every block of the outer CSS code.
@@ -1077,6 +1551,257 @@ def mapping_cone(d_a, d_b, f1, f0):
     return _constructed_state(n, rows)
 
 
+def _nonnegative_int(value, name):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise Malformed("%s must be a nonnegative integer" % name)
+    return value
+
+
+def _restriction_map(value, rows, cols, name):
+    """A binary matrix with exactly ``rows`` rows of length ``cols`` (zero
+    dimensions allowed), as a tuple of 0/1 tuples."""
+    if (not isinstance(value, (list, tuple)) or len(value) != rows
+            or any(not isinstance(r, (list, tuple)) or len(r) != cols for r in value)):
+        raise Malformed("%s must be a %d x %d binary matrix (stalk of the cell by "
+                        "stalk of the face)" % (name, rows, cols))
+    out = []
+    for r in value:
+        if any(isinstance(v, bool) or not isinstance(v, int) or v not in (0, 1)
+               for v in r):
+            raise Malformed("%s entries must be the integers 0 or 1" % name)
+        out.append(tuple(int(v) for v in r))
+    return tuple(out)
+
+
+def sheaf_inputs(cells, incidences):
+    """Normalize the typed inputs of `L-SHEAF` (`spec/OPERATIONAL_SEMANTICS.md`
+    section 2 card, section 4.54).
+
+    ``cells`` lists the cells of a finite cell complex in a fixed order. A
+    cell is ``{"dim": d, "stalk": m, "name": optional}``, a pair
+    ``(d, m)``, or a bare dimension ``d`` (stalk 1): its dimension and the
+    dimension of its stalk, an F_2-vector space F(c) = F_2^m. ``incidences``
+    lists the codimension-1 face relations sigma < tau with their
+    restriction maps F(sigma) -> F(tau): ``{"face": sigma, "cell": tau,
+    "map": M}`` or ``(sigma, tau[, M])``, cells named by index or by name,
+    ``M`` a stalk(tau) x stalk(sigma) binary matrix, the identity when
+    omitted (equal stalks required). A face relation listed twice adds its
+    maps over F_2, as a cellular incidence number does.
+
+    Returns ``(cells, incidences)`` with cells as ``(dim, stalk)`` pairs and
+    incidences as ``(face, cell, map)`` triples with explicit maps.
+    """
+    if not isinstance(cells, (list, tuple)):
+        raise Malformed("L-SHEAF cells must be a list")
+    normalized = []
+    names = {}
+    for j, cell in enumerate(cells):
+        name = None
+        if isinstance(cell, dict):
+            dim = cell.get("dim")
+            stalk = cell.get("stalk", 1)
+            name = cell.get("name")
+        elif isinstance(cell, (list, tuple)) and len(cell) == 2:
+            dim, stalk = cell
+        else:
+            dim, stalk = cell, 1
+        _nonnegative_int(dim, "L-SHEAF cell %d dimension" % j)
+        _nonnegative_int(stalk, "L-SHEAF cell %d stalk dimension" % j)
+        if name is not None:
+            if not isinstance(name, str) or name in names:
+                raise Malformed("L-SHEAF cell names must be distinct strings")
+            names[name] = j
+        normalized.append((dim, stalk))
+
+    def resolve(ref, role, i):
+        if isinstance(ref, str):
+            if ref not in names:
+                raise Malformed("L-SHEAF incidence %d names no cell %r as its %s"
+                                % (i, ref, role))
+            return names[ref]
+        if isinstance(ref, bool) or not isinstance(ref, int) or not 0 <= ref < len(normalized):
+            raise Malformed("L-SHEAF incidence %d %s is not a cell index" % (i, role))
+        return ref
+
+    if not isinstance(incidences, (list, tuple)):
+        raise Malformed("L-SHEAF incidences must be a list")
+    triples = []
+    for i, inc in enumerate(incidences):
+        if isinstance(inc, dict):
+            face, cell, matrix = inc.get("face"), inc.get("cell"), inc.get("map")
+        elif isinstance(inc, (list, tuple)) and len(inc) in (2, 3):
+            face, cell = inc[0], inc[1]
+            matrix = inc[2] if len(inc) == 3 else None
+        else:
+            raise Malformed("L-SHEAF incidence %d must be (face, cell[, map])" % i)
+        face = resolve(face, "face", i)
+        cell = resolve(cell, "cell", i)
+        if normalized[cell][0] != normalized[face][0] + 1:
+            raise Malformed("L-SHEAF incidence %d: the cell must have dimension one "
+                            "more than its face" % i)
+        rows, cols = normalized[cell][1], normalized[face][1]
+        if matrix is None:
+            if rows != cols:
+                raise Malformed("L-SHEAF incidence %d: an omitted restriction map is "
+                                "the identity, which needs equal stalks" % i)
+            matrix = [[int(a == b) for b in range(cols)] for a in range(rows)]
+        triples.append((face, cell,
+                        _restriction_map(matrix, rows, cols,
+                                         "L-SHEAF incidence %d map" % i)))
+    return tuple(normalized), tuple(triples)
+
+
+def _cochain_offsets(cells, degree):
+    """Basis offsets of C^degree = (+)_{dim c = degree} F(c), cells in order."""
+    offsets = {}
+    total = 0
+    for j, (dim, stalk) in enumerate(cells):
+        if dim == degree:
+            offsets[j] = total
+            total += stalk
+    return offsets, total
+
+
+def sheaf_code(cells, incidences, degree):
+    """`L-SHEAF`: the CSS code of a cellular sheaf of F_2-vector spaces in
+    cohomological degree i (`spec/OPERATIONAL_SEMANTICS.md` section 2 card,
+    section 4.54).
+
+    The cochain spaces are C^d = (+)_{dim c = d} F(c), each cell's stalk
+    basis in cell order, and the coboundary delta^d : C^d -> C^{d+1} has
+    block (tau, sigma) the restriction map F(sigma) -> F(tau) of each face
+    relation sigma < tau (summed over F_2). The qubits are the basis of
+    C^i; the natural X-rows are the columns of delta^{i-1} (one per basis
+    vector of C^{i-1}, none when i = 0) and the natural Z-rows are the rows
+    of delta^i (one per basis vector of C^{i+1}), so that H_X = (delta^{i-1})^T
+    and H_Z = delta^i; for the constant sheaf on a cellulated surface in
+    degree 1 this is the toric convention (vertex stars X, plaquettes Z).
+    Applicability: delta^i delta^{i-1} = 0 over F_2, which is exactly
+    H_X H_Z^T = 0; otherwise there is no derivation. Then k = dim H^i.
+    Returns (state, dropped_rows).
+    """
+    cells, triples = sheaf_inputs(cells, incidences)
+    degree = _nonnegative_int(degree, "L-SHEAF degree")
+    below, _ = _cochain_offsets(cells, degree - 1) if degree else ({}, 0)
+    here, n = _cochain_offsets(cells, degree)
+    above, _ = _cochain_offsets(cells, degree + 1)
+    x_masks = {(j, b): 0 for j in below for b in range(cells[j][1])}
+    z_masks = {(j, c): 0 for j in above for c in range(cells[j][1])}
+    for face, cell, matrix in triples:
+        if face in below:
+            # delta^{i-1}: column (face, b) of the block lands on qubit (cell, a).
+            for a, row in enumerate(matrix):
+                for b, bit in enumerate(row):
+                    if bit:
+                        x_masks[(face, b)] ^= 1 << (here[cell] + a)
+        elif face in here:
+            # delta^i: row (cell, c) of the block reads qubit (face, b).
+            for c, row in enumerate(matrix):
+                for b, bit in enumerate(row):
+                    if bit:
+                        z_masks[(cell, c)] ^= 1 << (here[face] + b)
+    rows = [("X", x_masks[key]) for key in sorted(x_masks)]
+    rows += [("Z", z_masks[key]) for key in sorted(z_masks)]
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("L-SHEAF: the coboundaries do not compose to zero in degree "
+                           "%d (delta^%d delta^%d != 0, so H_X H_Z^T != 0)"
+                           % (degree, degree, degree - 1))
+    return _constructed_state(n, rows)
+
+
+def _is_symplectic_block(matrix, b):
+    """Whether a 2b x 2b binary matrix M satisfies M^T J M = J over F_2, with
+    J = [[0, I], [I, 0]] and coordinates ordered (x_1..x_b, z_1..z_b)."""
+    def form(u, v):
+        return sum((u[i] & v[b + i]) ^ (u[b + i] & v[i]) for i in range(b)) & 1
+    columns = [[matrix[r][c] for r in range(2 * b)] for c in range(2 * b)]
+    units = [[1 if t == i else 0 for t in range(2 * b)] for i in range(2 * b)]
+    return all(form(columns[i], columns[j]) == form(units[i], units[j])
+               for i in range(2 * b) for j in range(2 * b))
+
+
+def _clifford_block_list(cliffords, n, b):
+    """The typed block Cliffords of `L-CLIFFORD-IMAGE`: n/b symplectic 2b x 2b
+    matrices, one per block of b consecutive qubits."""
+    if isinstance(b, bool) or not isinstance(b, int) or b < 1:
+        raise Malformed("L-CLIFFORD-IMAGE block_size must be a positive integer")
+    if n % b:
+        raise Malformed("L-CLIFFORD-IMAGE block_size %d does not divide n = %d" % (b, n))
+    if not isinstance(cliffords, (list, tuple)) or len(cliffords) != n // b:
+        raise Malformed("L-CLIFFORD-IMAGE takes one block Clifford per block: %d expected"
+                        % (n // b))
+    blocks = []
+    for j, matrix in enumerate(cliffords):
+        matrix = _binary_matrix(matrix, "L-CLIFFORD-IMAGE block %d Clifford" % j)
+        if len(matrix) != 2 * b or any(len(row) != 2 * b for row in matrix):
+            raise Malformed("L-CLIFFORD-IMAGE block %d Clifford must be %dx%d"
+                            % (j, 2 * b, 2 * b))
+        if not _is_symplectic_block(matrix, b):
+            raise Malformed("L-CLIFFORD-IMAGE block %d Clifford is not symplectic "
+                            "(M^T J M != J over F_2)" % j)
+        blocks.append(matrix)
+    return blocks
+
+
+def _pauli_bits(label, n):
+    """A Pauli string over I, X, Y, Z of length n as (x bits, z bits); the sign
+    is not part of the phase-insensitive state model and is not accepted."""
+    if not isinstance(label, str) or len(label) != n or any(c not in "IXYZ" for c in label):
+        raise Malformed("L-CLIFFORD-IMAGE stabilizers are Pauli strings over IXYZ of length %d"
+                        % n)
+    return ([1 if c in "XY" else 0 for c in label], [1 if c in "ZY" else 0 for c in label])
+
+
+def clifford_image_code(n, block_size, stabilizers, cliffords):
+    """`L-CLIFFORD-IMAGE`: the CSS image of a stabilizer code under declared
+    block Cliffords (`spec/OPERATIONAL_SEMANTICS.md` section 2 card, section
+    4.55).
+
+    ``stabilizers`` are Pauli strings on n qubits (signs not represented);
+    ``cliffords`` are n/block_size symplectic matrices, one per block of
+    ``block_size`` consecutive qubits, acting on (x_block, z_block). Each
+    generator g is mapped to its image g' = M g. Applicability: every pure
+    part of an image generator lies in the image group, that is, the
+    X-part (x', 0) and the Z-part (0, z') of g' are both stabilizers of
+    the image (the image group is then generated by its pure-X and pure-Z
+    elements), and the emitted natural rows commute. The natural rows are
+    the X-parts of the image generators as X-rows, then their Z-parts as
+    Z-rows. Returns (state, dropped_rows); n and k are those of the parent
+    code, since k = n - rank is a Clifford invariant.
+    """
+    if isinstance(n, bool) or not isinstance(n, int) or n < 1:
+        raise Malformed("L-CLIFFORD-IMAGE n must be a positive integer")
+    if not isinstance(stabilizers, (list, tuple)):
+        raise Malformed("L-CLIFFORD-IMAGE stabilizers must be a list of Pauli strings")
+    blocks = _clifford_block_list(cliffords, n, block_size)
+    b = block_size
+    images = []
+    for label in stabilizers:
+        x, z = _pauli_bits(label, n)
+        image_x, image_z = [], []
+        for j, matrix in enumerate(blocks):
+            w = x[j * b:(j + 1) * b] + z[j * b:(j + 1) * b]
+            v = [sum(matrix[r][c] & w[c] for c in range(2 * b)) & 1 for r in range(2 * b)]
+            image_x += v[:b]
+            image_z += v[b:]
+        images.append((image_x, image_z))
+
+    def mask(bits):
+        return sum(bit << q for q, bit in enumerate(bits))
+
+    full = [mask(x) | (mask(z) << n) for x, z in images]
+    for x, z in images:
+        if not in_span(mask(x), full) or not in_span(mask(z) << n, full):
+            raise NoDerivation("L-CLIFFORD-IMAGE: the Clifford image does not split: a pure "
+                               "part of an image generator is not in the image group, so the "
+                               "image is not CSS")
+    rows = [("X", mask(x)) for x, _ in images] + [("Z", mask(z)) for _, z in images]
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("L-CLIFFORD-IMAGE: the natural rows of the image do not commute "
+                           "(the parent generators do not commute under the declared Cliffords)")
+    return _constructed_state(n, rows)
+
+
 def tile_assembly(tiles, placements, identifications=(), removed=()):
     """`L-TILE`: local tiles placed on sites, with sites identified.
 
@@ -1338,6 +2063,132 @@ def pushout_code(c1, c2, sub, psi1, psi2):
     if not _natural_rows_orthogonal(rows):
         raise NoDerivation("A-PUSHOUT: pushed-forward rows of the two sectors do not commute")
     return _constructed_state(n, rows)
+
+
+def _quotient_action(action):
+    """Normalize an `A-QUOTIENT` action to ``{g: {q: g(q)}}``: a mapping of
+    group elements to permutations, or a list of permutations (each a dict
+    or a list of ``(q, g(q))`` pairs), keyed by position."""
+    if isinstance(action, dict):
+        items = list(action.items())
+    elif isinstance(action, (list, tuple)):
+        items = list(enumerate(action))
+    else:
+        raise Malformed("A-QUOTIENT action must be a mapping or a list of permutations")
+    out = {}
+    for g, perm in items:
+        if isinstance(perm, (list, tuple)):
+            pairs = []
+            for pair in perm:
+                if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                    raise Malformed("A-QUOTIENT permutation entries must be (q, g(q)) pairs")
+                pairs.append(tuple(pair))
+            sources = [p[0] for p in pairs]
+            if len(set(sources)) != len(sources):
+                raise Malformed("A-QUOTIENT permutation %r lists a qubit twice" % (g,))
+            perm = dict(pairs)
+        if not isinstance(perm, dict):
+            raise Malformed("A-QUOTIENT permutation %r must be a mapping" % (g,))
+        out[g] = dict(perm)
+    seen = set()
+    for g, perm in out.items():
+        key = tuple(sorted(perm.items()))
+        if key in seen:
+            raise Malformed("A-QUOTIENT action lists element %r twice: a list "
+                            "with a repeated element does not name a group" % (g,))
+        seen.add(key)
+    return out
+
+
+def quotient_code(state, action, cliffords=None):
+    """`A-QUOTIENT`, CSS-preserving instance: the quotient of ``state`` by a
+    free permutation action of a finite group (`OPERATIONAL_SEMANTICS.md` §2
+    card, §4.58; admitted 2026-11-27).
+
+    ``action`` lists every group element as a permutation of ``Q`` (a group:
+    identity present, closed under composition; otherwise malformed).
+    Applicability (``NoDerivation`` otherwise): the action is free, every
+    supplied single-qubit Clifford is sector-preserving, both row spaces are
+    G-invariant, and the projected rows commute. The output is a fresh
+    namespace ``0 .. |Q|/|G| - 1``, orbit ``i`` (orbits ordered by their least
+    label) becoming qubit ``i``; each displayed row projects to the mod-2
+    orbit sum of its support, and the retained independent display of the
+    projected rows, in parent display order, is canonically minted.
+    Returns ``(state, dropped_rows)``.
+    """
+    from machine.quotient_specialization import enforce_css_monomial_quotient
+
+    if not isinstance(state, CodeState):
+        raise Malformed("A-QUOTIENT parent must be a CodeState")
+    state.validate()
+    perms = _quotient_action(action)
+    record = enforce_css_monomial_quotient(
+        state.Q, perms, cliffords=cliffords, parent_state=state)
+    orbits = sorted(record["orbits"], key=min)
+    orbit_of = {}
+    for index, orbit in enumerate(orbits):
+        for q in orbit:
+            orbit_of[q] = index
+    rows = []
+    for row in state.rows:
+        mask = 0
+        for q in row.support:
+            mask ^= 1 << orbit_of[q]
+        rows.append((row.sector, mask))
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("A-QUOTIENT: projected rows of the two sectors do not commute")
+    return _constructed_state(len(orbits), rows)
+
+
+def coequalize_code(state, pairs):
+    """`A-QUOTIENT`, self-zipping coequalizer instance: identify pairs of qubits
+    ``(q1, q2)`` in ``state.Q`` (`OPERATIONAL_SEMANTICS.md` §2 card, §4.59;
+    admitted 2026-12-03).
+
+    ``pairs`` is a sequence of ``(q1, q2)`` pairs with ``q1, q2 in state.Q``.
+    Forms the smallest equivalence relation ``~`` on ``state.Q`` containing
+    all pairs, orders classes by least element as ``0 .. |Q/~| - 1``, projects
+    each displayed row by mod-2 parity on each class, and checks projected
+    row commutation (``NoDerivation`` otherwise). Returns ``(state, dropped)``.
+    """
+    if not isinstance(state, CodeState):
+        raise Malformed("A-QUOTIENT (coequalize) parent must be a CodeState")
+    state.validate()
+    if not isinstance(pairs, (list, tuple)):
+        raise Malformed("A-QUOTIENT (coequalize) pairs must be a list or tuple")
+    q_list = sorted(state.Q)
+    q_set = set(q_list)
+    idx_of = {q: i for i, q in enumerate(q_list)}
+    parent = list(range(len(q_list)))
+
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for pair in pairs:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise Malformed("A-QUOTIENT (coequalize) each entry must be a (q1, q2) pair")
+        q1, q2 = pair
+        if q1 not in q_set or q2 not in q_set:
+            raise Malformed("A-QUOTIENT (coequalize) pair %r references qubit outside Q" % (pair,))
+        u, v = find(idx_of[q1]), find(idx_of[q2])
+        if u != v:
+            low, high = (u, v) if u < v else (v, u)
+            parent[high] = low
+
+    classes = sorted({find(i) for i in range(len(q_list))})
+    class_of = {root: pos for pos, root in enumerate(classes)}
+    rows = []
+    for row in state.rows:
+        mask = 0
+        for q in row.support:
+            mask ^= 1 << class_of[find(idx_of[q])]
+        rows.append((row.sector, mask))
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("A-QUOTIENT (coequalize): projected rows of the two sectors do not commute")
+    return _constructed_state(len(classes), rows)
 
 
 def _gf2_nullspace_basis(row_masks, ncols):
@@ -1657,6 +2508,139 @@ def lift_double_witnesses(parent, wiring=None, conjugate=False,
     return _collect_valid_witnesses(state, candidates, "A-DOUBLE lifted witness")
 
 
+def lift_clifford_image_witnesses(n, block_size, stabilizers, cliffords,
+                                  state=None, parent_witnesses=None):
+    """Deterministic witness lifting for `L-CLIFFORD-IMAGE`.
+
+    When ``parent_witnesses`` is supplied (as Pauli strings over ``IXYZ`` or
+    as a ``{"X": [...], "Z": [...]}`` mapping / ``DistanceLedger``), transports
+    them through the block Cliffords ``cliffords`` and validates the resulting
+    pure-X / pure-Z supports on the image ``state``. Otherwise extracts
+    deterministic logical supports from ``state``.
+    """
+    if state is None:
+        state, _ = clifford_image_code(n, block_size, stabilizers, cliffords)
+    blocks = _clifford_block_list(cliffords, n, block_size)
+    b = block_size
+    candidates = {"X": [], "Z": []}
+
+    def _transport_pauli(x, z):
+        img_x, img_z = [], []
+        for j, matrix in enumerate(blocks):
+            w = x[j * b:(j + 1) * b] + z[j * b:(j + 1) * b]
+            v = [sum(matrix[r][c] & w[c] for c in range(2 * b)) & 1 for r in range(2 * b)]
+            img_x += v[:b]
+            img_z += v[b:]
+        sx = tuple(q for q, bit in enumerate(img_x) if bit)
+        sz = tuple(q for q, bit in enumerate(img_z) if bit)
+        if sx and not sz:
+            candidates["X"].append(sx)
+        elif sz and not sx:
+            candidates["Z"].append(sz)
+        else:
+            if sx:
+                candidates["X"].append(sx)
+            if sz:
+                candidates["Z"].append(sz)
+
+    if parent_witnesses is not None:
+        if isinstance(parent_witnesses, (list, tuple)):
+            for label in parent_witnesses:
+                _transport_pauli(*_pauli_bits(label, n))
+        else:
+            for side in ("X", "Z"):
+                for sup in (_extract_supplied_supports(parent_witnesses, side) or ()):
+                    x = [1 if (side == "X" and q in sup) else 0 for q in range(n)]
+                    z = [1 if (side == "Z" and q in sup) else 0 for q in range(n)]
+                    _transport_pauli(x, z)
+    else:
+        for side in ("X", "Z"):
+            candidates[side].extend(_state_logical_supports(state, side))
+    return _collect_valid_witnesses(state, candidates, "L-CLIFFORD-IMAGE lifted witness")
+
+
+def lift_quotient_witnesses(parent, action, cliffords=None,
+                            state=None, parent_witnesses=None):
+    """Deterministic witness lifting for `A-QUOTIENT`: projects parent
+    logical supports onto the quotient's orbits mod 2 and validates them on
+    the quotient ``state``.
+    """
+    from machine.quotient_specialization import enforce_css_monomial_quotient
+
+    parent = _factor_state(parent)
+    if not isinstance(parent, CodeState):
+        raise Malformed("A-QUOTIENT parent must be a CodeState")
+    if state is None:
+        state, _ = quotient_code(parent, action, cliffords=cliffords)
+    perms = _quotient_action(action)
+    record = enforce_css_monomial_quotient(
+        parent.Q, perms, cliffords=cliffords, parent_state=parent)
+    orbits = sorted(record["orbits"], key=min)
+    orbit_of = {q: index for index, orbit in enumerate(orbits) for q in orbit}
+    candidates = {"X": [], "Z": []}
+    for side in ("X", "Z"):
+        for sup in _state_logical_supports(parent, side, parent_witnesses):
+            mask = 0
+            for q in sup:
+                mask ^= 1 << orbit_of[q]
+            if mask:
+                candidates[side].append(
+                    tuple(i for i in range(len(orbits)) if (mask >> i) & 1)
+                )
+        if parent_witnesses is None:
+            candidates[side].extend(_state_logical_supports(state, side))
+    return _collect_valid_witnesses(state, candidates, "A-QUOTIENT lifted witness")
+def lift_glue_witnesses(left, right, seam_checks=(), state=None,
+                        left_witnesses=None, right_witnesses=None,
+                        left_ledger=None, right_ledger=None,
+                        max_enum_dim=8):
+    """Deterministic factor-to-child witness lifting for `E-GLUE`
+    (spec/JUDGMENT_LAYER.md sections 2c and 2e; spec/OPERATIONAL_SEMANTICS.md
+    section 4.31).
+
+    Checks which factor witnesses from ``left`` and ``right`` commute with
+    opposite-sector seam checks and remain nontrivial modulo the glued
+    stabilizers. Returns ``{"X": [...], "Z": [...]}`` with entries validated
+    in the glued child; never elevates any lower bound.
+    """
+    left = _factor_state(left)
+    right = _factor_state(right)
+    if state is None:
+        state = left.glue(right, seam_checks=seam_checks)
+    elif not isinstance(state, CodeState):
+        raise Malformed("E-GLUE child state must be a CodeState")
+
+    def _factor_supports(factor, side, supplied, ledger):
+        if supplied is not None:
+            return _state_logical_supports(factor, side, supplied,
+                                           max_enum_dim=max_enum_dim)
+        if ledger is not None:
+            if not isinstance(ledger, DistanceLedger):
+                raise Malformed("E-GLUE factor ledger must be a DistanceLedger")
+            out = []
+            for w in ledger.witnesses.get(side, ()):
+                sup = tuple(sorted(w["support"]))
+                try:
+                    validate_witness(factor, side, sup, len(sup))
+                except (NoDerivation, Malformed):
+                    continue
+                out.append(sup)
+            if out:
+                return out
+        return _state_logical_supports(factor, side, None,
+                                       max_enum_dim=max_enum_dim)
+
+    candidates = {"X": [], "Z": []}
+    for side in ("X", "Z"):
+        candidates[side].extend(
+            _factor_supports(left, side, left_witnesses, left_ledger)
+        )
+        candidates[side].extend(
+            _factor_supports(right, side, right_witnesses, right_ledger)
+        )
+    return _collect_valid_witnesses(state, candidates, "E-GLUE lifted witness")
+
+
 def _parse_affine_blocks(p, blocks, name):
     """Parse a J x L block matrix of affine descriptors (a, b) over Z_p.
 
@@ -1937,6 +2921,371 @@ def pp_scale_code(state0, P, bundle=None, blocks_x=None, blocks_z=None):
 
 
 
+# ---------------------------------------------------------------------------
+# `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP` (admitted 2026-11-27;
+# spec/OPERATIONAL_SEMANTICS.md sections 4.50-4.52).
+# ---------------------------------------------------------------------------
+
+def _nat(value, name, minimum=0):
+    if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+        raise Malformed("%s must be an integer >= %d" % (name, minimum))
+    return value
+
+
+# Crystallographic Coxeter labels and the generalized Cartan pair
+# (a_ij, a_ji) for i < j; 0 encodes m_ij = infinity.
+_CARTAN_PAIR = {2: (0, 0), 3: (-1, -1), 4: (-1, -2), 6: (-1, -3), 0: (-2, -2)}
+
+
+def _coxeter_cartan(coxeter):
+    """Validate a crystallographic Coxeter matrix and return the generalized
+    Cartan matrix used for the weight action (section 4.50)."""
+    if not isinstance(coxeter, (list, tuple)) or not coxeter:
+        raise Malformed("L-BRUHAT takes a non-empty square Coxeter matrix")
+    r = len(coxeter)
+    rows = []
+    for row in coxeter:
+        if not isinstance(row, (list, tuple)) or len(row) != r:
+            raise Malformed("L-BRUHAT: the Coxeter matrix must be square")
+        rows.append([_nat(v, "a Coxeter label") for v in row])
+    cartan = [[0] * r for _ in range(r)]
+    for i in range(r):
+        if rows[i][i] != 1:
+            raise Malformed("L-BRUHAT: Coxeter matrix diagonal entries must be 1")
+        cartan[i][i] = 2
+        for j in range(i + 1, r):
+            if rows[i][j] != rows[j][i]:
+                raise Malformed("L-BRUHAT: the Coxeter matrix must be symmetric")
+            if rows[i][j] not in _CARTAN_PAIR:
+                raise Malformed("L-BRUHAT: Coxeter label %r is outside the admitted "
+                                "crystallographic labels {2, 3, 4, 6, infinity=0}"
+                                % (rows[i][j],))
+            cartan[i][j], cartan[j][i] = _CARTAN_PAIR[rows[i][j]]
+    return cartan
+
+
+def _reflect(cartan, weight, i):
+    """s_i acting on a weight in fundamental-weight coordinates:
+    lambda'_j = lambda_j - lambda_i * a_ji."""
+    li = weight[i]
+    return tuple(weight[j] - li * cartan[j][i] for j in range(len(weight)))
+
+
+def _word_weight(cartan, word):
+    """w(rho) for w = s_{i_1} ... s_{i_k}, rho = (1, ..., 1)."""
+    weight = tuple(1 for _ in cartan)
+    for i in reversed(word):
+        weight = _reflect(cartan, weight, i)
+    return weight
+
+
+def _canonical_word(cartan, weight, fuel):
+    """The descent word: repeatedly apply s_i for the least i with
+    lambda_i < 0 until lambda = rho. Returns w = s_{i_1} ... s_{i_l} as the
+    recorded list, which is reduced, so its length is l(w)."""
+    word = []
+    while any(v < 0 for v in weight):
+        if len(word) > fuel:
+            raise Malformed("L-BRUHAT: descent did not terminate within the word length")
+        i = next(j for j, v in enumerate(weight) if v < 0)
+        word.append(i)
+        weight = _reflect(cartan, weight, i)
+    return word
+
+
+def bruhat_code(coxeter, words, degree):
+    """`L-BRUHAT`: the CSS code of three consecutive ranks of a down-closed
+    union of lower Bruhat intervals (spec/OPERATIONAL_SEMANTICS.md section
+    4.50).
+
+    ``coxeter`` is a symmetric Coxeter matrix with labels in {2, 3, 4, 6}
+    and 0 for infinity; ``words`` is a non-empty list of reduced words (lists
+    of generator indices) whose elements w_1, ..., w_r generate the selection
+    D = [e, w_1] u ... u [e, w_r]; ``degree`` is p >= 1. Qubits are the
+    elements of D of length p, X-checks the elements of length p - 1, and
+    Z-checks the elements of length p + 1, each check supported on its Bruhat
+    covers (from above for X, from below for Z). Elements of a rank are
+    ordered by their weight w(rho), lexicographically.
+    """
+    cartan = _coxeter_cartan(coxeter)
+    r = len(cartan)
+    degree = _nat(degree, "L-BRUHAT degree", 1)
+    if not isinstance(words, (list, tuple)) or not words:
+        raise Malformed("L-BRUHAT takes a non-empty list of reduced words")
+    length = {}
+    for word in words:
+        if not isinstance(word, (list, tuple)):
+            raise Malformed("L-BRUHAT: a word is a list of generator indices")
+        word = [_nat(i, "a generator index") for i in word]
+        if any(i >= r for i in word):
+            raise Malformed("L-BRUHAT: generator index out of range")
+        if len(_canonical_word(cartan, _word_weight(cartan, word), len(word))) != len(word):
+            raise Malformed("L-BRUHAT: the word %r is not reduced" % (word,))
+        for mask in range(1 << len(word)):
+            sub = [word[a] for a in range(len(word)) if (mask >> a) & 1]
+            key = _word_weight(cartan, sub)
+            if key not in length:
+                length[key] = len(_canonical_word(cartan, key, len(sub)))
+
+    def rank(p):
+        return sorted(key for key, value in length.items() if value == p)
+
+    def lower_covers(key):
+        word = _canonical_word(cartan, key, length[key])
+        out = set()
+        for a in range(len(word)):
+            sub = _word_weight(cartan, word[:a] + word[a + 1:])
+            if length.get(sub) == len(word) - 1:
+                out.add(sub)
+        return out
+
+    qubits = rank(degree)
+    position = {key: q for q, key in enumerate(qubits)}
+    covers = {key: lower_covers(key) for key in qubits}
+    rows = []
+    for a in rank(degree - 1):
+        mask = 0
+        for b in qubits:
+            if a in covers[b]:
+                mask |= 1 << position[b]
+        rows.append(("X", mask))
+    for c in rank(degree + 1):
+        mask = 0
+        for b in lower_covers(c):
+            mask |= 1 << position[b]
+        rows.append(("Z", mask))
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("L-BRUHAT: an X-check and a Z-check overlap oddly "
+                           "(thinness failed; not expected for a down-closed selection)")
+    return _constructed_state(len(qubits), rows)
+
+
+def _downset(m, generators, name):
+    """The down-closure in 2^[m] of a list of generator subsets, as a set of
+    bitmasks."""
+    if not isinstance(generators, (list, tuple)):
+        raise Malformed("%s is a list of generator subsets" % name)
+    gens = []
+    for g in generators:
+        if not isinstance(g, (list, tuple)):
+            raise Malformed("%s generators are lists of variable indices" % name)
+        mask = 0
+        for v in g:
+            v = _nat(v, "a variable index")
+            if v >= m:
+                raise Malformed("%s: variable index out of range" % name)
+            mask |= 1 << v
+        gens.append(mask)
+    return {x for x in range(1 << m) if any(x & g == x for g in gens)}
+
+
+def _monomial_data(m, delta, gamma):
+    m = _nat(m, "L-MONOMIAL m", 1)
+    D = _downset(m, delta, "Delta")
+    G = _downset(m, gamma, "Gamma")
+    full = (1 << m) - 1
+    dual = {a for a in range(1 << m) if (full & ~a) not in D}
+    if 0 not in G:
+        raise Malformed("L-MONOMIAL: Gamma must be non-empty (contain the empty set)")
+    if not G <= D:
+        raise Malformed("L-MONOMIAL: Gamma must be contained in Delta")
+    if not D <= dual:
+        raise Malformed("L-MONOMIAL: Delta must be contained in its dual downset")
+    return m, D, G, dual
+
+
+def monomial_code(m, delta, gamma):
+    """`L-MONOMIAL`: the quantum code Q(Delta, Gamma) of a decreasing monomial
+    code punctured at a downset (spec/OPERATIONAL_SEMANTICS.md section 4.51;
+    prior art Wills, arXiv 2608.24000).
+
+    ``delta`` and ``gamma`` list generator subsets of the variables
+    {0, ..., m-1}; Delta and Gamma are their down-closures, with
+    {} in Gamma <= Delta <= Delta^perp. Qubits are the points of F_2^m outside
+    Gamma in increasing bitmask order. The X-rows are ev(x^A) restricted to
+    them for A in Delta \\ Gamma, the Z-rows ev(x^B) for B in Delta^perp \\
+    Gamma, each in increasing bitmask order.
+    """
+    m, D, G, dual = _monomial_data(m, delta, gamma)
+    points = [x for x in range(1 << m) if x not in G]
+    rows = []
+    for sector, source in (("X", D), ("Z", dual)):
+        for a in sorted(source - G):
+            mask = 0
+            for q, x in enumerate(points):
+                if x & a == a:
+                    mask |= 1 << q
+            rows.append((sector, mask))
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("L-MONOMIAL: an X-row and a Z-row overlap oddly "
+                           "(not expected under the typing premises)")
+    return _constructed_state(len(points), rows)
+
+
+def monomial_distance_formula(m, delta, gamma):
+    """The closed form min_{A in Delta^perp} |{V <= complement(A) : V not in
+    Gamma}| of Wills, arXiv 2608.24000, Proposition 'downsets to quantum
+    code'. Witness helper and opt-in analytical lower-bound formula (wired into
+    ``lower_bounds`` only when explicitly requested via
+    ``machine.constructor_bounds.monomial_lower_bounds``)."""
+    m, D, G, dual = _monomial_data(m, delta, gamma)
+    full = (1 << m) - 1
+    return min(sum(1 for v in range(1 << m) if v & ~(full & ~a) == 0 and v not in G)
+               for a in dual)
+
+
+def lift_monomial_witnesses(m, delta, gamma, state=None):
+    """Candidate Z-witnesses ev(prod_{i in A} (1 + x_i)) restricted to the
+    unpunctured points, for A in Delta^perp; validated on the state."""
+    m, D, G, dual = _monomial_data(m, delta, gamma)
+    if state is None:
+        state, _ = monomial_code(m, delta, gamma)
+    full = (1 << m) - 1
+    points = [x for x in range(1 << m) if x not in G]
+    candidates = {"X": [], "Z": []}
+    for a in sorted(dual):
+        comp = full & ~a
+        candidates["Z"].append(tuple(q for q, x in enumerate(points) if x & ~comp == 0))
+    return _collect_valid_witnesses(state, candidates, "L-MONOMIAL closed-form witness")
+
+
+def _popcount(x):
+    return bin(x).count("1")
+
+
+def _bootstrap_basis(dims, p):
+    """For each component mask S (ascending), the digit tuples of its tensor
+    basis, factor 0 most significant; factor i has dims[i][1] (bits) when
+    i in S and dims[i][0] (checks) otherwise."""
+    out = {}
+    for S in range(1 << p):
+        sizes = [dims[i][1] if (S >> i) & 1 else dims[i][0] for i in range(p)]
+        out[S] = list(itertools.product(*[range(s) for s in sizes]))
+    return out
+
+
+def _bootstrap_equation_holds(q, w, support, monomials):
+    """R_I[e_{q-w}] * P = 0 in F_2[delta_i]/(delta_i^2): every disjoint union
+    T u U with T <= I, |T| = q - w, U in P, occurs an even number of times."""
+    counts = {}
+    for T in range(1 << support.bit_length()):
+        if T & ~support or _popcount(T) != q - w:
+            continue
+        for U in monomials:
+            if T & U == 0:
+                counts[T | U] = counts.get(T | U, 0) ^ 1
+    return not any(counts.values())
+
+
+def bootstrap_code(checks, q, w, solutions):
+    """`L-BOOTSTRAP`: the (p, q, w) quantum bootstrap product
+    (spec/OPERATIONAL_SEMANTICS.md section 4.52; prior art Li,
+    arXiv 2601.22363).
+
+    ``checks`` lists p >= 2 binary parity-check matrices H_i (m_i x n_i),
+    the boundaries delta^i : F_2^{n_i} -> F_2^{m_i}. Qubits are the degree-q
+    part of the tensor complex, X-checks its degree-w part, with
+    d_1 = sum_{|T| = q - w} delta^T. ``solutions`` lists pairs
+    (I, P): a support I of t factors, q < t <= p, and distinct monomials
+    U <= I of degree t - q; each contributes the Z-checks of the component I
+    under d_2 = sum_{U in P} delta^U. Applicability: the bootstrap equation
+    R_I[d_1] d_2 = 0 for every solution.
+    """
+    if not isinstance(checks, (list, tuple)) or len(checks) < 2:
+        raise Malformed("L-BOOTSTRAP takes at least two parity-check matrices")
+    mats = [_binary_matrix(H, "H_%d" % i) for i, H in enumerate(checks)]
+    p = len(mats)
+    q = _nat(q, "L-BOOTSTRAP q")
+    w = _nat(w, "L-BOOTSTRAP w")
+    if not p > q > w:
+        raise Malformed("L-BOOTSTRAP needs p > q > w >= 0")
+    if not isinstance(solutions, (list, tuple)) or not solutions:
+        raise Malformed("L-BOOTSTRAP takes a non-empty list of solutions")
+    parsed = []
+    for sol in solutions:
+        if not isinstance(sol, (list, tuple)) or len(sol) != 2:
+            raise Malformed("an L-BOOTSTRAP solution is a pair (support, monomials)")
+        support_list, mono_list = sol
+        if not isinstance(support_list, (list, tuple)) or not isinstance(mono_list, (list, tuple)):
+            raise Malformed("an L-BOOTSTRAP solution is a pair of lists")
+        support = 0
+        for i in support_list:
+            i = _nat(i, "a factor index")
+            if i >= p or (support >> i) & 1:
+                raise Malformed("L-BOOTSTRAP: support indices must be distinct factor indices")
+            support |= 1 << i
+        t = _popcount(support)
+        if not q < t <= p:
+            raise Malformed("L-BOOTSTRAP: a support has t factors with q < t <= p")
+        monomials = []
+        for U_list in mono_list:
+            if not isinstance(U_list, (list, tuple)):
+                raise Malformed("an L-BOOTSTRAP monomial is a list of factor indices")
+            U = 0
+            for i in U_list:
+                i = _nat(i, "a factor index")
+                if (U >> i) & 1:
+                    raise Malformed("L-BOOTSTRAP: monomial indices must be distinct")
+                U |= 1 << i
+            if U & ~support or _popcount(U) != t - q:
+                raise Malformed("L-BOOTSTRAP: a monomial is a (t - q)-subset of its support")
+            if U in monomials:
+                raise Malformed("L-BOOTSTRAP: the monomials of a solution must be distinct")
+            monomials.append(U)
+        if not monomials:
+            raise Malformed("L-BOOTSTRAP: a solution has at least one monomial")
+        parsed.append((support, monomials))
+    for support, monomials in parsed:
+        if not _bootstrap_equation_holds(q, w, support, monomials):
+            raise NoDerivation("L-BOOTSTRAP: the bootstrap equation R_I[d_1] d_2 = 0 fails")
+
+    dims = [(len(H), len(H[0])) for H in mats]
+    basis = _bootstrap_basis(dims, p)
+    qubit_index = {}
+    for S in range(1 << p):
+        if _popcount(S) == q:
+            for digits in basis[S]:
+                qubit_index[(S, digits)] = len(qubit_index)
+    n = len(qubit_index)
+
+    def image(S, digits, T):
+        """delta^T applied to the basis vector (S, digits), T <= S: the set
+        of digit tuples of component S \\ T with coefficient 1."""
+        targets = [()]
+        for i in range(p):
+            if (T >> i) & 1:
+                col = digits[i]
+                options = [c for c in range(dims[i][0]) if mats[i][c][col]]
+            else:
+                options = [digits[i]]
+            targets = [t + (o,) for t in targets for o in options]
+        return targets
+
+    rows = []
+    for Y in range(1 << p):
+        if _popcount(Y) != w:
+            continue
+        for y_digits in basis[Y]:
+            mask = 0
+            for (S, digits), index in qubit_index.items():
+                T = S & ~Y
+                if Y & ~S or _popcount(T) != q - w:
+                    continue
+                if y_digits in image(S, digits, T):
+                    mask ^= 1 << index
+            rows.append(("X", mask))
+    for support, monomials in parsed:
+        for z_digits in basis[support]:
+            mask = 0
+            for U in monomials:
+                for target in image(support, z_digits, U):
+                    mask ^= 1 << qubit_index[(support & ~U, target)]
+            rows.append(("Z", mask))
+    if not _natural_rows_orthogonal(rows):
+        raise NoDerivation("L-BOOTSTRAP: an X-check and a Z-check overlap oddly")
+    return _constructed_state(n, rows)
+
+
 def _factor_state(value):
     if isinstance(value, dict):
         return CodeState.from_challenge(value)
@@ -1952,7 +3301,9 @@ def construct(spec):
 
     ``spec["constructor"]`` names the taxonomy ID; the remaining keys are its
     typed inputs: ``H1``, ``H2`` for `L-HGP`; ``group``, ``A``, ``B`` for
-    `L-LIFTED`; ``group``, ``a``, ``b`` for `L-GROUP-ALGEBRA`; ``outer``,
+    `L-LIFTED`; ``group``, ``a``, ``b`` for `L-GROUP-ALGEBRA`, or its
+    cyclic-polynomial presentation ``P``, ``f``, ``g``, and optional
+    ``index`` (`polynomial_recipe`; the result then carries ``recipe``); ``outer``,
     ``inner`` (CodeState objects or challenge documents), ``groups``, and
     optional ``representatives`` for `A-CONCAT`; ``group``, ``H1``,
     ``action1``, ``H2``, ``action2`` for `L-BALANCED`; ``n``, ``local_x``,
@@ -1960,12 +3311,19 @@ def construct(spec):
     ``placements``, and optional ``identifications`` and ``removed`` for
     `L-TILE`; ``left`` and ``right`` (CodeState objects or challenge
     documents) for `A-PRODUCT`; ``state``, ``wiring``, and optional
-    ``conjugate`` for `A-DOUBLE`; ``HX`` and ``HZ`` for `L-NESTED-CSS`.
+    ``conjugate`` for `A-DOUBLE`; ``HX`` and ``HZ`` for `L-NESTED-CSS`;
+    ``state``, ``action``, and optional ``cliffords`` for `A-QUOTIENT`;
+    ``coxeter``, ``words``, ``degree`` for `L-BRUHAT`; ``m``, ``delta``,
+    ``gamma`` for `L-MONOMIAL`; ``checks``, ``q``, ``w``, ``solutions`` for
+    `L-BOOTSTRAP`; ``cells``, ``incidences``, and ``degree`` for `L-SHEAF`;
+    ``n``, ``block_size``, ``stabilizers`` (Pauli strings), and ``cliffords`` for
+    `L-CLIFFORD-IMAGE`.
     Optional distance-ledger inputs (``lower_bounds``, ``constructor_cell``,
     ``witnesses``, ``lift_witnesses``, ``intervals``) attach a ``ledger``
-    built through ``DistanceLedger.for_constructed``.
-    Returns a dict with the state, the constructor, n, k, and the number of
-    natural rows the retained display dropped (plus ``ledger`` when requested).
+    built through ``DistanceLedger.for_constructed``; otherwise ``ledger``
+    defaults to ``DistanceLedger.unknown()``.
+    Returns a dict with the state, the constructor, n, k, dropped_rows, and
+    ``ledger``.
     A failed applicability premise raises ``NoDerivation``.
     """
     if not isinstance(spec, dict) or "constructor" not in spec:
@@ -1974,13 +3332,33 @@ def construct(spec):
     if name in UNADMITTED_CONSTRUCTORS:
         raise Malformed("constructor %s is not admitted: %s"
                         % (name, UNADMITTED_CONSTRUCTORS[name]))
+    recipe = None
+    symmetry = None
     if name == "L-HGP":
         state, dropped = hypergraph_product(spec.get("H1"), spec.get("H2"))
     elif name == "L-LIFTED":
         state, dropped = lifted_product(spec.get("group", ()), spec.get("A"), spec.get("B"),
                                         spec.get("subgroup"))
+        A_mat = spec.get("A")
+        B_mat = spec.get("B")
+        n_blocks = len(A_mat[0]) * len(B_mat[0]) + len(A_mat) * len(B_mat)
+        symmetry = _block_symmetry_metadata(spec.get("group", ()), n_blocks, spec.get("subgroup"))
+    elif name == "L-GROUP-ALGEBRA" and any(key in spec for key in POLYNOMIAL_RECIPE_KEYS):
+        if any(key in spec for key in ("group", "a", "b")):
+            raise Malformed("L-GROUP-ALGEBRA takes either group, a, b or the polynomial "
+                            "recipe P, f, g, not both")
+        if "c" in spec:
+            raise Malformed("L-GROUP-ALGEBRA polynomial recipe: the shift vector c is "
+                            "not an input of the CSS two-block code, which reads only "
+                            "P and the selected pair (f, g)")
+        recipe = polynomial_recipe(spec.get("P"), spec.get("f"), spec.get("g"),
+                                   spec.get("index", 0))
+        state, dropped = two_block_code(recipe["group"], list(recipe["a"]),
+                                        list(recipe["b"]))
+        symmetry = _block_symmetry_metadata(recipe["group"], 2)
     elif name == "L-GROUP-ALGEBRA":
         state, dropped = two_block_code(spec.get("group", ()), spec.get("a"), spec.get("b"))
+        symmetry = _block_symmetry_metadata(spec.get("group", ()), 2)
     elif name == "A-CONCAT":
         state, dropped = concatenate(_factor_state(spec.get("outer")),
                                      _factor_state(spec.get("inner")),
@@ -1989,6 +3367,9 @@ def construct(spec):
         state, dropped = balanced_product(spec.get("group", ()), spec.get("H1"),
                                           spec.get("action1"), spec.get("H2"),
                                           spec.get("action2"))
+        symmetry = _balanced_symmetry_metadata(spec.get("group", ()), spec.get("H1"),
+                                               spec.get("action1"), spec.get("H2"),
+                                               spec.get("action2"))
     elif name == "L-TANNER":
         state, dropped = tanner_code(spec.get("n"), spec.get("local_x"),
                                      spec.get("local_z"), spec.get("views_x"),
@@ -2033,13 +3414,45 @@ def construct(spec):
                                        spec.get("bundle"),
                                        spec.get("blocks_x"),
                                        spec.get("blocks_z"))
+    elif name == "A-QUOTIENT":
+        if "pairs" in spec and "action" not in spec:
+            state, dropped = coequalize_code(_factor_state(spec.get("state")),
+                                             spec.get("pairs"))
+        else:
+            state, dropped = quotient_code(_factor_state(spec.get("state")),
+                                           spec.get("action"),
+                                           spec.get("cliffords"))
+    elif name == "A-QUOTIENT-COEQUALIZE":
+        state, dropped = coequalize_code(_factor_state(spec.get("state")),
+                                         spec.get("pairs"))
 
+    elif name == "L-BRUHAT":
+        state, dropped = bruhat_code(spec.get("coxeter"), spec.get("words"),
+                                     spec.get("degree"))
+    elif name == "L-MONOMIAL":
+        state, dropped = monomial_code(spec.get("m"), spec.get("delta"),
+                                       spec.get("gamma"))
+    elif name == "L-BOOTSTRAP":
+        state, dropped = bootstrap_code(spec.get("checks"), spec.get("q"),
+                                        spec.get("w"), spec.get("solutions"))
+    elif name == "L-SHEAF":
+        state, dropped = sheaf_code(spec.get("cells"), spec.get("incidences"),
+                                    spec.get("degree"))
+    elif name == "L-CLIFFORD-IMAGE":
+        state, dropped = clifford_image_code(spec.get("n"), spec.get("block_size"),
+                                             spec.get("stabilizers"), spec.get("cliffords"))
     else:
         raise Malformed("unknown constructor %r" % (name,))
     n = len(state.Q)
     k = n - rank([r.mask for r in state.sector_rows("X")]) \
         - rank([r.mask for r in state.sector_rows("Z")])
     result = {"constructor": name, "state": state, "n": n, "k": k, "dropped_rows": dropped}
+    if symmetry is not None:
+        result["symmetry"] = symmetry
+    if recipe is not None:
+        result["recipe"] = {"kind": "polynomial", "P": recipe["P"],
+                            "index": recipe["index"], "f": list(recipe["a"]),
+                            "g": list(recipe["b"]), "weight": recipe["weight"]}
     if any(key in spec for key in LEDGER_INPUT_KEYS):
         cell = spec.get("constructor_cell")
         if cell is not None and not isinstance(cell, dict):
@@ -2069,10 +3482,23 @@ def construct(spec):
             elif name == "A-PRODUCT":
                 lifted = lift_product_witnesses(
                     spec.get("left"), spec.get("right"), state=state)
+            elif name == "L-MONOMIAL":
+                lifted = lift_monomial_witnesses(
+                    spec.get("m"), spec.get("delta"), spec.get("gamma"), state=state)
             elif name == "A-DOUBLE":
                 lifted = lift_double_witnesses(
                     spec.get("state"), spec.get("wiring", {}),
                     conjugate=spec.get("conjugate", False), state=state)
+            elif name == "L-CLIFFORD-IMAGE":
+                lifted = lift_clifford_image_witnesses(
+                    spec.get("n"), spec.get("block_size"),
+                    spec.get("stabilizers"), spec.get("cliffords"),
+                    state=state, parent_witnesses=spec.get("parent_witnesses"))
+            elif name == "A-QUOTIENT":
+                lifted = lift_quotient_witnesses(
+                    spec.get("state"), spec.get("action"),
+                    cliffords=spec.get("cliffords"), state=state,
+                    parent_witnesses=spec.get("parent_witnesses"))
             else:
                 lifted = {"X": [], "Z": []}
             result["lifted_witnesses"] = lifted
@@ -2092,6 +3518,8 @@ def construct(spec):
             constructor_cell=cell,
             intervals=spec.get("intervals"),
         )
+    else:
+        result["ledger"] = DistanceLedger.unknown()
     return result
 
 
@@ -2170,6 +3598,83 @@ def structural_profile(state):
             "block_sizes": block_sizes}
 
 
+# Constructors that `constructor_seed_specs` enumerates.  Every other
+# admitted constructor needs typed inputs with no bounded enumeration here
+# (``planner.PLANNER_UNPROPOSED_REASONS``).
+SEEDED_CONSTRUCTORS = ("L-EMPTY", "L-FREE", "L-HGP", "L-NESTED-CSS",
+                       "A-CONCAT", "A-DOUBLE")
+
+
+def constructor_seed_specs(*, max_qubits=8):
+    """Small typed constructor specs, as starting parents of a search.
+
+    Returns the specs whose code has at most ``max_qubits`` qubits, in a fixed
+    order.  The families are `L-EMPTY`; one `L-FREE` per size; `L-HGP` of two
+    repetition codes; `L-NESTED-CSS` of two all-ones checks of even length;
+    `A-CONCAT` of the [[4,2,2]] code with a two-qubit inner code; and
+    `A-DOUBLE` of the [[4,2,2]] code with empty wiring.  The last four carry
+    their conditional distance cell, whose inputs are the textbook distances
+    of these inputs and are recorded under ``source``; as for every cell, the
+    consumer checks their shape, not their truth.  `A-PRODUCT` also has a cell
+    but is not seeded: it needs a caller's display certificate.
+    """
+    if (not isinstance(max_qubits, int) or isinstance(max_qubits, bool)
+            or max_qubits < 0):
+        raise Malformed("max_qubits must be a nonnegative integer")
+
+    def repetition(m):
+        return [[1 if j in (i, i + 1) else 0 for j in range(m)]
+                for i in range(m - 1)]
+
+    specs = [{"constructor": "L-EMPTY"}]
+    for size in range(1, max_qubits + 1):
+        specs.append({"constructor": "L-FREE", "qubits": list(range(size))})
+
+    # HGP of full-row-rank repetition checks: n = m1 m2 + (m1 - 1)(m2 - 1).
+    for m1 in range(2, max_qubits + 1):
+        for m2 in range(2, max_qubits + 1):
+            if m1 * m2 + (m1 - 1) * (m2 - 1) > max_qubits:
+                continue
+            specs.append({
+                "constructor": "L-HGP", "H1": repetition(m1),
+                "H2": repetition(m2),
+                "constructor_cell": {
+                    "constructor": "L-HGP", "d1": m1, "d2": m2,
+                    "d1_T": "inf", "d2_T": "inf",
+                    "source": "repetition codes of lengths %d and %d have "
+                              "those distances; their full-row-rank checks "
+                              "have no transpose codeword" % (m1, m2)}})
+
+    for m in range(4, max_qubits + 1, 2):
+        specs.append({
+            "constructor": "L-NESTED-CSS", "HX": [[1] * m], "HZ": [[1] * m],
+            "constructor_cell": {
+                "constructor": "L-NESTED-CSS", "d_ker_HZ": 2, "d_ker_HX": 2,
+                "source": "the even-weight code of length %d has distance 2"
+                          % m}})
+
+    four = {"n": 4, "k": 2,
+            "checks": {"X": [[0, 1, 2, 3]], "Z": [[0, 1, 2, 3]]}}
+    if max_qubits >= 8:
+        specs.append({
+            "constructor": "A-CONCAT", "outer": four,
+            "inner": {"n": 2, "k": 1, "checks": {"X": [], "Z": [[0, 1]]}},
+            "groups": [[0], [1], [2], [3]],
+            "constructor_cell": {
+                "constructor": "A-CONCAT", "k_in": 1,
+                "outer": {"X": 2, "Z": 2}, "inner": {"X": 2, "Z": 1},
+                "source": "[[4,2,2]] has d_X = d_Z = 2; the two-qubit code "
+                          "with check ZZ has d_X = 2 and d_Z = 1"}})
+        specs.append({
+            "constructor": "A-DOUBLE", "state": CodeState.from_challenge(four),
+            "wiring": {},
+            "constructor_cell": {
+                "constructor": "A-DOUBLE", "parent": {"X": 2, "Z": 2},
+                "conjugate": False,
+                "source": "[[4,2,2]] has d_X = d_Z = 2"}})
+    return specs
+
+
 __all__ = [
     'ADMITTED_CONSTRUCTORS',
     'UNADMITTED_CONSTRUCTORS',
@@ -2189,6 +3694,10 @@ __all__ = [
     'hypergraph_product',
     'hypergraph_parameters',
     'two_block_code',
+    'POLYNOMIAL_RECIPE_KEYS',
+    'polynomial_recipe',
+    'polynomial_two_block_code',
+    'gala_abelian_code',
     'concatenate',
     '_natural_rows_orthogonal',
     '_label_list',
@@ -2202,12 +3711,16 @@ __all__ = [
     'tanner_code',
     'nested_css',
     'mapping_cone',
+    'sheaf_inputs',
+    'sheaf_code',
     'empty_code',
     'free_code',
     'pullback_code',
     'pushout_code',
     'pair_partition_code',
     'pp_scale_code',
+    'quotient_code',
+    'coequalize_code',
 
     'tile_assembly',
     'lift_hgp_witnesses',
@@ -2215,8 +3728,14 @@ __all__ = [
     'lift_concat_witnesses',
     'lift_product_witnesses',
     'lift_double_witnesses',
+    'lift_clifford_image_witnesses',
+    'lift_quotient_witnesses',
+    'sample_factor_sharing_polynomials',
+    'lift_glue_witnesses',
     '_factor_state',
     'construct',
+    'SEEDED_CONSTRUCTORS',
+    'constructor_seed_specs',
     '_reduced_row_bases',
     'structural_profile',
 ]

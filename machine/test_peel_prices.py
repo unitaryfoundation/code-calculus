@@ -26,7 +26,7 @@ for path in (EXP, HERE):
     if path not in sys.path:
         sys.path.insert(0, path)
 
-from issue21_challenge_replay import exact_distances  # noqa: E402
+from pinned_challenge_replay import exact_distances  # noqa: E402
 from machine.priced_calculus import (  # noqa: E402
     CodeState,
     DistanceLedger,

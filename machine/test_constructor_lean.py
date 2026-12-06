@@ -38,7 +38,12 @@ LEAN_NAMES = {
     "A-PUSHOUT": ("pushout", "pushoutState"),
     "L-PAIR-PARTITION": ("pairPartition", "pairPartitionState"),
     "PP-SCALE": ("ppScale", "ppScaleState"),
-
+    "A-QUOTIENT": ("quotient", "quotientState"),
+    "L-BRUHAT": ("bruhat", "bruhatState"),
+    "L-MONOMIAL": ("monomial", "monomialState"),
+    "L-BOOTSTRAP": ("bootstrap", "bootState"),
+    "L-SHEAF": ("sheaf", "sheafState"),
+    "L-CLIFFORD-IMAGE": ("cliffordImage", "cliffordImageState"),
 }
 
 # Taxonomy ID -> (Lean production, Lean state update) of the three group
@@ -113,6 +118,13 @@ class ConstructorLeanTests(unittest.TestCase):
         self.assertIn("theorem nonassociative_table_refused", instances)
         self.assertIn("theorem balanced_s3_left_action_refused", instances)
 
+    def test_sheaf_and_polynomial_recipe_instances(self):
+        instances = OUTPUT.read_text()
+        for theorem in ("sheaf_torus2_k", "sheaf_twisted2_k",
+                        "sheaf_torus2_eq_nested", "twoblock_poly_z7_state",
+                        "clifford_hadamard4_k", "clifford_block4_k"):
+            self.assertIn("theorem %s" % theorem, instances)
+
     def test_well_formedness_theorems_are_present(self):
         text = lean_source("ConstructorOrthogonality.lean")
         for theorem in ("evalExpr_hgp_wf", "hgp_naturalOrthogonal",
@@ -133,8 +145,15 @@ class ConstructorLeanTests(unittest.TestCase):
                         "evalExpr_empty_wf", "evalExpr_free_wf",
                         "evalExpr_pullback_wf", "evalExpr_pushout_wf",
                         "evalExpr_pairPartition_wf", "evalExpr_ppScale_wf",
+                        "evalExpr_quotient_wf",
+                        "evalExpr_bruhat_wf", "evalExpr_monomial_wf",
+                        "evalExpr_bootstrap_wf",
                         "evalExpr_pairPartition_paired",
                         "sixMaps_no_derivation",
+                        "evalExpr_sheaf_wf", "evalExpr_sheaf_n",
+                        "evalExpr_sheaf_k",
+                        "evalExpr_cliffordImage_wf", "evalExpr_cliffordImage_n",
+                        "evalExpr_cliffordImage_k",
 
                         "product_naturalOrthogonal"):
             self.assertIn("theorem %s" % theorem, assembly)

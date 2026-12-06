@@ -3,7 +3,7 @@
   "experiment": "reduced-product interval closure",
   "interpretation": "The simple closure changes no target verdict on the pinned traces. It is not vacuous (the synthetic ledger changes), so the null result is a statement about the current rule set, not about the relation. The disjunctive half of d = min(d_X, d_Z) is not representable by three intervals; testing it needs a relational domain.",
   "pinned_commit": "9d30c66a43bf7c275196267d369ddab171bfd72f",
-  "source": "machine/experiments/issue21_challenge_replay.json",
+  "source": "machine/experiments/pinned_challenge_replay.json",
   "status": "non-normative consumer experiment; not soundness evidence",
   "synthetic": {
     "after": "certify",
@@ -40,7 +40,6 @@
     "target": 5
   },
   "targets_tested": [
-    0,
     1,
     2,
     3,

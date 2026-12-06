@@ -1,5 +1,5 @@
-"""The E-EXTEND distance-loss conditional cell (issue #677;
-spec/JUDGMENT_LAYER.md section 2b, spec/OPERATIONAL_SEMANTICS.md section 4.30, *Distance-loss cell*).
+"""The E-EXTEND distance-loss conditional cell
+(spec/JUDGMENT_LAYER.md section 2b, spec/OPERATIONAL_SEMANTICS.md section 4.30, *Distance-loss cell*).
 
 With a nonempty added qubit set Delta, E-EXTEND resets every lower distance
 endpoint to zero. A supplied, sourced loss ell_tau licenses

@@ -233,6 +233,11 @@ def swapCommand : Command → Command
       Command.extend delta (adds.map (fun p => (oppositeSector p.1, p.2)))
   | Command.cnotSwap U => Command.cnotSwap U
   | Command.split QA R => Command.split QA R
+  -- `P-RELABEL` has no sector parameter. `E-DECOUPLE` is kept as it is:
+  -- mirroring its circuit is not a substitution of sector parameters, so no
+  -- conjugation law is claimed for it here.
+  | Command.relabel sig => Command.relabel sig
+  | Command.decouple L q A gates TX TZ => Command.decouple L q A gates TX TZ
 
 /-- `swapCommand` is an involution on `Command`. -/
 theorem swapCommand_involutive : ∀ (m : Command), swapCommand (swapCommand m) = m
@@ -256,6 +261,8 @@ theorem swapCommand_involutive : ∀ (m : Command), swapCommand (swapCommand m) 
       rw [hfun, List.map_id]
   | Command.cnotSwap _ => rfl
   | Command.split _ _ => rfl
+  | Command.relabel _ => rfl
+  | Command.decouple _ _ _ _ _ _ => rfl
 
 /-- Conjugation for `C-DELETE-CHECK`: `H(delete(C, r)) = delete(H(C), r)`. -/
 theorem swapState_deleteState (s : CodeState) (r : Nat) :

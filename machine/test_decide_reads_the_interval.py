@@ -1,6 +1,6 @@
 """The decision rule reads the interval only (spec/JUDGMENT_LAYER.md 2b).
 
-Issue #632: ``decide`` returned ``re-measure`` in place of ``prune`` unless
+Before a fix, ``decide`` returned ``re-measure`` in place of ``prune`` unless
 some carried witness was labeled ``deep``, and every unlabeled witness was
 given that label by default, so the default decided the verdict.
 """

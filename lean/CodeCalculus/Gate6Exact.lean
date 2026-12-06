@@ -43,17 +43,15 @@ For the exact distance both are theorems: the seam relation
 (`exactDist_glueState_ge`: the glued display contains the direct sum's rows
 over the same namespace) and the direct-sum law on well-formed factors with
 disjoint namespaces (`exactDist_directSumState`, `ExactDirectSum.lean`).
-`glue_expr_sound_exact` therefore keeps two hypotheses, each a
-premise by decision and not a missing proof:
-
-* the seam certificate's equality `hcert`, the cell hypothesis of
-  `spec/JUDGMENT_LAYER.md` §2e. It is an input of the certified cell, used
-  only when `certified = true`, and the derivation attempt recorded at
-  `spec/OPERATIONAL_SEMANTICS.md` §4 left it a hypothesis;
-* the well-formedness of the two factors. The glued state's own
-  well-formedness is a premise of the rule `EvalExpr.glue`
-  (`evalExpr_glue_implies_wf`), as the §4.31 card states it, and is not
-  derived from the factors.
+`glue_expr_sound_exact` therefore keeps one hypothesis, a premise by
+decision and not a missing proof: the well-formedness of the two factors.
+The glued state's own well-formedness is a premise of the rule
+`EvalExpr.glue` (`evalExpr_glue_implies_wf`), as the §4.31 card states it,
+and is not derived from the factors. `glueLedger` sets every upper endpoint
+to `+∞` (the seam certificate is an admission premise and sets no endpoint,
+`spec/JUDGMENT_LAYER.md` §2e), so no statement here takes a hypothesis
+about the glued distance; upper endpoints come from witnesses validated in
+the child (`GlueExtraction.lean`).
 
 The direct-sum law is false for the exact distance without disjoint
 namespaces and rows supported on their own namespace, so the
@@ -68,9 +66,8 @@ only. Its exact-distance instance is `glue_transformer_sound_exact`, read
 off the closed term `⟨glueCommand seams, directSum (base A) (base B)⟩` as
 `glue_term_sound_exact`: the direct-sum law is `exactDist_directSumState`
 on the two well-formed factors with disjoint namespaces, and the addition
-law is `exactDist_add`. As for the constructor, the seam certificate's
-equality `hcert` stays the cell hypothesis, and the uncertified cell has no
-hypothesis about a distance (`glue_term_sound_exact_uncertified`).
+law is `exactDist_add`. As for the constructor, no hypothesis about a
+distance remains.
 -/
 
 /-! ## Row-space monotonicity of `exactDist` on a fixed namespace -/
@@ -219,21 +216,12 @@ theorem glue_state_transformer_sound (δ : CodeState → ExactDist)
     (hseam : leOpt (δ (directSumState sA sB)).full (δ (glueState sA sB seams)).full ∧
       leOpt (δ (directSumState sA sB)).x (δ (glueState sA sB seams)).x ∧
       leOpt (δ (directSumState sA sB)).z (δ (glueState sA sB seams)).z)
-    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B)
-    (certified : Bool)
-    (hcert : certified = true →
-      (δ (glueState sA sB seams)).z = minOpt (δ sA).z (δ sB).z) :
-    LedgerSound (δ (glueState sA sB seams)) (glueLedger A B certified) := by
+    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B) :
+    LedgerSound (δ (glueState sA sB seams)) (glueLedger A B) := by
   obtain ⟨hsf, hsx, hsz⟩ := directSum_sound_at δ A B sA sB hdirect hA hB
   obtain ⟨hf, hx, hz⟩ := hseam
-  refine ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
-    ⟨leOpt_trans hsz.1 hz, ?_⟩⟩
-  cases certified with
-  | false => exact leOpt_none _
-  | true =>
-      show leOpt (δ (glueState sA sB seams)).z (minOpt A.z.upper B.z.upper)
-      rw [hcert rfl]
-      exact minOpt_monotone hA.2.2.2 hB.2.2.2
+  exact ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
+    ⟨leOpt_trans hsz.1 hz, leOpt_none _⟩⟩
 
 /-- The same, read off an `EvalExpr.glue` evaluation of two base factors.
     The direct-sum law is asked of well-formed states on disjoint
@@ -251,16 +239,14 @@ theorem glue_expr_sound (δ : CodeState → ExactDist)
     {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
-    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B)
-    (certified : Bool)
-    (hcert : certified = true → (δ s').z = minOpt (δ sA).z (δ sB).z) :
-    LedgerSound (δ s') (glueLedger A B certified) := by
+    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B) :
+    LedgerSound (δ s') (glueLedger A B) := by
   cases h with
   | glue hQ hU hwf _hcap h1 h2 =>
       cases h1
       cases h2
       exact glue_state_transformer_sound δ (hdirect sA sB hwfA hwfB hQ) (hseam sA sB seams)
-        A B hA hB certified hcert
+        A B hA hB
 
 /-- For the exact distance the seam relation is a theorem: the glued display
     is the direct sum's display with the seam rows appended, over the same
@@ -273,31 +259,17 @@ theorem exactDist_glueState_ge (a b : CodeState) (seams : List (Sector × List N
 
 /-- `E-GLUE` for the exact distance, from an `EvalExpr.glue` evaluation of
     two well-formed factors: the seam relation and the direct-sum law are
-    discharged. The seam certificate's equality remains, as the cell
-    hypothesis of `JUDGMENT_LAYER.md` §2e, used only when `certified` holds. -/
+    discharged, and no hypothesis about a distance remains. -/
 theorem glue_expr_sound_exact
     {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
     (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) (certified : Bool)
-    (hcert : certified = true → (exactDist s').z = minOpt (exactDist sA).z (exactDist sB).z) :
-    LedgerSound (exactDist s') (glueLedger A B certified) :=
+    (hB : LedgerSound (exactDist sB) B) :
+    LedgerSound (exactDist s') (glueLedger A B) :=
   glue_expr_sound exactDist
     (fun _ _ ha hb hQ => exactDist_directSumState (DirectSumCtx.ofWellFormed hQ ha hb))
-    exactDist_glueState_ge hwfA hwfB h A B hA hB certified hcert
-
-/-- The uncertified cell needs no hypothesis about a distance: from an
-    `EvalExpr.glue` evaluation of two well-formed factors, the glued
-    ledger's lower endpoints are sound for the exact distance. -/
-theorem glue_expr_sound_exact_uncertified
-    {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
-    (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
-    (h : EvalExpr (StateExpr.glue (StateExpr.base sA) (StateExpr.base sB) seams) s')
-    (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) :
-    LedgerSound (exactDist s') (glueLedger A B false) :=
-  glue_expr_sound_exact hwfA hwfB h A B hA hB false (fun hc => absurd hc Bool.false_ne_true)
+    exactDist_glueState_ge hwfA hwfB h A B hA hB
 
 /-! ## `E-GLUE` as a closed term, for the exact distance -/
 
@@ -315,41 +287,31 @@ theorem glue_transformer_sound_at (δ : CodeState → ExactDist)
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (hQ : DisjointList sA.Q sB.Q) (hU : DisjointList sA.used sB.used)
     (h : Eval (glueCommand seams) (directSumState sA sB) s')
-    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B)
-    (certified : Bool)
-    (hcert : certified = true → (δ s').z = minOpt (δ sA).z (δ sB).z) :
-    LedgerSound (δ s') (glueLedger A B certified) := by
+    (A B : DistanceLedger) (hA : LedgerSound (δ sA) A) (hB : LedgerSound (δ sB) B) :
+    LedgerSound (δ s') (glueLedger A B) := by
   have hwf0 : EncodingWellFormed (directSumState sA sB) :=
     directSum_wellFormed sA sB hwfA hwfB hQ hU
   obtain ⟨hsf, hsx, hsz⟩ := directSum_sound_at δ A B sA sB hdirect hA hB
   obtain ⟨hf, hx, hz⟩ := glue_lower_le δ hadd seams hwf0 h
-  refine ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
-    ⟨leOpt_trans hsz.1 hz, ?_⟩⟩
-  cases certified with
-  | false => exact leOpt_none _
-  | true =>
-      show leOpt (δ s').z (minOpt A.z.upper B.z.upper)
-      rw [hcert rfl]
-      exact minOpt_monotone hA.2.2.2 hB.2.2.2
+  exact ⟨⟨leOpt_trans hsf.1 hf, leOpt_none _⟩, ⟨leOpt_trans hsx.1 hx, leOpt_none _⟩,
+    ⟨leOpt_trans hsz.1 hz, leOpt_none _⟩⟩
 
 /-- The exact-distance instance of `glue_transformer_sound`: the direct-sum
     law holds at two well-formed factors on disjoint namespaces, and no
-    exact distance falls along an addition. The seam certificate's equality
-    remains, as the cell hypothesis of `JUDGMENT_LAYER.md` §2e, used only
-    when `certified` holds. -/
+    exact distance falls along an addition. No hypothesis about a distance
+    remains. -/
 theorem glue_transformer_sound_exact
     {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
     (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
     (hQ : DisjointList sA.Q sB.Q) (hU : DisjointList sA.used sB.used)
     (h : Eval (glueCommand seams) (directSumState sA sB) s')
     (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) (certified : Bool)
-    (hcert : certified = true → (exactDist s').z = minOpt (exactDist sA).z (exactDist sB).z) :
-    LedgerSound (exactDist s') (glueLedger A B certified) :=
+    (hB : LedgerSound (exactDist sB) B) :
+    LedgerSound (exactDist s') (glueLedger A B) :=
   glue_transformer_sound_at exactDist
     (exactDist_directSumState (DirectSumCtx.ofWellFormed hQ hwfA hwfB))
     (fun _ _ _ _ _ hadd => exactDist_add hadd)
-    hwfA hwfB hQ hU h A B hA hB certified hcert
+    hwfA hwfB hQ hU h A B hA hB
 
 /-- The same, read off the closed term
     `⟨glueCommand seams, directSum (base A) (base B)⟩`, whose `EvalExpr`
@@ -360,27 +322,14 @@ theorem glue_term_sound_exact
     (h : EvalTerm { command := glueCommand seams
                   , expr := StateExpr.directSum (StateExpr.base sA) (StateExpr.base sB) } s')
     (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) (certified : Bool)
-    (hcert : certified = true → (exactDist s').z = minOpt (exactDist sA).z (exactDist sB).z) :
-    LedgerSound (exactDist s') (glueLedger A B certified) := by
+    (hB : LedgerSound (exactDist sB) B) :
+    LedgerSound (exactDist s') (glueLedger A B) := by
   cases h with
   | eval hexpr heval =>
       cases hexpr with
       | directSum hQ hU h1 h2 =>
           cases h1
           cases h2
-          exact glue_transformer_sound_exact hwfA hwfB hQ hU heval A B hA hB certified hcert
-
-/-- The uncertified cell on the closed term needs no hypothesis about a
-    distance. -/
-theorem glue_term_sound_exact_uncertified
-    {sA sB s' : CodeState} {seams : List (Sector × List Nat)}
-    (hwfA : EncodingWellFormed sA) (hwfB : EncodingWellFormed sB)
-    (h : EvalTerm { command := glueCommand seams
-                  , expr := StateExpr.directSum (StateExpr.base sA) (StateExpr.base sB) } s')
-    (A B : DistanceLedger) (hA : LedgerSound (exactDist sA) A)
-    (hB : LedgerSound (exactDist sB) B) :
-    LedgerSound (exactDist s') (glueLedger A B false) :=
-  glue_term_sound_exact hwfA hwfB h A B hA hB false (fun hc => absurd hc Bool.false_ne_true)
+          exact glue_transformer_sound_exact hwfA hwfB hQ hU heval A B hA hB
 
 end CodeCalculus

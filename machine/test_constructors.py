@@ -17,6 +17,12 @@ premise of the last three as a refusal.
 form for k, against the sector distances read from the two classical codes,
 against `L-TANNER` with one vertex per class, and as a refusal when the two
 codes are not nested.
+
+`L-SHEAF` (section 4.54) is checked against sheaf cohomology: the constant
+sheaf on the torus is the toric code with k equal to the Betti numbers, and a
+twisted rank-2 local system lowers dim H^1 as its invariants and coinvariants
+predict. The cyclic-polynomial presentation of `L-GROUP-ALGEBRA` is checked
+against the direct two-block code and against k = 2 deg gcd(f, g, x^P - 1).
 """
 
 import os
@@ -30,7 +36,9 @@ for path in (EXP, HERE):
     if path not in sys.path:
         sys.path.insert(0, path)
 
+from machine.constructors import gala_abelian_code  # noqa: E402
 from machine.oracle import exact_distances  # noqa: E402
+from machine.state import orthogonal  # noqa: E402
 from machine.priced_calculus import (  # noqa: E402
     ADMITTED_CONSTRUCTORS,
     UNADMITTED_CONSTRUCTORS,
@@ -422,7 +430,7 @@ class TannerTests(unittest.TestCase):
         self.assertEqual((distances["X"], distances["Z"]), (3, 3))
 
     def test_the_counting_bound_and_its_equality_case(self):
-        # Issue #527. k is at least n minus the number of natural rows
+        # k is at least n minus the number of natural rows
         # (`tannerState_k_ge` in Lean), with equality when the natural rows of
         # each sector are independent (`tannerState_k_of_indep`). The toric
         # code has 18 natural rows on 18 qubits and k = 2, so the bound is
@@ -642,8 +650,12 @@ class AdmissionBoundaryTests(unittest.TestCase):
                           "L-BALANCED", "L-TANNER", "L-TILE", "A-PRODUCT",
                           "A-DOUBLE", "L-NESTED-CSS", "L-MAPPING-CONE",
                           "L-EMPTY", "L-FREE", "A-PULLBACK", "A-PUSHOUT",
-                          "L-PAIR-PARTITION", "PP-SCALE"})
+                          "L-PAIR-PARTITION", "PP-SCALE", "L-BRUHAT",
+                          "L-MONOMIAL", "L-BOOTSTRAP", "L-SHEAF",
+                          "L-CLIFFORD-IMAGE", "A-QUOTIENT"})
 
+        # A-QUOTIENT is admitted (2026-11-27) but needs its typed
+        # inputs: a missing parent state is malformed.
         with self.assertRaises(Malformed):
             construct({"constructor": "A-QUOTIENT"})
         result = construct({"constructor": "L-NESTED-CSS",
@@ -886,7 +898,7 @@ def _dihedral_table(m):
 
 class NonabelianGroupConstructorTests(unittest.TestCase):
     """Nonabelian finite groups for `L-GROUP-ALGEBRA`, `L-LIFTED`, and
-    `L-BALANCED` (spec/OPERATIONAL_SEMANTICS.md section 4.44; issue #565)."""
+    `L-BALANCED` (spec/OPERATIONAL_SEMANTICS.md section 4.44)."""
 
     def test_s3_two_block_and_lifted_product_table_presentation(self):
         g = {"table": S3_TABLE}
@@ -1033,7 +1045,7 @@ class NonabelianGroupConstructorTests(unittest.TestCase):
 class ConditionalConstructorCellsAndWitnessLiftingTests(unittest.TestCase):
     """Conditional distance cells and deterministic factor-to-child witness
     lifting for `L-HGP`, `L-NESTED-CSS`, `A-CONCAT`, `A-PRODUCT`, and
-    `A-DOUBLE` (JUDGMENT_LAYER.md section 2g.1, section 4.45; issue #567)."""
+    `A-DOUBLE` (JUDGMENT_LAYER.md section 2g.1, section 4.45)."""
 
     def test_hgp_conditional_cell_and_lifted_witnesses(self):
         H = repetition(3)
@@ -1289,7 +1301,7 @@ class ConditionalConstructorCellsAndWitnessLiftingTests(unittest.TestCase):
         self.assertLessEqual(exact_tw["Z"], tw_ledger.sector["Z"].upper)
 
 class PairPartitionAndPpScaleTests(unittest.TestCase):
-    """`L-PAIR-PARTITION` and `PP-SCALE` (sections 4.46-4.47; issues #568, #618)."""
+    """`L-PAIR-PARTITION` and `PP-SCALE` (sections 4.46-4.47)."""
 
 
     def test_cpm_pair_partition_orthogonality_and_parameters(self):
@@ -1303,7 +1315,7 @@ class PairPartitionAndPpScaleTests(unittest.TestCase):
         res["state"].validate()
 
     def test_commuting_rows_without_a_pair_partition_are_refused(self):
-        # Issue #630.  The six affine maps of Z_3, once each, against six
+        # The six affine maps of Z_3, once each, against six
         # identity blocks: the relative maps sum to twice the all-ones block,
         # so the natural rows commute, and no two relative maps are equal, so
         # there is no pair partition.  The card refuses this input, and so do
@@ -1430,7 +1442,7 @@ class PairPartitionAndPpScaleTests(unittest.TestCase):
 
 
 class CosetLiftTests(unittest.TestCase):
-    """The coset lift lift_{G,H}(A, B) (issue #675; section 4.49)."""
+    """The coset lift lift_{G,H}(A, B) (section 4.49)."""
 
     # In S3_TABLE, s = 3 has order 2 and r = 1 has order 3; H = <s> = {0, 3}
     # is not normal, and N_{S3}(H) = H.
@@ -1489,3 +1501,256 @@ class CosetLiftTests(unittest.TestCase):
         direct, _ = lifted_product({"table": S3_TABLE}, self.A, self.B, [3])
         self.assertEqual(row_sets(result["state"]), row_sets(direct))
         self.assertEqual(result["n"], 24)
+
+
+def torus_sheaf(length, stalk=1, twist=None):
+    """A cellular sheaf on the length x length square cellulation of the torus.
+
+    Vertices (x, y); edges h(x, y) from (x, y) to (x + 1, y) and v(x, y)
+    from (x, y) to (x, y + 1); faces (x, y). Every stalk is F_2^stalk and
+    every restriction map is the identity, except that the maps across the
+    seam x = length - 1 -> 0 are ``twist``: a local system with monodromy
+    ``twist`` around the x-cycle (functorial, so the coboundaries compose to
+    zero). Returns (cells, incidences).
+    """
+    eye = [[int(a == b) for b in range(stalk)] for a in range(stalk)]
+    seam = twist if twist is not None else eye
+    cells, index = [], {}
+    for kind, dim in (("p", 0), ("h", 1), ("v", 1), ("f", 2)):
+        for x in range(length):
+            for y in range(length):
+                index[(kind, x, y)] = len(cells)
+                cells.append({"dim": dim, "stalk": stalk,
+                              "name": "%s%d,%d" % (kind, x, y)})
+    incidences = []
+    for x in range(length):
+        for y in range(length):
+            wrap = seam if x == length - 1 else eye
+            nx, ny = (x + 1) % length, (y + 1) % length
+            incidences += [
+                (index[("p", x, y)], index[("h", x, y)], eye),
+                (index[("p", nx, y)], index[("h", x, y)], wrap),
+                (index[("p", x, y)], index[("v", x, y)], eye),
+                (index[("p", x, ny)], index[("v", x, y)], eye),
+                (index[("h", x, y)], index[("f", x, y)], eye),
+                (index[("h", x, ny)], index[("f", x, y)], eye),
+                (index[("v", x, y)], index[("f", x, y)], eye),
+                (index[("v", nx, y)], index[("f", x, y)], wrap),
+            ]
+    return cells, incidences
+
+
+def sheaf(cells, incidences, degree):
+    return construct({"constructor": "L-SHEAF", "cells": cells,
+                      "incidences": incidences, "degree": degree})
+
+
+class SheafConstructorTests(unittest.TestCase):
+    """`L-SHEAF` (spec/OPERATIONAL_SEMANTICS.md section 4.54)."""
+
+    def test_constant_sheaf_on_the_torus_is_the_toric_code(self):
+        for length in (2, 3):
+            cells, incidences = torus_sheaf(length)
+            result = sheaf(cells, incidences, 1)
+            result["state"].validate()
+            reference, _ = hypergraph_product(repetition(length), repetition(length))
+            self.assertEqual(result["n"], 2 * length * length)
+            self.assertEqual(result["k"], 2)
+            self.assertEqual(result["k"], logical_count(reference))
+            exact = exact_distances(result["state"])
+            self.assertEqual((exact["X"], exact["Z"]), (length, length))
+            # Toric convention: X-rows are vertex stars, Z-rows plaquettes.
+            self.assertTrue(all(len(row.support) == 4 for row in result["state"].rows))
+
+    def test_k_is_the_sheaf_cohomology_in_every_degree(self):
+        # Betti numbers of the torus with constant coefficients: 1, 2, 1.
+        cells, incidences = torus_sheaf(3)
+        self.assertEqual([sheaf(cells, incidences, d)["k"] for d in (0, 1, 2)],
+                         [1, 2, 1])
+        # In degree 0 there is no X-row; in the top degree no Z-row.
+        self.assertEqual(sheaf(cells, incidences, 0)["state"].sector_rows("X"), ())
+        self.assertEqual(sheaf(cells, incidences, 2)["state"].sector_rows("Z"), ())
+
+    def test_twisted_local_system_changes_the_cohomology(self):
+        # Rank-2 local system with unipotent monodromy T = [[1, 1], [0, 1]]
+        # around one cycle: H^0 = V^T and H^2 = V / (T - 1) V are each
+        # one-dimensional, and the Euler characteristic of the torus is 0,
+        # so dim H^1 = 2, against 4 for the constant rank-2 sheaf.
+        twist = [[1, 1], [0, 1]]
+        for length in (2, 3):
+            constant = torus_sheaf(length, stalk=2)
+            twisted = torus_sheaf(length, stalk=2, twist=twist)
+            self.assertEqual([sheaf(*constant, d)["k"] for d in (0, 1, 2)], [2, 4, 2])
+            self.assertEqual([sheaf(*twisted, d)["k"] for d in (0, 1, 2)], [1, 2, 1])
+            result = sheaf(*twisted, 1)
+            self.assertEqual(result["n"], 2 * 2 * length * length)
+            result["state"].validate()
+
+    def test_noncomposing_coboundaries_have_no_derivation(self):
+        cells, incidences = torus_sheaf(3)
+        face, cell, _ = incidences[-1]
+        broken = incidences[:-1] + [(face, cell, [[0]])]
+        with self.assertRaises(NoDerivation):
+            sheaf(cells, broken, 1)
+        # The same broken sheaf still evaluates in degree 0, where only
+        # delta^0 is read and there is no X-row to commute with.
+        self.assertEqual(sheaf(cells, broken, 0)["n"], 9)
+
+    def test_names_identity_default_and_doubled_incidences(self):
+        # An interval: two vertices a, b and one edge e; degree 0 reads delta^0.
+        cells = [{"dim": 0, "name": "a"}, {"dim": 0, "name": "b"},
+                 {"dim": 1, "name": "e"}]
+        by_name = sheaf(cells, [("a", "e"), {"face": "b", "cell": "e"}], 0)
+        by_index = sheaf([0, 0, 1], [(0, 2, [[1]]), (1, 2, [[1]])], 0)
+        self.assertEqual(row_sets(by_name["state"]), row_sets(by_index["state"]))
+        self.assertEqual(row_sets(by_name["state"]), {("Z", (0, 1))})
+        # A face relation listed twice cancels over F_2.
+        doubled = sheaf([0, 0, 1], [(0, 2), (0, 2), (1, 2)], 0)
+        self.assertEqual(row_sets(doubled["state"]), {("Z", (1,))})
+
+    def test_malformed_inputs(self):
+        with self.assertRaises(Malformed):  # dimension gap
+            sheaf([0, 2], [(0, 1)], 0)
+        with self.assertRaises(Malformed):  # identity needs equal stalks
+            sheaf([(0, 1), (1, 2)], [(0, 1)], 0)
+        with self.assertRaises(Malformed):  # map shape is stalk(cell) x stalk(face)
+            sheaf([(0, 1), (1, 2)], [(0, 1, [[1, 1]])], 0)
+        with self.assertRaises(Malformed):  # unknown cell name
+            sheaf([{"dim": 0, "name": "a"}, 1], [("z", 1)], 0)
+        with self.assertRaises(Malformed):  # index out of range
+            sheaf([0, 1], [(0, 5)], 0)
+        with self.assertRaises(Malformed):  # negative degree
+            sheaf([0, 1], [(0, 1)], -1)
+        with self.assertRaises(Malformed):  # non-binary entry
+            sheaf([0, 1], [(0, 1, [[2]])], 0)
+        for entry in (True, False, 1.0, 0.0, "1"):  # only the integers 0 and 1
+            with self.subTest(entry=entry), self.assertRaises(Malformed):
+                sheaf([0, 1], [(0, 1, [[entry]])], 0)
+
+    def test_every_css_code_is_a_sheaf_code(self):
+        # TAXONOMY.md derivation (U): cells per X-row, qubit, and Z-row, stalk 1.
+        hx, hz = HAMMING, HAMMING
+        n = len(hx[0])
+        cells = [0] * len(hx) + [1] * n + [2] * len(hz)
+        incidences = [(x, len(hx) + q) for x, row in enumerate(hx)
+                      for q in range(n) if row[q]]
+        incidences += [(len(hx) + q, len(hx) + n + z) for z, row in enumerate(hz)
+                       for q in range(n) if row[q]]
+        result = sheaf(cells, incidences, 1)
+        reference = construct({"constructor": "L-NESTED-CSS", "HX": hx, "HZ": hz})
+        self.assertEqual(row_sets(result["state"]), row_sets(reference["state"]))
+        self.assertEqual(sheaf([], [], 1)["n"], 0)
+
+
+def gf2_poly(exponents):
+    mask = 0
+    for e in exponents:
+        mask ^= 1 << e
+    return mask
+
+
+def gf2_poly_mod(a, b):
+    while a and a.bit_length() >= b.bit_length():
+        a ^= b << (a.bit_length() - b.bit_length())
+    return a
+
+
+def gf2_poly_gcd(a, b):
+    while b:
+        a, b = b, gf2_poly_mod(a, b)
+    return a
+
+
+class PolynomialRecipeTests(unittest.TestCase):
+    """The cyclic-polynomial presentation of `L-GROUP-ALGEBRA`."""
+
+    F0 = [0, 54, 92, 127]
+    G0 = [10, 32, 88, 92]
+
+    def test_recipe_is_the_two_block_code_over_the_cyclic_group(self):
+        result = construct({"constructor": "L-GROUP-ALGEBRA", "P": 173,
+                            "f": self.F0, "g": self.G0})
+        direct = construct({"constructor": "L-GROUP-ALGEBRA", "group": [173],
+                            "a": self.F0, "b": self.G0})
+        self.assertEqual(row_sets(result["state"]), row_sets(direct["state"]))
+        self.assertEqual((result["n"], result["k"]), (346, 2))
+        self.assertEqual(result["recipe"]["weight"], 8)
+        self.assertTrue(all(len(row.support) == 8 for row in result["state"].rows))
+        # Commutation: every displayed X-row has even overlap with every Z-row.
+        state = result["state"]
+        self.assertTrue(all(bin(x.mask & z.mask).count("1") % 2 == 0
+                            for x in state.sector_rows("X")
+                            for z in state.sector_rows("Z")))
+        state.validate()
+
+    def test_rate_matches_the_polynomial_gcd(self):
+        # Over Z_P the two-block code has k = 2 deg gcd(f, g, x^P - 1).
+        rng = random.Random(701)
+        for P in (7, 9, 15, 21, 31):
+            modulus = (1 << P) | 1
+            for _ in range(6):
+                f = rng.sample(range(P), 3)
+                g = rng.sample(range(P), 3)
+                state, _ = two_block_code((P,), f, g)
+                gcd = gf2_poly_gcd(gf2_poly_gcd(modulus, gf2_poly(f)), gf2_poly(g))
+                with self.subTest(P=P, f=f, g=g):
+                    result = construct({"constructor": "L-GROUP-ALGEBRA",
+                                        "P": P, "f": f, "g": g})
+                    self.assertEqual(result["k"], 2 * (gcd.bit_length() - 1))
+                    self.assertEqual(result["k"], logical_count(state))
+
+    def test_family_index_reduction_and_cancellation(self):
+        family_f = [[0, 1, 3], self.F0]
+        family_g = [[0, 2, 3], self.G0]
+        picked = construct({"constructor": "L-GROUP-ALGEBRA", "P": 173,
+                            "f": family_f, "g": family_g, "index": 1})
+        self.assertEqual(picked["recipe"]["f"], self.F0)
+        self.assertEqual(picked["k"], 2)
+        # Exponents reduce mod P and repeated terms cancel in pairs.
+        reduced = construct({"constructor": "L-GROUP-ALGEBRA", "P": 7,
+                             "f": [0, 8, 3, 3, 10], "g": [0, 2, 3]})
+        self.assertEqual(reduced["recipe"]["f"], [0, 1, 3])
+        self.assertEqual(reduced["recipe"]["weight"], 6)
+
+    def test_recipe_refusals(self):
+        base = {"constructor": "L-GROUP-ALGEBRA", "P": 7,
+                "f": [0, 1, 3], "g": [0, 2, 3]}
+        for bad in ({"P": 0}, {"P": True}, {"index": 1}, {"f": []},
+                    {"f": [0, [1]]}, {"g": [0.5]}, {"group": [7]},
+                    {"c": [1, 2]}):
+            with self.subTest(bad=bad), self.assertRaises(Malformed):
+                construct(dict(base, **bad))
+
+
+class GalaAbelianTests(unittest.TestCase):
+    """Abelian-H truncated two-block helper."""
+
+    def test_full_gala_matches_two_block_code(self):
+        F = [[0], [1], []]
+        G = [[0], [], [2]]
+        gala_state, gala_dropped = gala_abelian_code(6, 3, 5, F, G)
+        tb_state, tb_dropped = two_block_code((3, 5), [(0, 0), (1, 1)], [(0, 0), (2, 2)])
+        self.assertEqual(gala_state, tb_state)
+        self.assertEqual(gala_dropped, tb_dropped)
+
+    def test_truncated_gala_preserves_css_and_increases_k(self):
+        F = [[0, 1], [1], [0]]
+        G = [[0], [1, 2], [0]]
+        full_state, _ = gala_abelian_code(6, 3, 4, F, G)
+        trunc_state, _ = gala_abelian_code(6, 2, 4, F, G)
+        trunc_state.validate()
+        self.assertTrue(orthogonal(
+            [r.mask for r in trunc_state.sector_rows("X")],
+            [r.mask for r in trunc_state.sector_rows("Z")],
+        ))
+        self.assertEqual(trunc_state.n(), full_state.n())
+        self.assertEqual(trunc_state.n(), 24)
+        self.assertEqual(full_state.k(), 2)
+        self.assertEqual(trunc_state.k(), 8)
+        self.assertGreater(trunc_state.k(), full_state.k())
+
+    def test_gala_refusals(self):
+        with self.assertRaises(Malformed):
+            gala_abelian_code(5, 2, 4, [[0], [0]], [[0], [0]])
+        with self.assertRaises(Malformed):
+            gala_abelian_code(6, 4, 4, [[0], [0], [0]], [[0], [0], [0]])

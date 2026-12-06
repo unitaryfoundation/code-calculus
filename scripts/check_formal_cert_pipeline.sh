@@ -1,5 +1,5 @@
 #!/bin/sh
-# End-to-end check of the formal-certificate pipeline (issues #645, #647) on
+# End-to-end check of the formal-certificate pipeline on
 # the board entry codes/10-2-3-b.json of a qldpc-challenge checkout.
 #
 # Usage: sh scripts/check_formal_cert_pipeline.sh QLDPC_CHALLENGE_DIR

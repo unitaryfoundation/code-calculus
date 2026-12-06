@@ -68,6 +68,34 @@ def orthogonal(left_rows, right_rows):
         for left in left_rows for right in right_rows
     )
 
+def challenge_code_type(document):
+    """The entry type of a qldpc-challenge document: ``"CSS"`` or
+    ``"stabilizer"`` (`README.md`, *Challenge entries: CSS only*).
+
+    An absent ``code_type`` means CSS. A CSS entry carries ``checks.X`` and
+    ``checks.Z`` and no ``checks.S``; a stabilizer entry carries ``checks.S``
+    and neither of the others. Raises `Malformed` on any other type, when
+    the checks do not have the shape of the type, or when ``checks.S`` is not
+    a list. Only the type, the keys of ``checks``, and whether ``checks.S``
+    is a list are read, not the rows.
+    """
+    if not isinstance(document, dict):
+        raise Malformed("a challenge entry must be an object")
+    code_type = document.get("code_type", "CSS")
+    if code_type not in ("CSS", "stabilizer"):
+        raise Malformed('code_type must be "CSS" or "stabilizer", not %r'
+                        % (code_type,))
+    checks = document.get("checks")
+    if not isinstance(checks, dict):
+        raise Malformed("a challenge entry carries a checks object")
+    expected = {"X", "Z"} if code_type == "CSS" else {"S"}
+    if {"X", "Z", "S"} & set(checks) != expected:
+        raise Malformed("a %s entry carries checks.%s and no other check list"
+                        % (code_type, " and checks.".join(sorted(expected))))
+    if code_type == "stabilizer" and not isinstance(checks["S"], list):
+        raise Malformed("checks.S must be a list of generators")
+    return code_type
+
 @dataclass(frozen=True)
 class Row:
     id: str
@@ -86,7 +114,18 @@ class CodeState:
 
     @classmethod
     def from_challenge(cls, document):
+        """Import a CSS qLDPC challenge entry as a ``CodeState``.
+
+        The document must provide ``n``, ``checks.X``, ``checks.Z``, and ``k``.
+        Rows retain their presented order after dependent rows are removed.
+        Stabilizer entries are outside the CSS state model and are rejected;
+        the declared ``k`` must match the imported row ranks.
+        """
         try:
+            if challenge_code_type(document) != "CSS":
+                raise ValueError(
+                    "a stabilizer entry (checks.S) is outside the CSS state "
+                    "model (README.md, Challenge entries)")
             n = document["n"]
             if (not isinstance(n, int) or isinstance(n, bool) or n < 1):
                 raise ValueError("n must be a positive integer")
@@ -108,7 +147,7 @@ class CodeState:
                     rows.append(Row(identifier, sector, support))
                     used.add(identifier)
             state = cls(Q, tuple(rows), frozenset(used))
-        except (KeyError, TypeError, ValueError) as exc:
+        except (KeyError, TypeError, ValueError, Malformed) as exc:
             raise Malformed("not a CSS qLDPC challenge document: %s" % exc)
         state.validate()
         declared_k = document.get("k")
@@ -751,8 +790,8 @@ class CodeState:
     def split(self, block_qubits, cut_row_ids):
         """E-SPLIT (separating deletion): delete cut_row_ids so the child is separated at block_qubits.
 
-        Transcribed from spec/OPERATIONAL_SEMANTICS.md §2 and §4.48 (admitted 2026-11-25,
-        issue #546; two-state projection refused).
+        Transcribed from spec/OPERATIONAL_SEMANTICS.md §2 and §4.48 (admitted 2026-11-25;
+        two-state projection refused).
         """
         if not isinstance(block_qubits, (list, tuple)):
             raise Malformed("E-SPLIT block_qubits must be a list or tuple of distinct qubit labels")
@@ -790,6 +829,129 @@ class CodeState:
 
     e_split = split
 
+    def relabel(self, mapping):
+        """P-RELABEL: transport the state along a qubit bijection sigma (§4.25, §4.56).
+
+        ``mapping`` is a dict ``{q: sigma(q)}`` or a list of ``(q, sigma(q))``
+        pairs. A repeated source label or a repeated image does not name a
+        bijection and is malformed; a domain other than ``Q`` has no
+        derivation. Identifiers, sectors and ``used`` are unchanged; each
+        support is transported and re-presented in increasing order, and the
+        namespace becomes ``sigma(Q)`` (admitted 2026-11-27).
+        """
+        pairs = relabel_pairs(mapping)
+        sigma = dict(pairs)
+        if set(sigma) != set(self.Q):
+            raise NoDerivation("P-RELABEL domain must be exactly Q")
+        result = CodeState(
+            tuple(sorted(sigma[q] for q in self.Q)),
+            tuple(Row(row.id, row.sector, tuple(sorted(sigma[q] for q in row.support)))
+                  for row in self.rows),
+            self.used,
+        )
+        _validate_output(result)
+        return result
+
+    p_relabel = relabel
+
+    def decouple(self, periods, sites, ancillas, circuit, target_x, target_z):
+        """E-DECOUPLE: certificate-checked translation-invariant decoupling (§4.57).
+
+        Factors as ``extend(Delta; ancillas) ; cnotSwap(U_gamma)`` under the
+        certificate premise that the image spans the target display in each
+        sector (admitted 2026-11-27). See ``machine/decoupling.py``.
+        """
+        from machine import decoupling
+        operation = {"periods": periods, "sites": sites, "ancillas": ancillas,
+                     "circuit": circuit, "target_x": target_x, "target_z": target_z}
+        parsed = decoupling.parse(operation)
+        child, _info = decoupling.decouple(self, *parsed)
+        return child
+
+    e_decouple = decouple
+
+    def cnot_swap(self, U):
+        """C-COLUMN-CNOT: rewrite the display by an invertible column map U (§4.42).
+
+        ``U`` is an n x n binary matrix over F_2, with n = |Q|.  The
+        qubits are indexed in the order of ``self.Q``.  Malformed unless
+        ``U`` is a square binary matrix of side n; no derivation unless
+        ``U`` is invertible over F_2.  Identifiers, ``Q`` and ``used`` are
+        unchanged; each displayed row keeps its identifier and sector while
+        its support is rewritten by ``U^{-1}`` (X sector) or ``U^T`` (Z
+        sector).
+        """
+        n = len(self.Q)
+        from machine.css_preserving_cnot_swap import (
+            validate_u, transform_matrix_row,
+        )
+        if n == 0:
+            if U not in (None, [], (), [[]]):
+                raise Malformed(
+                    "C-COLUMN-CNOT matrix U must be 0x0 for an empty Q")
+            M = []
+        else:
+            try:
+                M = validate_u(U, n)
+            except ValueError as exc:
+                message = str(exc).lower()
+                if "invertible" in message:
+                    raise NoDerivation(
+                        "C-COLUMN-CNOT matrix U is not invertible over F_2")
+                raise Malformed(
+                    "C-COLUMN-CNOT matrix U must be a square binary matrix "
+                    "of side %d: %s" % (n, exc))
+        q_labels = list(self.Q)
+        index_of = {q: i for i, q in enumerate(q_labels)}
+        new_rows = []
+        for row in self.rows:
+            if n == 0:
+                new_support = ()
+            else:
+                vec = [0] * n
+                for q in row.support:
+                    vec[index_of[q]] = 1
+                if row.sector == "X":
+                    new_vec = transform_matrix_row(vec, M, "X")
+                else:
+                    new_vec = transform_matrix_row(vec, M, "Z")
+                new_support = tuple(
+                    sorted(q_labels[i] for i in range(n) if new_vec[i]))
+            new_rows.append(Row(row.id, row.sector, new_support))
+        result = CodeState(self.Q, tuple(new_rows), self.used)
+        _validate_output(result)
+        return result
+
+    cnotSwap = cnot_swap
+
+def relabel_pairs(mapping):
+    """The ``(q, sigma(q))`` pairs of a ``P-RELABEL`` argument, validated.
+
+    Malformed unless every label is a nonnegative integer, no source label
+    repeats, and no image repeats.
+    """
+    if isinstance(mapping, dict):
+        items = list(mapping.items())
+    elif isinstance(mapping, (list, tuple)):
+        items = []
+        for pair in mapping:
+            if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+                raise Malformed("P-RELABEL pairs must be (q, sigma(q))")
+            items.append(tuple(pair))
+    else:
+        raise Malformed("P-RELABEL takes a mapping or a list of (q, sigma(q)) pairs")
+    for q, image in items:
+        for value in (q, image):
+            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+                raise Malformed("P-RELABEL labels must be nonnegative integers")
+    sources = [q for q, _ in items]
+    images = [image for _, image in items]
+    if len(set(sources)) != len(sources):
+        raise Malformed("P-RELABEL lists a source label twice; not a bijection")
+    if len(set(images)) != len(images):
+        raise Malformed("P-RELABEL lists an image label twice; not a bijection")
+    return items
+
 
 __all__ = [
     'IDENTIFIERS',
@@ -802,6 +964,8 @@ __all__ = [
     'commutes',
     'opposite_sector_name',
     'orthogonal',
+    'challenge_code_type',
     'Row',
     'CodeState',
+    'relabel_pairs',
 ]

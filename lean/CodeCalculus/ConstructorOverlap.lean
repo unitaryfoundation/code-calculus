@@ -1202,8 +1202,8 @@ theorem evalExpr_concat_wf {eO eI : StateExpr} {blocks repsX repsZ : List (List 
 /-! ## Nonabelian finite groups: `L-GROUP-ALGEBRA` and `L-LIFTED` (§4.44)
 
 Generalization of `L-GROUP-ALGEBRA` and `L-LIFTED` from finite abelian groups
-given by cyclic orders to arbitrary finite groups `G` (issue #565,
-`OBL-NONABELIAN-GROUP-INPUTS`, `spec/OPERATIONAL_SEMANTICS.md` §4.44).
+given by cyclic orders to arbitrary finite groups `G`
+(`OBL-NONABELIAN-GROUP-INPUTS`, `spec/OPERATIONAL_SEMANTICS.md` §4.44).
 Left regular matrices `L(x)[h, k] = x(h k⁻¹)` and right regular matrices
 `R(y)[h, k] = y(k⁻¹ h)` commute over `𝔽₂` via the two-sided bijection
 `φ_{h, h'}(k) = h k⁻¹ h'` with inverse `ψ_{h, h'}(k') = h' (k')⁻¹ h`. -/

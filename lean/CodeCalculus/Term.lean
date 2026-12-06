@@ -95,12 +95,53 @@ inductive StateExpr where
       state to target lift size `P ≥ 2`. -/
   | ppScale : StateExpr → Nat → List (List (Nat × Nat)) → List (List (Nat × Nat)) →
       StateExpr
+  /-- `A-QUOTIENT`, CSS-preserving instance (admitted 2026-11-27):
+      `quotient(e; α)`, the quotient of the value of `e` by a free permutation
+      action of a finite group, every group element listed as a permutation of
+      the parent namespace given by its `(q, g(q))` pairs
+      (`spec/OPERATIONAL_SEMANTICS.md` §2 card, §4.58). -/
+  | quotient : StateExpr → List (List (Nat × Nat)) → StateExpr
+  /-- `A-QUOTIENT`, self-zipping coequalizer instance (admitted 2026-12-03):
+      `coequalize(e; f, g)`, identifying pairs `(q₁, q₂)` in
+      the parent namespace (`spec/OPERATIONAL_SEMANTICS.md` §2 card, §4.59). -/
+  | coequalize : StateExpr → List (Nat × Nat) → StateExpr
+  /-- `L-BRUHAT`: `bruhat(M; w₁, …, w_r; p)`, a crystallographic Coxeter matrix
+      (`0` for `∞`), reduced words of the generators of a down-closed union of
+      lower Bruhat intervals, and a degree `p ≥ 1`. -/
+  | bruhat : List (List Nat) → List (List Nat) → Nat → StateExpr
+  /-- `L-MONOMIAL`: `monomial(m; Δ; Γ)`, the code of a decreasing monomial code
+      punctured at a downset, the downsets given by generator subsets. -/
+  | monomial : Nat → List (List Nat) → List (List Nat) → StateExpr
+  /-- `L-BOOTSTRAP`: `bootstrap(H₁, …, H_p; q, w; sols)`, the `(p, q, w)`
+      quantum bootstrap product with solutions `(I, P)` of the bootstrap
+      equation. -/
+  | bootstrap : List (List (List Bool)) → Nat → Nat → List (List Nat × List (List Nat)) →
+      StateExpr
+  /-- `L-SHEAF`: `sheaf(X, F; i)`, the CSS code of a cellular sheaf of
+      `F₂`-vector spaces in degree `i`: cells as `(dimension, stalk)` pairs,
+      codimension-1 face relations `(σ, τ, F(σ) → F(τ))`, and the degree. -/
+  | sheaf : List (Nat × Nat) → List (Nat × Nat × List (List Bool)) → Nat → StateExpr
+  /-- `L-CLIFFORD-IMAGE`: `clifford(n; b; U; S)`, the CSS image of the stabilizer
+      code with Pauli generators `S` (sign-free, `x ‖ z` vectors on `n` qubits) under
+      block Cliffords `U`, one symplectic `2b × 2b` matrix per block of `b` qubits. -/
+  | cliffordImage : Nat → Nat → List (List (List Bool)) → List (List Bool) → StateExpr
 
   deriving Repr, BEq, DecidableEq
 
+/-- A translation-invariant gate of `E-DECOUPLE` on the sites of a torus
+    cell: `sum c t f`, the SUM gate with polynomial `f ∈ F₂[G]` (a list of
+    exponent tuples), standing for the CNOTs with control `(g + α, t)` and
+    target `(g, c)` for every cell `g` and every `α ∈ f`; and `swap a b`
+    (`spec/OPERATIONAL_SEMANTICS.md` §2 `E-DECOUPLE` card, §4.57). -/
+inductive TorusGate where
+  | sum : Nat → Nat → List (List Nat) → TorusGate
+  | swap : Nat → Nat → TorusGate
+  deriving Repr, BEq, DecidableEq
+
 /-- Commands: the kernel primitives plus the admitted conditional graft, the five
-    Gate 6 conditional cells, and the admitted separating deletion (`E-SPLIT`,
-    2026-11-25). `addStab` carries its sector and support; `graft` carries the
+    Gate 6 conditional cells, the admitted separating deletion (`E-SPLIT`,
+    2026-11-25), qubit relabeling (`P-RELABEL`, 2026-11-27), and the
+    certificate-checked decoupling (`E-DECOUPLE`, 2026-11-27). `addStab` carries its sector and support; `graft` carries the
     grafted qubit, the spliced sector, and the ordered list of selected-sector
     row identifiers; `split` carries the qubit block `Q_A` and the cut-row
     identifiers `R`. Prices are not command arguments. -/
@@ -119,6 +160,19 @@ inductive Command where
       generator identifiers, and `used` (`spec/OPERATIONAL_SEMANTICS.md` §4.42). -/
   | cnotSwap : List (List Bool) → Command
   | split : List Nat → List Nat → Command
+  /-- `P-RELABEL` (admitted 2026-11-27): `relabel(σ)`, a finite
+      bijection given by its `(q, σ(q))` pairs, whose domain is the namespace.
+      Identifiers, sectors and `used` are unchanged; supports are transported
+      and re-sorted (`spec/OPERATIONAL_SEMANTICS.md` §2 card, §4.25, §4.56). -/
+  | relabel : List (Nat × Nat) → Command
+  /-- `E-DECOUPLE` (admitted 2026-11-27): `decouple(L; q; A; γ;
+      T_X, T_Z)`, the certificate-checked translation-invariant decoupling on
+      the torus of periods `L` with `q` sites per cell, ancilla sectors `A`,
+      circuit `γ`, and target matrices over `F₂[G]`. It factors as
+      `extend(Δ; ancillas) ; cnotSwap(U_γ)` under the certificate premise
+      (`spec/OPERATIONAL_SEMANTICS.md` §2 card, §4.57). -/
+  | decouple : List Nat → Nat → List Sector → List TorusGate →
+      List (List (List (List Nat))) → List (List (List (List Nat))) → Command
   | seq : Command → Command → Command
   deriving Repr, BEq, DecidableEq
 

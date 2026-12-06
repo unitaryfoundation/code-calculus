@@ -98,30 +98,39 @@ ratification.
 
 | Obligation | `introduced-in` | `discharged-through` | Re-discharge disposition (§4.40) |
 | --- | --- | --- | --- |
-| `OBL-WELL-FORMEDNESS-PRESERVATION` | `stdCSS-1` | `stdCSS-3` (admitted operations and constructors) | **Discharged** for kernel five (§4.7), `E-GRAFT` (§4.12), six Gate 6 CSS cells (§4.26–§4.31), ten 2026-11-18 `stdCSS-3` constructors (§4.34–§4.36), `C-COLUMN-CNOT` (§4.42), `E-SPLIT` (§4.48, 2026-11-25; mechanized by `wf_of_eval_all` through `wf_deleteAll`, which derives I1–I5 from the parent rather than restating a premise), and all v0.3.x `stdCSS-3` constructors (`L-MAPPING-CONE` §4.41; `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT` §4.43; nonabelian group inputs for `L-LIFTED`, `L-GROUP-ALGEBRA`, `L-BALANCED` §4.44; `L-PAIR-PARTITION` §4.46; `PP-SCALE` §4.47); **restricted** away from unadmitted candidates (`open`); mechanized across all `Command` constructors by `wf_of_eval_all` (`GraftWellFormedness.lean`) — deriving I1–I5 for the kernel five, `E-GRAFT`, and `P-REBASE`, and covering the remaining four Gate 6 cells and `Command.cnotSwap` through the well-formedness premise their transitions carry (`Eval.cnotSwap` takes `EncodingWellFormed s'` as a premise, so `wf_of_eval_all` restates that premise for `Command.cnotSwap`; preservation of I1–I5 under an invertible column map $U$ is hand-derived at §4.42 and not mechanized in Lean) — and across all `StateExpr` constructors by `wf_of_evalExpr` (`ExpandedSoundness.lean`) |
-| `OBL-PRIMITIVE-DETERMINISM` | `stdCSS-1` | `stdCSS-3` (fixed presentations; $\equiv$-invariance scoped) | **Discharged** as single-valuedness on fixed presentations across all `stdCSS-3` commands (including `C-COLUMN-CNOT`, §4.42, and `E-SPLIT`, §4.48, 2026-11-25, which is also $\equiv$-invariant under row-order permutations) and all seventeen admitted `stdCSS-3` constructors (§4.34–§4.36, §4.41–§4.47; H-4 capacity is a domain restriction), and the coset input of `L-LIFTED` (§4.49, 2026-11-26) by hand derivation only, which `evalExpr_unique` does not cover; **restricted** away from $\equiv$-input invariance for display-order-reading ops (`P-REBASE`, `A-PRODUCT`, `A-DOUBLE`, `A-CONCAT`, `A-PULLBACK`, `A-PUSHOUT`, `PP-SCALE`). Mechanized across every `StateExpr` constructor by `evalExpr_unique` (`ExpandedSoundness.lean`), across every `Command` (including `Command.cnotSwap` and `Command.split`) by `eval_unique` (`Eval.lean`), `eval_deterministic` (`KernelObligations.lean`), and `eval_cnotSwap_unique` (`ColumnCnot.lean`), and for closed terms by `evalTerm_unique` |
-| `OBL-SKIP-IDENTITY` | `stdCSS-1` | `stdCSS-3` | **Discharged** across all `stdCSS-3` commands including `C-COLUMN-CNOT` and `E-SPLIT` (§4.6, §4.40 item 3, §4.42, §4.48: no admitted command reads `steps`), mechanized over `Command.cnotSwap` by `eval_cnotSwap_skip_left` / `eval_cnotSwap_skip_right` (`ColumnCnot.lean`), and over `Command.split` by the `Command`-parametric laws of `KernelObligations.lean` |
+| `OBL-WELL-FORMEDNESS-PRESERVATION` | `stdCSS-1` | `stdCSS-3` (admitted operations and constructors) | **Discharged** for kernel five (§4.7), `E-GRAFT` (§4.12), six Gate 6 CSS cells (§4.26–§4.31), ten 2026-11-18 `stdCSS-3` constructors (§4.34–§4.36), `C-COLUMN-CNOT` (§4.42), `E-SPLIT` (§4.48, 2026-11-25; mechanized by `wf_of_eval_all` through `wf_deleteAll`, which derives I1–I5 from the parent rather than restating a premise), and all v0.3.x `stdCSS-3` constructors (`L-MAPPING-CONE` §4.41; `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT` §4.43; nonabelian group inputs for `L-LIFTED`, `L-GROUP-ALGEBRA`, `L-BALANCED` §4.44; `L-PAIR-PARTITION` §4.46; `PP-SCALE` §4.47; `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP` §4.50–§4.52, 2026-11-27); **restricted** away from unadmitted candidates (`open`); mechanized across all `Command` constructors by `wf_of_eval_all` (`GraftWellFormedness.lean`) — deriving I1–I5 for the kernel five, `E-GRAFT`, and `P-REBASE`, and covering the remaining four Gate 6 cells and `Command.cnotSwap` through the well-formedness premise their transitions carry (`Eval.cnotSwap` takes `EncodingWellFormed s'` as a premise, so `wf_of_eval_all` restates that premise for `Command.cnotSwap`; `wf_cnotSwapState` (`CnotWellFormedness.lean`) derives it from the parent's well-formedness and the invertibility of $U$, §4.42; for `E-LOCAL-HADAMARD` at $T = Q$ and $T = \varnothing$, `E-PUNCTURE`, and `E-PEEL` the premise is derived from the parent's well-formedness in `Gate6WellFormedness.lean`) — and across all `StateExpr` constructors by `wf_of_evalExpr` (`ExpandedSoundness.lean`); **2026-11-27:** `P-RELABEL` (§4.56, derived in Lean by `wf_relabelState`, so `Eval.relabel` carries no well-formedness premise), `E-DECOUPLE` (§4.57, from its `E-EXTEND` and `C-COLUMN-CNOT` factors; `wf_of_eval_all` covers it through the inner evaluation), and `A-QUOTIENT` (§4.58, `evalExpr_quotient_wf`) |
+| `OBL-PRIMITIVE-DETERMINISM` | `stdCSS-1` | `stdCSS-3` (fixed presentations; $\equiv$-invariance scoped) | **Discharged** as single-valuedness on fixed presentations across all `stdCSS-3` commands (including `C-COLUMN-CNOT`, §4.42, and `E-SPLIT`, §4.48, 2026-11-25, which is also $\equiv$-invariant under row-order permutations) and all twenty admitted `stdCSS-3` constructors (§4.34–§4.36, §4.41–§4.47, §4.50–§4.52; H-4 capacity is a domain restriction), and the coset input of `L-LIFTED` (§4.49, 2026-11-26) by hand derivation only, which `evalExpr_unique` does not cover; **restricted** away from $\equiv$-input invariance for display-order-reading ops (`P-REBASE`, `A-PRODUCT`, `A-DOUBLE`, `A-CONCAT`, `A-PULLBACK`, `A-PUSHOUT`, `PP-SCALE`). Mechanized across every `StateExpr` constructor by `evalExpr_unique` (`ExpandedSoundness.lean`), across every `Command` (including `Command.cnotSwap` and `Command.split`) by `eval_unique` (`Eval.lean`), `eval_deterministic` (`KernelObligations.lean`), and `eval_cnotSwap_unique` (`ColumnCnot.lean`), and for closed terms by `evalTerm_unique`; **2026-11-27:** `P-RELABEL` and `E-DECOUPLE` (`eval_unique`, `eval_deterministic`) and `A-QUOTIENT` (`evalExpr_unique`; display-order-reading, so restricted away from $\equiv$-input invariance like `A-PRODUCT`), §4.56–§4.58 |
+| `OBL-SKIP-IDENTITY` | `stdCSS-1` | `stdCSS-3` | **Discharged** across all `stdCSS-3` commands including `C-COLUMN-CNOT` and `E-SPLIT` (§4.6, §4.40 item 3, §4.42, §4.48: no admitted command reads `steps`), mechanized for every command by `eval_skip_seq_iff` / `eval_seq_skip_iff` (`Gate6WellFormedness.lean`), over `Command.cnotSwap` by the instances `eval_cnotSwap_skip_left` / `eval_cnotSwap_skip_right` (`ColumnCnot.lean`), and over `Command.split` by the `Command`-parametric laws of `KernelObligations.lean` |
 | `OBL-SEQUENCE-ASSOCIATIVITY` | `stdCSS-1` | `stdCSS-3` | **Discharged** across all `stdCSS-3` commands including `C-COLUMN-CNOT` and `E-SPLIT` (§1a, §4.8, §4.40 item 4, §4.42, §4.48: parametric in `Command`, single-valuedness holds for every `stdCSS-3` command), mechanized over the full `Command` type (including `Command.cnotSwap` and `Command.split`) by `seq_assoc_fwd`, `seq_assoc_bwd` (`KernelObligations.lean`), `denote_eval`, `denote_seq_assoc` (`Eval.lean`), and `eval_cnotSwap_seq_assoc` (`ColumnCnot.lean`) |
-| `OBL-DIRECT-SUM-LAWS` | `stdCSS-1` | `stdCSS-3` | **Discharged** through `stdCSS-3` (§4.8, re-evidenced for `Q` 2026-10-29; state model unchanged across `stdCSS-1`–`stdCSS-3`; §4.37 span properties respect $\approx$) |
+| `OBL-DIRECT-SUM-LAWS` | `stdCSS-1` | `stdCSS-3` | **Discharged** through `stdCSS-3` (§4.8, re-evidenced for `Q` 2026-10-29; state model unchanged across `stdCSS-1`–`stdCSS-3`; §4.37 span properties, including the frame-reading predicates of §2h Rows C–F, respect $\approx$ and $\equiv$, §4.53) |
 | `OBL-ORDER-INDEPENDENT-DELETION` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to pure `C-DELETE-CHECK` / `C-SEQUENCE` batches; unchanged under `Q` in $\equiv$ and H-4 capacity (§4.15); excludes `C-COLUMN-CNOT` and v0.3.x constructors |
 | `OBL-CROSS-SECTOR-PERMUTATION` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to opposite-sector kernel single-check pairs (`C-DELETE-CHECK`, `C-ADD-CHECK` under `C-SEQUENCE`); exhaustive four-case partition and side condition $\Pi$ stand under H-4 capacity (§4.10); excludes `C-COLUMN-CNOT` and v0.3.x constructors |
 | `OBL-FIXED-NAMESPACE-REACHABILITY` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to fixed-namespace kernel `C-DELETE-CHECK` / `C-ADD-CHECK` / `C-SEQUENCE` paths up to canonical minting under remaining H-4 capacity ($\ge \dim X_1 + \dim Z_1$; §4.17); excludes `C-COLUMN-CNOT` and v0.3.x constructors |
-| `OBL-PRESENTATION-CONJUGATION` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to the kernel five and `E-GRAFT` (§4.25; $\sigma$ leaves `used` untouched, so H-4 capacity is invariant); excludes Gate 6 cells, `C-COLUMN-CNOT`, and all `stdCSS-3` constructors |
-| `OBL-DERIVED-TERM-FACTORIZATION` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to derived commands over the kernel five for a fixed ordered elementary expansion (§4.23; excludes primitive extensions, `C-COLUMN-CNOT`, and expression constructors); `E-SPLIT` (2026-11-25, §4.48) is an admitted instance factoring over `C-DELETE-CHECK` and `C-SEQUENCE` (`eval_split_iff_eval_splitCommand`) |
+| `OBL-PRESENTATION-CONJUGATION` | `stdCSS-1` | `stdCSS-3` (scoped; `P-RELABEL` admitted 2026-11-27) | **Discharged as a law about commands** (§4.56): $m;\ \mathrm{relabel}_{\sigma_m}$ and $\mathrm{relabel}_\sigma;\ \sigma m$ have the same evaluations, where $\sigma_m$ is $\sigma$ restricted to the namespace of $m$'s child, for $m$ among `C-SKIP`, `C-ADD-CHECK`, `C-DELETE-CHECK`, `C-SEQUENCE`, `E-GRAFT` (§4.25), `E-SPLIT`, and `P-RELABEL` with a permutation of $Q$; unrestricted, the law is false for `E-GRAFT` (§4.56); `C-DIRECT-SUM` keeps §4.25's expression-level congruence; composition and inverse of relabelings are a separate law; $\sigma$ leaves `used` untouched, so H-4 capacity is invariant; deletion, skip, and sequence clauses mechanized (`relabel_delete_comm`, `relabelConj_skip`, `relabelConj_seq`, `Relabel.lean`), other clauses hand-derived; **explicitly restricted** away from `C-COLUMN-CNOT` (positional argument), `E-DECOUPLE`, `P-REBASE`, the other Gate 6 cells, and all expression constructors (`open`) |
+| `OBL-DERIVED-TERM-FACTORIZATION` | `stdCSS-1` | `stdCSS-3` (scoped) | **Explicitly restricted** to derived commands over the kernel five for a fixed ordered elementary expansion (§4.23; excludes primitive extensions, `C-COLUMN-CNOT`, and expression constructors); `E-SPLIT` (2026-11-25, §4.48) is an admitted instance factoring over `C-DELETE-CHECK` and `C-SEQUENCE` (`eval_split_iff_eval_splitCommand`); **2026-11-27:** `E-DECOUPLE` (§4.57) is an admitted instance factoring as `extend(Δ; ancillas) ; cnotSwap(U_γ)` under its certificate premise, by its `Eval` rule; it lies outside the kernel-five fragment (it factors over primitive extensions) |
 | `OBL-CERTIFICATE-PATH-KEYING` | `stdCSS-1` | `stdCSS-3` (Gate 5 questions open) | **Discharged** for $(C, P, \sigma)$ keying and syntax-directed route-scoping matching `CertificateChecker.lean` (§4.24); the three Gate 5 design questions remain open |
-| `OBL-JUDGMENT-SOUNDNESS` | `stdCSS-1` | `stdCSS-3` (unconditional L3 inventory; hand derivation) | **Discharged** for unconditional L3 rules over kernel five (full property signature + §4.39 quotients + $\mathsf{gen}_i$), `E-GRAFT`, Gate 6 structural/`Ann.gen` (including `E-SPLIT`, §4.48, 2026-11-25), `C-COLUMN-CNOT` ($n, k, \mathsf{wf}, \mathsf{gen}_i$, §4.42), and all seventeen admitted `stdCSS-3` constructors' structural/WF rows (§4.34–§4.36, §4.41, §4.43–§4.47: including `L-MAPPING-CONE`, `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT`, nonabelian `L-LIFTED`/`L-GROUP-ALGEBRA`/`L-BALANCED`, `L-PAIR-PARTITION`, `PP-SCALE`), and the coset input of `L-LIFTED` ($n$, $k$, $\mathsf{wf}$, §4.49, 2026-11-26) by hand derivation only, outside `ext_judgment_soundness_of_term`; **restricted** away from conditional priced/certificate/layout-honesty cells (including sector-split deletion price cells, `OBL-CONDITIONAL-CONSTRUCTOR-CELLS`, and `C-COLUMN-CNOT`'s §2k distance window), §2j family-level transport, `A-QUOTIENT` (§2i), and unadmitted candidates; Lean mechanization in `lean/CodeCalculus/ExpandedSoundness.lean` (`ExtDerives`, `TermModels`, `ext_judgment_soundness_of_term` and its `_exact*` instances, covering `Command.cnotSwap` — through the well-formedness premise `Eval.cnotSwap` carries, so `instCnotSwapWF` restates that premise via `wf_of_eval_all` and `eval_cnotSwap_k` relies on it, while I1–I5 preservation under invertible $U$ remains hand-derived at §4.42 and not mechanized — the `Command.split` structural, distance non-increase, WF, and `genSplit` rows, and every `StateExpr` constructor's structural carry rows) and `ColumnCnot.lean` |
-| `OBL-JUDGMENT-TRANSPORT` | `stdCSS-1` | `stdCSS-3` (single-state command sequences) | **Discharged** for positive transport (structural + single-polarity distance + surviving $\mathsf{gen}_i$) and `W13` refusal/seam condition across kernel, `E-GRAFT`, unary Gate 6 (including `E-SPLIT`), and `C-COLUMN-CNOT` command chains (§4.11, §4.37, §4.42, §4.48; `Transport.lean`, `SeamChains.lean`, `ExpandedSoundness.lean`); **restricted** away from mixed opposite-polarity distance chains (`open`), expression constructors (expression position only), and future-$\Pi$ certificate context mutation |
+| `OBL-JUDGMENT-SOUNDNESS` | `stdCSS-1` | `stdCSS-3` (unconditional L3 inventory; hand derivation) | **Discharged** for unconditional L3 rules over kernel five (full property signature + §4.39 quotients + $\mathsf{gen}_i$), `E-GRAFT`, Gate 6 structural/`Ann.gen` (including `E-SPLIT`, §4.48, 2026-11-25), `C-COLUMN-CNOT` ($n, k, \mathsf{wf}, \mathsf{gen}_i$, §4.42), and all twenty admitted `stdCSS-3` constructors' structural/WF rows (§4.34–§4.36, §4.41, §4.43–§4.47, §4.50–§4.52: including `L-MAPPING-CONE`, `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT`, nonabelian `L-LIFTED`/`L-GROUP-ALGEBRA`/`L-BALANCED`, `L-PAIR-PARTITION`, `PP-SCALE`, `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`), and the coset input of `L-LIFTED` ($n$, $k$, $\mathsf{wf}$, §4.49, 2026-11-26) by hand derivation only, outside `ext_judgment_soundness_of_term`, and Row A's any-angle `C-ADD-CHECK` cell and the frame-reading predicates of §2h Rows C–F (at-state rules and positive carry cells, §4.37, §4.53) by hand derivation only, with no Lean statement; **restricted** away from conditional priced/certificate/layout-honesty cells (including sector-split deletion price cells, `OBL-CONDITIONAL-CONSTRUCTOR-CELLS`, and `C-COLUMN-CNOT`'s §2k distance window), §2j family-level transport, `A-QUOTIENT` (§2i), and unadmitted candidates; Lean mechanization in `lean/CodeCalculus/ExpandedSoundness.lean` (`ExtDerives`, `TermModels`, `ext_judgment_soundness_of_term` and its `_exact*` instances, covering `Command.cnotSwap` — through the well-formedness premise `Eval.cnotSwap` carries, so `instCnotSwapWF` restates that premise via `wf_of_eval_all` and `eval_cnotSwap_k` uses the derivation `wf_cnotSwapState` and not that premise, while I1–I5 preservation under invertible $U$ (§4.42) is derived in Lean from the parent's well-formedness by `wf_cnotSwapState` (`CnotWellFormedness.lean`) — the `Command.split` structural, distance non-increase, WF, and `genSplit` rows, and every `StateExpr` constructor's structural carry rows) and `ColumnCnot.lean`; **2026-11-27:** structural rows of `P-RELABEL` ($n$, $k$, $w$, $\kappa$ exact, $\mathsf{gen}_i$ via `Derives.genRelabel`), `E-DECOUPLE` ($n$, $k$ exact via `eval_decouple_n` / `eval_decouple_k`; $\mathsf{gen}_i$ via `Derives.genDecouple`; distance window hand-derived only, §2m), and `A-QUOTIENT` ($n$, $k$, WF, §4.58) |
+| `OBL-JUDGMENT-TRANSPORT` | `stdCSS-1` | `stdCSS-3` (single-state command sequences) | **Discharged** for positive transport (structural + single-polarity distance + surviving $\mathsf{gen}_i$) and `W13` refusal/seam condition across kernel, `E-GRAFT`, unary Gate 6 (including `E-SPLIT`), and `C-COLUMN-CNOT` command chains (§4.11, §4.37, §4.42, §4.48; `Transport.lean`, `SeamChains.lean`, `ExpandedSoundness.lean`), and for the frame-reading predicates of §2h Rows C–F across `C-SKIP`, `C-ADD-CHECK`, and `C-SEQUENCE` by hand derivation (§4.53); **restricted** away from mixed opposite-polarity distance chains (`open`), expression constructors (expression position only), future-$\Pi$ certificate context mutation, and any Row A or Row C–F claim across `C-DELETE-CHECK`, `E-GRAFT`, unary Gate 6, or `C-COLUMN-CNOT` (§4.53); **2026-11-27:** `P-RELABEL` and `E-DECOUPLE` chains are single-state command chains; neither retires an identifier, so `W13` is unchanged (§4.56, §4.57) |
 | `OBL-PRICED-INTERVAL-SOUNDNESS` | `stdCSS-2` | `stdCSS-3` (core §8.3 slice) | **Explicitly restricted** to core §8.3 transformers (`C-SKIP`, `C-ADD-CHECK`, `C-DELETE-CHECK` including sector-split price cells, `E-GRAFT`, `C-DIRECT-SUM`, `C-SEQUENCE`, §4.13); Gate 6 (including `E-SPLIT`, §4.48) covered by `OBL-GATE6-CSS-EXTENSIONS` (§4.32, §4.48), `C-COLUMN-CNOT` by §2k/§4.42 (reset in `propagateCmd`), `stdCSS-3` constructors initialize at $[0, +\infty)$ (§2g) with conditional distance cells covered by `OBL-CONDITIONAL-CONSTRUCTOR-CELLS` (§4.45, `PricedInterval.lean`), and §2h–§2j alter no distance interval endpoint |
 
-**`E-EXTEND` distance-loss cell (2026-11-26, issue #677).** The cell
+**`E-PUNCTURE` hole-price cell (2026-11-28).** The cell lies
+outside the core §8.3 slice of `OBL-PRICED-INTERVAL-SOUNDNESS` and outside
+`OBL-JUDGMENT-SOUNDNESS`, which is restricted away from conditional priced
+cells. Its soundness is `OBL-PUNCTURE-HOLE-PRICE`, by hand derivation only.
+The Lean `gate6_interval_soundness` covers the unpriced `E-PUNCTURE` reset
+and not this cell. No `discharged-through` value moves.
+
+**`E-EXTEND` distance-loss cell (2026-11-26).** The cell
 lies outside the core §8.3 slice of `OBL-PRICED-INTERVAL-SOUNDNESS` and
 outside `OBL-JUDGMENT-SOUNDNESS`, which is restricted away from conditional
 priced cells. Its soundness is
 `OBL-EXTEND-DISTANCE-LOSS`, by hand derivation only. The Lean
 `gate6_interval_soundness` covers the unpriced `E-EXTEND` transformer and not
-this cell. No `discharged-through` value moves.
+this cell; the cell's own Lean theorem is `extend_loss_transformer_sound`
+(2026-11-28), conditional on the supplied relation. No `discharged-through`
+value moves.
 
-**Coset inputs for `L-LIFTED` (2026-11-26, issue #675).** The rows above
+**Coset inputs for `L-LIFTED` (2026-11-26).** The rows above
 cover this instance as follows. `OBL-WELL-FORMEDNESS-PRESERVATION`,
 `OBL-PRIMITIVE-DETERMINISM` and `OBL-JUDGMENT-SOUNDNESS` cover it by the hand
 derivation of [`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.49
@@ -130,7 +139,51 @@ only. No Lean theorem that quantifies over `StateExpr` covers it, because
 restricted fragment in the table excludes it, as it excludes every expression
 constructor. No `discharged-through` value moves.
 
-**Scope of `stdCSS-3` in this table (updated 2026-11-25, issue #657).** The
+**`L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP` (2026-11-27).**
+The rows above cover these three constructors by the hand derivations of
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.50–§4.52 and by
+their `StateExpr` cases in Lean: `evalExpr_unique`, `wf_of_evalExpr`, and the
+$n$ rows of `ext_judgment_soundness_of_term` (`instBruhatN`,
+`instMonomialN`, `instBootstrapN`). The Lean rules carry commutation as a
+premise, so the implication from thinness, from the downset conditions, and
+from the bootstrap equation to commutation is hand-derived only
+(`OBL-BRUHAT-MONOMIAL-BOOTSTRAP`). Every restricted fragment in the table
+excludes them, as it excludes every expression constructor. No
+`discharged-through` value moves.
+
+**`L-CLIFFORD-IMAGE` (2026-11-27, option 2).** A new expression
+constructor of the CSS model with a stabilizer-code input, admitted as
+patch-level `stdCSS-3` inventory under [`VERSIONING.md`](VERSIONING.md) §4.2.
+`OBL-WELL-FORMEDNESS-PRESERVATION`: discharged by hand at
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.55 and mechanized by
+`evalExpr_cliffordImage_wf` and its case of `wf_of_evalExpr`.
+`OBL-PRIMITIVE-DETERMINISM`: single-valuedness on fixed presentations, as for
+the other expression constructors. `OBL-JUDGMENT-SOUNDNESS`: the rank form of
+$k$ is mechanized (`evalExpr_cliffordImage_k`) and enters
+`ExpandedSoundness.lean` as `instCliffordImageN` and `instCliffordImageK` under
+`ext_judgment_soundness_of_term`; the identification with $n - \mathrm{rank}\,S$
+is hand-derived (§4.55 (g)). No `discharged-through`
+value moves, and the distance ledger starts at $[0, +\infty)$ (§2g).
+
+**`L-SHEAF` (2026-11-27).** A new expression constructor of an
+existing form, admitted as patch-level `stdCSS-3` inventory under the instance
+contract of [`VERSIONING.md`](VERSIONING.md) §4.2. The rows above cover it as
+follows. `OBL-WELL-FORMEDNESS-PRESERVATION`: discharged by hand at
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.54 and mechanized by
+`evalExpr_sheaf_wf` and its case of `wf_of_evalExpr`.
+`OBL-PRIMITIVE-DETERMINISM`: single-valuedness on fixed presentations by §4.54
+and its case of `evalExpr_unique`; it takes no state input, so
+$\equiv$-input invariance does not arise. `OBL-SKIP-IDENTITY`
+and `OBL-SEQUENCE-ASSOCIATIVITY`: not applicable (an expression, not a
+command). `OBL-JUDGMENT-SOUNDNESS`: the structural rows ($n$, $k$,
+well-formedness) by §4.54, mechanized in `ExpandedSoundness.lean` by
+`instSheafN` and `instSheafK` under `ext_judgment_soundness_of_term`; the
+reading $k = \dim H^i$ is hand-derived. Every restricted fragment in the table
+excludes it, as it excludes every expression constructor, and the distance
+ledger starts at $[0, +\infty)$ (§2g), outside `OBL-PRICED-INTERVAL-SOUNDNESS`.
+No `discharged-through` value moves.
+
+**Scope of `stdCSS-3` in this table (updated 2026-11-25).** The
 dispositions above now cover the complete `stdCSS-3` inventory, including every
 item published in `v0.3.0` and `v0.3.1` ([`VERSIONING.md`](VERSIONING.md)
 §5.2): `C-COLUMN-CNOT`, `L-MAPPING-CONE`, `L-EMPTY`, `L-FREE`, `A-PULLBACK`,
@@ -139,20 +192,26 @@ item published in `v0.3.0` and `v0.3.1` ([`VERSIONING.md`](VERSIONING.md)
 `L-GROUP-ALGEBRA`, and `L-BALANCED`, and the conditional constructor cells
 (`OBL-CONDITIONAL-CONSTRUCTOR-CELLS`). Every item meets the instance contract
 of [`VERSIONING.md`](VERSIONING.md) §4.2, and no `discharged-through` value
-moves. Separately, the Gate 7 completeness obligation
-`OBL-ELEMENTARY-COMPLETENESS` (opened 2026-11-25, issue #606; folded into
-`stdCSS-3` / `v0.3.2` by maintainer decision 2026-11-26) stays `open` and does
-not enter the discharged metatheorem rows above.
+moves. Separately, the Gate 7 obligation
+`OBL-ELEMENTARY-COMPLETENESS` (opened 2026-11-25; folded into
+`stdCSS-3` / `v0.3.2` by maintainer decision 2026-11-26) does not enter the
+discharged metatheorem rows above. Its v0.3.2 statement remains unchanged and
+has outcome `false`: the generation clause fails at `empty` because its
+fragment omits `C-SKIP` (§4.59, `empty_needs_skip`). The distinct corrected
+theorem is `OBL-ELEMENTARY-CODE-REACHABILITY`, targeted for `stdCSS-3` /
+`v0.3.3`; its proof has no `discharged-through` value.
 
-**Gate 7 ratification (2026-11-26, issue #603).** Gate 7 is ratified for
+**Gate 7 ratification (2026-11-26).** Gate 7 is ratified for
 `stdCSS-3` ([`GATES.md`](GATES.md) §10, *Gate 7*). The ratification admits
 nothing: no `discharged-through` value in the table above moves, and no
 `stdCSS-3` claim rung changes. The Tier 2 decisions it relies on are recorded
 where each landed, and this ledger already reflects them: `E-SPLIT` in the
 rows above (§4.48), `C-COLUMN-CNOT` likewise (§4.42), and
-`OBL-ELEMENTARY-COMPLETENESS`, which stays `open` in `stdCSS-3` / `v0.3.2`
-as stated in the previous paragraph. The three Gate 7 questions bear on this
-ledger as follows.
+`OBL-ELEMENTARY-COMPLETENESS`, which was `open` in `stdCSS-3` / `v0.3.2` at
+the ratification and is now refuted by the empty-code counterexample. The
+distinct `OBL-ELEMENTARY-CODE-REACHABILITY` is proved, as stated in the
+previous paragraph. Neither obligation has a `discharged-through` value. The
+three Gate 7 questions bear on this ledger as follows.
 
 - **Typed inputs.** The required, optional, and derived verdicts of
   [`TAXONOMY.md`](TAXONOMY.md), *Typed-input decision matrix*, stand. Typed
@@ -164,11 +223,16 @@ ledger as follows.
   results. They enter no judgment cell and no `discharged-through` value. Its
   `open` and `not yet defined` cells keep those readings, and no obligation in
   this ledger is opened for them.
-- **Completeness.** No completeness theorem is claimed for `stdCSS-3`.
-  `OBL-ELEMENTARY-COMPLETENESS` carries the one scoped statement (status `open`,
-  recorded in `stdCSS-3` / `v0.3.2`); judgment incompleteness is unchanged.
+- **Completeness.** No judgment-completeness theorem is claimed for
+  `stdCSS-3`. The statement recorded as `OBL-ELEMENTARY-COMPLETENESS` in
+  `stdCSS-3` / `v0.3.2` remains unchanged and has outcome `false`: its
+  generation clause fails at `empty` because its fragment omits `C-SKIP`
+  (§4.59, `empty_needs_skip`). The distinct corrected statement is
+  `OBL-ELEMENTARY-CODE-REACHABILITY` (§4.59), proved by hand derivation and in
+  Lean; it is code-level reachability, not judgment completeness or distance
+  inferability.
 
-**Split-subset `E-LOCAL-HADAMARD` (2026-11-26, issue #571).** The
+**Split-subset `E-LOCAL-HADAMARD` (2026-11-26).** The
 split-subset instance widens the input domain of an existing command
 ($\varnothing\subsetneq T\subsetneq Q$ under the row-space splitting guard)
 and keeps the canonical-mint rule. It is admitted under the instance contract
@@ -205,16 +269,35 @@ of [`VERSIONING.md`](VERSIONING.md) §4.2. Per row of the table above:
   distance (`exactDist_splitHadamardState`); it floors each sector at the full
   lower endpoint only.
 
-**Frame-reading gate predicates (2026-11-26, issue #572; folded into
+**Frame-reading gate predicates (2026-11-26; folded into
 `stdCSS-3` / `v0.3.2`).** The frame-reading gate predicates of
-[`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2h, Rows C–F (issue #572), were
+[`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2h, Rows C–F, were
 admitted on 2026-11-26 and folded into `stdCSS-3` / `v0.3.2` by maintainer
 decision ([`VERSIONING.md`](VERSIONING.md) §5.3). The §4 re-discharge audit
-against Rows C–F has not run: every `discharged-through` value above keeps its
-`stdCSS-3` reading on its named inventory, and no disposition above covers the
-new cells, whose evidence stands on the dated hand derivations of
-[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.37 (Lemmas 5–11)
-and is not mechanized.
+against Rows C–F and Row A's any-angle `C-ADD-CHECK` cell is
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.53 (2026-11-27).
+`OBL-DIRECT-SUM-LAWS`, `OBL-JUDGMENT-SOUNDNESS`, and
+`OBL-JUDGMENT-TRANSPORT` are extended to the new cells, the last with an
+explicit restriction: no claim of these rows is transported across
+`C-DELETE-CHECK`, `E-GRAFT`, a unary Gate 6 command, or `C-COLUMN-CNOT`.
+Every other row of the table is unaffected, because the additions define no
+transition and change no state field, premise, or interval endpoint. Each
+`discharged-through` value stays at `stdCSS-3`, which now reads on the whole
+`stdCSS-3` / `v0.3.2` inventory. The cells' evidence is the hand derivations
+of §4.37 (Lemmas 5–11) and §4.53. Lean covers the tests and not the
+predicates (`lean/CodeCalculus/GateRealization.lean`, no `sorry`, no
+`native_decide`, 2026-11-28). It defines Row A's any-angle test
+for rational angles (`preservesTest`) and proves the test's cells across
+`C-SKIP` (`preserves_skip`), `C-ADD-CHECK` (`preserves_addCheck`, with the
+commuting case `preserves_addCheck_commuting`), and sequences of those
+whose added rows commute with the gate (`preserves_commutingAdds`), and it
+decides the `C-DELETE-CHECK` counterexample
+(`preservesTest_deletion_counterexample`). For Rows C, D, and E it proves
+that the test carries from a group to a larger one (`preservesIn_add`,
+`phaseTest_of_refines`, `imageScalarTest_of_refines`) without defining the
+frame group. The equivalence of each predicate with its test (Lemmas 1 and
+7–11), Row F, the invariance statements of §4.53, and the direct-sum cells
+have no Lean statement.
 
 ---
 
@@ -537,7 +620,7 @@ identifier allocation under remaining H-4 identifier capacity;
 
 **Intended mechanization status:** Lean metatheorem after the kernel slices; it is the
 fixed-namespace reachability tier of §2, which
-`OBL-ELEMENTARY-COMPLETENESS` (the Gate 7 completeness obligation) extends
+`OBL-ELEMENTARY-CODE-REACHABILITY` (the corrected Gate 7 reachability theorem) extends
 across qubit namespaces.
 
 **Statement.** Let $C_0$ and $C_1$ be well-formed phase-insensitive CSS states
@@ -692,8 +775,8 @@ entry format above.
 
 **Discharged through:** `stdCSS-3` (single-valuedness on fixed presentations
 discharged across all admitted `stdCSS-3` commands — including `C-COLUMN-CNOT`,
-§4.42 — and all seventeen admitted `stdCSS-3` constructors, §4.34–§4.36 and
-§4.41–§4.47; $\equiv$-input invariance under row-order permutations explicitly
+§4.42 — and all twenty admitted `stdCSS-3` constructors, §4.34–§4.36,
+§4.41–§4.47 and §4.50–§4.52; $\equiv$-input invariance under row-order permutations explicitly
 restricted away from display-order-reading operations `P-REBASE`, `A-PRODUCT`,
 `A-DOUBLE`, `A-CONCAT`, `A-PULLBACK`, `A-PUSHOUT`, and `PP-SCALE`;
 `spec/OPERATIONAL_SEMANTICS.md` §4.8, §4.40, §4.42; mechanized by
@@ -777,7 +860,7 @@ value claim was corrected 2026-09-30 independently of this entry.
 **Taxonomy IDs:** `C-SKIP`, `C-DIRECT-SUM`, `C-DELETE-CHECK`, `C-ADD-CHECK`, `C-SEQUENCE`, `C-COLUMN-CNOT`, `E-SPLIT` (2026-11-25, §4.48);
 constructor instances `L-HGP`, `L-LIFTED`, `L-GROUP-ALGEBRA`, `A-CONCAT`
 (2026-11-11), `L-BALANCED`, `L-TANNER`, `L-TILE`, `A-PRODUCT`,
-`A-DOUBLE` (2026-11-11), `L-NESTED-CSS` (2026-11-13), `L-MAPPING-CONE` (2026-11-18), `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT` (2026-11-19), and `L-PAIR-PARTITION`, `PP-SCALE` (2026-11-22).
+`A-DOUBLE` (2026-11-11), `L-NESTED-CSS` (2026-11-13), `L-MAPPING-CONE` (2026-11-18), `L-EMPTY`, `L-FREE`, `A-PULLBACK`, `A-PUSHOUT` (2026-11-19), `L-PAIR-PARTITION`, `PP-SCALE` (2026-11-22), and `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`, `L-SHEAF`, `L-CLIFFORD-IMAGE` (2026-11-27).
 
 **Semantic-contract field:** admission rule item 4 (`state-sound`).
 
@@ -800,7 +883,14 @@ the overlap is the applicability premise); `proved` for `L-EMPTY`, `L-FREE`,
 derivation §4.43); `proved` for `L-PAIR-PARTITION`, admitted 2026-11-22 (hand
 derivation §4.46: paired relative-affine orthogonality and retained display;
 Lean `evalExpr_pairPartition_wf`), and `PP-SCALE`, promoted 2026-11-22 (hand
-derivation §4.47; Lean `evalExpr_ppScale_wf`). The instance is
+derivation §4.47; Lean `evalExpr_ppScale_wf`); `proved` for `L-BRUHAT`,
+`L-MONOMIAL`, and `L-BOOTSTRAP`, admitted 2026-11-27 (hand derivations
+§4.50–§4.52: thinness, the downset conditions, and the bootstrap equation;
+Lean `evalExpr_bruhat_wf`, `evalExpr_monomial_wf`, `evalExpr_bootstrap_wf`
+from the commutation premise); `proved` for `L-SHEAF`, admitted 2026-11-27
+(hand derivation §4.54: the natural-row overlap is the cochain condition
+$\delta^i \delta^{i-1} = 0$, an applicability premise; Lean
+`evalExpr_sheaf_wf`). The instance is
 `open` for any later-layer constructor not yet admitted.
 
 **Ledger status:** MVP instances proved by dated hand derivation
@@ -808,14 +898,15 @@ derivation §4.47; Lean `evalExpr_ppScale_wf`). The instance is
 the conventions above. The later-layer constructor instance is `proved` for
 the nine constructors admitted 2026-11-11 (§4.34, §4.35, and §4.44), for
 `L-NESTED-CSS` (§4.36), for `L-EMPTY`, `L-FREE`,
-`A-PULLBACK`, and `A-PUSHOUT` (§4.43), for `L-PAIR-PARTITION` (§4.46), and for
-`PP-SCALE` (§4.47).
+`A-PULLBACK`, and `A-PUSHOUT` (§4.43), for `L-PAIR-PARTITION` (§4.46), for
+`PP-SCALE` (§4.47), for `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`
+(§4.50–§4.52), for `L-SHEAF` (§4.54), and for `L-CLIFFORD-IMAGE` (§4.55).
 
 **Discharged through:** `stdCSS-3` (discharged for all admitted operations and
 constructors: kernel five §4.7, `E-GRAFT` §4.12, six Gate 6 CSS cells
 §4.26–§4.31, and ten `stdCSS-3` constructors §4.34–§4.36; explicitly restricted
 away from unadmitted candidates, which remain `open`;
-`spec/OPERATIONAL_SEMANTICS.md` §4.40, 2026-11-18). The v0.3.x inventory of `spec/VERSIONING.md` §5.2 is derived at §4.41–§4.47.
+`spec/OPERATIONAL_SEMANTICS.md` §4.40, 2026-11-18). The v0.3.x inventory of `spec/VERSIONING.md` §5.2 is derived at §4.41–§4.47, and the 2026-11-27 constructors of §5.3a at §4.50–§4.52.
 
 **Intended mechanization status:** one Lean lemma per kernel slice; input to
 Gates 2–4. Machine-checked (Lean 4, `lean/CodeCalculus/WellFormedness.lean`,
@@ -836,11 +927,19 @@ output well-formedness, which `Eval.rebase` carries as a premise, is derived
 from the parent's well-formedness and the matrix's invertibility by
 `wf_rebaseState` (`lean/CodeCalculus/RebaseWellFormedness.lean`,
 no `sorry`, no `native_decide`), so that premise is redundant for the rebase
-(`eval_rebase_of_wf`); the other four Gate 6 transitions and `Eval.cnotSwap`
-keep theirs as premises (`wf_of_eval` and `wf_of_eval_all` restate that
-premise for `Command.cnotSwap`, while I1–I5 preservation under an invertible
-column map $U$ remains the hand derivation of §4.42 and is not mechanized in
-Lean). The later-layer constructor instance is mechanized in part for
+(`eval_rebase_of_wf`). The same holds for `E-LOCAL-HADAMARD` at $T = Q$ and
+$T = \varnothing$, `E-PUNCTURE`, and `E-PEEL`: `wf_hadamardState`,
+`wf_punctureState`, and `wf_peelState`
+(`lean/CodeCalculus/Gate6WellFormedness.lean`, no `sorry`, no
+`native_decide`) derive the child's well-formedness from the parent's, with
+introduction lemmas `eval_hadamard_of_wf`, `eval_puncture_of_wf`, and
+`eval_peel_of_wf`. The peel derivation does not use the rule's zero-check
+guard. The rules keep the premise in their statement. `E-EXTEND` and
+`Eval.hadamardSplit` carry theirs as a premise that is not derived in Lean.
+For `Eval.cnotSwap`, `wf_of_eval_all` restates the premise, and
+`wf_cnotSwapState` (`lean/CodeCalculus/CnotWellFormedness.lean`)
+derives it from the parent's well-formedness and the invertibility of $U$
+(§4.42), with the introduction lemma `eval_cnotSwap_of_wf`. The later-layer constructor instance is mechanized in part for
 the four admitted constructors (
 `lean/CodeCalculus/ConstructorWellFormedness.lean` and
 `ConstructorOrthogonality.lean`): the retained display is well-formed when
@@ -921,9 +1020,11 @@ primitive's card ([`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §2) ho
 
 **Discharged through:** `stdCSS-3` (discharged for all admitted commands of
 `stdCSS-3`, including `C-COLUMN-CNOT`, since no admitted command reads `steps`;
-`spec/OPERATIONAL_SEMANTICS.md` §4.6, §4.40 item 3, §4.42; mechanized over
-`Command.cnotSwap` by `eval_cnotSwap_skip_left` and `eval_cnotSwap_skip_right`
-in `lean/CodeCalculus/ColumnCnot.lean`).
+`spec/OPERATIONAL_SEMANTICS.md` §4.6, §4.40 item 3, §4.42; mechanized for
+every command by `eval_skip_seq_iff` and `eval_seq_skip_iff` in
+`lean/CodeCalculus/Gate6WellFormedness.lean`, of which
+`eval_cnotSwap_skip_left` and `eval_cnotSwap_skip_right` in
+`lean/CodeCalculus/ColumnCnot.lean` are instances).
 
 **Ledger status:** sharpened 2026-09-23 — statement fixed against the
 conventions above; **proof discharged** at
@@ -1206,10 +1307,15 @@ identifier-disjointness, [`STATE_MODEL.md`](STATE_MODEL.md) §4).
 **Claim shape:** `equality` — **Evidence status:** `proved` (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.25, 2026-10-23).
 **Classification:** metatheorem.
 
-**Discharged through:** `stdCSS-3` (explicitly restricted to the five kernel
-primitives and `E-GRAFT`, excluding `P-REBASE`, the other five Gate 6 cells,
-and the ten `stdCSS-3` constructors; H-4 capacity is relabeling-invariant;
-`spec/OPERATIONAL_SEMANTICS.md` §4.25, §4.40, 2026-11-18).
+**Discharged through:** `stdCSS-3` (2026-11-27: with `P-RELABEL`
+admitted as the command $\mathrm{relabel}_\sigma$, discharged as a law about
+commands on `C-SKIP`, `C-ADD-CHECK`, `C-DELETE-CHECK`, `C-SEQUENCE`,
+`E-GRAFT`, `E-SPLIT`, and `P-RELABEL` with a permutation of $Q$, with the
+relabeling after $m$ restricted to the child's namespace; `C-DIRECT-SUM` keeps
+the expression-level congruence of §4.25; excluding `C-COLUMN-CNOT`, `E-DECOUPLE`, `P-REBASE`, the other Gate 6 cells,
+and every expression constructor; H-4 capacity is relabeling-invariant;
+`spec/OPERATIONAL_SEMANTICS.md` §4.25, §4.40, §4.56. Previously restricted to
+the kernel five and `E-GRAFT` as a meta-level congruence, 2026-11-18).
 
 **Ledger status:** proved (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.25, 2026-10-23).
 
@@ -1222,7 +1328,28 @@ the separate expression-congruence qualification are superseded by this block
 (the scoping is absorbed into the statement).
 
 **Intended mechanization status:** Lean metatheorem after the kernel slices; input to
-Gate 6.
+Gate 6. **Progress (2026-11-27):** `Command.relabel` is mechanized with derived
+well-formedness (`wf_relabelState`), and the deletion clause is a law about
+commands (`relabel_delete_comm`, from `eval_delete_relabel` /
+`eval_delete_of_relabel`, `lean/CodeCalculus/Relabel.lean`). **Progress
+(2026-11-28):** the `C-SKIP` and `C-SEQUENCE` clauses are
+mechanized for commands that keep the namespace (`relabelConj_skip`,
+`relabelConj_seq`, over the predicate `RelabelConj`), so the law holds in
+Lean for every sequence of skips and deletions. The addition, graft, split,
+and permutation clauses are hand-derived only.
+The Lean ledger theorems use the sound reset for `relabel`, not the exact
+carry of §4.56.
+
+**Statement as a law about commands (2026-11-27, §4.56).** For $m$ in the
+scope above and $\sigma$ applicable to $S$:
+$\mathrm{Eval}(m;\ \mathrm{relabel}_{\sigma_m}, S, T) \iff
+\mathrm{Eval}(\mathrm{relabel}_\sigma;\ \sigma m, S, T)$, where $\sigma m$ is
+the transported command below and $\sigma_m$ is $\sigma$ restricted to the
+namespace of $m$'s child. That namespace is $Q(S)$ except after a graft, which
+removes its qubit. The restriction is needed: unrestricted, the law is
+**false** for `E-GRAFT`, because the relabeling after the graft is refused on
+the smaller namespace (§4.56). The clauses below are the meta-level form it
+rests on.
 
 **Statement (restated per the disposition).** For a permitted qubit
 relabeling $\sigma$ with $\tilde S=\sigma S\approx S$:
@@ -1238,6 +1365,13 @@ relabeling $\sigma$ with $\tilde S=\sigma S\approx S$:
  transported command **must** be used; minted identifiers agree because
  relabeling leaves `used` unchanged.
 - **Sequences and skip** compose pointwise from the two clauses.
+- **Split (identifier-stable, block-transported; 2026-11-27).**
+ $\mathrm{Eval}(\mathrm{split}_{Q_A;R}, S, S')$ iff
+ $\mathrm{Eval}(\mathrm{split}_{\sigma Q_A;R}, \tilde S, \widetilde{S'})$.
+- **Relabeling itself (2026-11-27).** $\mathrm{relabel}_\sigma;\
+ \mathrm{relabel}_\tau = \mathrm{relabel}_{\tau\circ\sigma}$, and
+ $\mathrm{relabel}_\sigma;\ \mathrm{relabel}_{\sigma^{-1}}$ has the
+ evaluations of $\mathrm{skip}$.
 - **Expression congruence (scoped).** For $\oplus$, the congruence holds for
  relabelings applied uniformly to the whole sum: a global bijection preserves
  disjointness ($\sigma Q_A\cap\sigma Q_B=\sigma(Q_A\cap Q_B)$), and used-set
@@ -1247,7 +1381,10 @@ relabeling $\sigma$ with $\tilde S=\sigma S\approx S$:
  disposition.
 
 `P-REBASE` remains deferred in the MVP: its clause cannot be exercised until
-support-sensitive applicability is formalized.
+support-sensitive applicability is formalized. `C-COLUMN-CNOT` is excluded
+because its argument $U$ is indexed by the position of a qubit in $Q$: a
+$\sigma$ that does not preserve the order of $Q$ conjugates $U$ by the
+re-sorting permutation, and that clause is not stated.
 
 **Hypotheses.** The presentation equivalence of proposal §3.2; the
 identifier-visibility reading, ratified at the walkthrough.
@@ -1281,7 +1418,9 @@ identifier-visibility reading, ratified at the walkthrough.
 **Discharged through:** `stdCSS-3` (discharged through `stdCSS-3`: state model
 and $\equiv$ unchanged after the 2026-10-29 $Q$ re-evidencing, all `stdCSS-3`
 constructors yield states on this model, and the §4.37 span properties respect
-$\approx$; `spec/OPERATIONAL_SEMANTICS.md` §4.8, §4.40, 2026-11-18).
+$\approx$, including the frame-reading predicates of `JUDGMENT_LAYER.md` §2h
+Rows C–F; `spec/OPERATIONAL_SEMANTICS.md` §4.8, §4.40, 2026-11-18; §4.53,
+2026-11-27).
 
 **Ledger status:** proved (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.8, 2026-10-20).
 
@@ -1378,7 +1517,10 @@ with `stdCSS-3` expression constructors entering at chain position $0$;
 explicitly restricted away from mixed opposite-polarity distance compositions,
 which stay `open`, and future-$\Pi$ certificate context mutation by `Eval`,
 with `W13` relative to the recorded L3 inventory;
-`spec/OPERATIONAL_SEMANTICS.md` §4.11, §4.37, §4.40, 2026-11-18).
+`spec/OPERATIONAL_SEMANTICS.md` §4.11, §4.37, §4.40, 2026-11-18; extended to
+the frame-reading predicates of `JUDGMENT_LAYER.md` §2h Rows C–F along
+`C-SKIP` / `C-ADD-CHECK` / `C-SEQUENCE` chains and restricted away from
+carrying them across any other command, §4.53, 2026-11-27).
 
 **Ledger status:** proved (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.11, 2026-10-20).
 
@@ -1621,7 +1763,7 @@ including §4.37 and §4.39; explicitly restricted away from conditional
 priced/certificate/honest-layout cells, §2j family-level transport,
 `A-QUOTIENT` §2i, and unadmitted candidates; full Lean mechanization stays open
 and Gate 5 remains unchecked; `spec/OPERATIONAL_SEMANTICS.md`
-§4.11, §4.40, §4.42, 2026-11-18 / 2026-11-25). Covers the full `stdCSS-3` inventory including the v0.3.x items of `spec/VERSIONING.md` §5.2; see *Re-discharge status of metatheorems*, *Scope of `stdCSS-3`*.
+§4.11, §4.40, §4.42, 2026-11-18 / 2026-11-25; §4.53, 2026-11-27, for Row A's any-angle `C-ADD-CHECK` cell and `JUDGMENT_LAYER.md` §2h Rows C–F). Covers the full `stdCSS-3` inventory including the v0.3.x items of `spec/VERSIONING.md` §5.2 and the `v0.3.2` fold of §5.3; see *Re-discharge status of metatheorems*, *Scope of `stdCSS-3`*.
 
 **Ledger status:** proved (hand derivation `spec/OPERATIONAL_SEMANTICS.md` §4.11, 2026-10-20).
 
@@ -1654,16 +1796,20 @@ The expanded-operation-set mechanization is
 `SeamCertSound` and proved for `AdmissibleSeam`. It covers the kernel
 commands, `E-GRAFT`, all five unary Gate 6 moves, `Command.cnotSwap` (through
 the well-formedness premise `Eval.cnotSwap` carries: `instCnotSwapWF` restates
-that premise via `wf_of_eval_all` and `eval_cnotSwap_k` relies on it, while
-I1–I5 preservation under an invertible column map $U$ remains hand-derived at
-§4.42 and not mechanized in Lean), `C-DIRECT-SUM`,
-`E-GLUE` (uncertified and certified under `seamCert`), and all seventeen
+that premise via `wf_of_eval_all` and `eval_cnotSwap_k` uses the derivation `wf_cnotSwapState` and not that premise, while I1–I5 preservation under invertible $U$ (§4.42) is derived in Lean from the parent's well-formedness by `wf_cnotSwapState` (`CnotWellFormedness.lean`)), `C-DIRECT-SUM`,
+`E-GLUE` (uncertified and certified under `seamCert`), and all twenty
 admitted `StateExpr` constructors; the conditional priced cells are mechanized elsewhere
 (`PricedInterval.lean`, `Gate6Exact.lean`). The two derivation systems
-relate by documentation only: `Soundness.lean` / `TermSoundness.lean` keep
-the `Nat`-valued sentinel reading for fixed-namespace rows, while
-`ExpandedSoundness.lean` is the mechanization of §4.11 over the expanded
-operation set.
+are related by a proved translation (2026-11-28):
+`Derives.toExt` (`lean/CodeCalculus/DerivesTranslation.lean`) turns every
+derivation of `Derives` into one of `ExtDerives` on the same chain, and
+`derives_sound_ext` concludes its truth from `ext_judgment_soundness`.
+`Soundness.lean` / `TermSoundness.lean` keep the `Nat`-valued sentinel
+reading for fixed-namespace rows. **The Lean statement to cite for this
+obligation is `ext_judgment_soundness_of_term`**
+(`lean/CodeCalculus/ExpandedSoundness.lean`); its hypotheses are listed in
+`lean/README.md`, *The mechanized soundness statement*. It is a theorem about
+the transcribed derivation system and does not make the calculus sound.
 Scope of the slice: the instantiation cells proved are skip's
 identity (every field of the §4.11 list — input and output state coincide, so
 the identity holds under any reading of the distance fields: `dX` and `dZ` are
@@ -1852,8 +1998,18 @@ transcribed in [`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2b and
 laws §4.13 derives and on price truth as premises over an uninterpreted
 distance measure, with the `k = 0` hypothesis and the three monotonicity
 hypotheses guarded by well-formedness of the input state since 2026-10-29; the `k = 0` hypothesis is discharged for the exact distance
-(`exactDist_k0`, `lean/CodeCalculus/ExactPeel.lean`, 2026-11-11); witnesses, strict improvement, and `certify`/`prune` remain
-outside this slice.
+(`exactDist_k0`, `lean/CodeCalculus/ExactPeel.lean`, 2026-11-11). Since
+2026-12-03 (`lean/CodeCalculus/PricedExact.lean`) the statement
+is instantiated for the exact distance with every distance law proved
+(`priced_interval_soundness_exact`). The priced deletion and graft cells are
+theorems from a stated price definition (`priced_delete_sound_exact`,
+`priced_graft_sound_exact`, with `DeletionPriceTrue` and `GraftExposeTrue`),
+so price truth is the only premise left. Witness tightening
+(`tightenWitness_sound`, `witness_ge_lower`) and the `certify` and `prune`
+verdicts (`ledgerVerdict_certify_sound`, `ledgerVerdict_prune_sound`,
+`verdict_after_step_exact`) are in the slice. Strict improvement and the two
+`E-PEEL` prices remain outside it, and nothing proves that a supplied price
+is true.
 
 **Statement.** If each input ledger interval contains the corresponding exact
 distance and every supplied conditional price, lower bound, strict-improvement
@@ -1924,14 +2080,14 @@ $n \le 8$. Its boundary statement limits these negatives to $n \le 20$
 parents and witness search up to weight 6-8. These are cited as evidence
 about where the moves *pay*, not about the transport rules. The consumer's
 own measurement, on the pinned challenge commit, is in
-`machine/experiments/issue21_challenge_replay.py`:
+`machine/experiments/pinned_challenge_replay.py`:
 the deletion chain prunes target 4 with zero exact-distance remeasurements in
 the consumer path, and the graft's transported upper bound is exact on its
 instance.
 
 **A note on the measuring instrument.** The evidence used against this
 obligation includes a post-hoc exact-distance oracle in
-`machine/experiments/issue21_challenge_replay.py`, and that oracle was wrong twice before 2026-10-20: it
+`machine/experiments/pinned_challenge_replay.py`, and that oracle was wrong twice before 2026-10-20: it
 returned the first logical in integer order rather than the minimum-weight
 one, and it enumerated bit positions rather than the state's qubit labels.
 The second error reported a grafted child's distance as 1 where it is 2, and
@@ -1974,7 +2130,7 @@ required) display/twisted certificates; the consumer validates input shape and
 consistency against validated lifted witnesses, never the truth of supplied
 factor lower bounds.
 
-**Extended 2026-11-25 (issue #546):** `split_block_intervals` (`JUDGMENT_LAYER.md`
+**Extended 2026-11-25:** `split_block_intervals` (`JUDGMENT_LAYER.md`
 §2c, §2f; `OPERATIONAL_SEMANTICS.md` §4.48; `machine/consumer.json`) supplies
 restriction-display intervals $[L_A, U_A]$ and $[L_B, U_B]$ with a nonempty
 evidence reference for `E-SPLIT`; the consumer validates shape and structural
@@ -2196,6 +2352,54 @@ single connected graph, and deleting it exposes them in both predicates.
 The group predicate needs no cross-sector reduction on this all-X display; it
 was already split.
 
+## `OBL-PUNCTURE-HOLE-PRICE` — The `E-PUNCTURE` hole-price conditional cell
+
+**Taxonomy IDs:** `E-PUNCTURE`.
+
+**Semantic-contract field:** admission rule item 5
+(`logical-parameter-honest`) for the puncture under supplied minima.
+
+**Claim shape:** `equality` under a hypothesis.
+
+**Classification:** conditional judgment cell. It is sound relative to the
+supplied values being the avoidance minimum and the hole price of the
+puncture, which the consumer does not check.
+
+**Evidence status:** `proved` (hand derivation
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.29, *Hole-price
+cell*, 2026-11-28) for the relation and the bookkeeping. The supplied minima
+are inputs and are never `proved` by this entry.
+
+**Introduced in:** `stdCSS-3`, patch-level inventory admitted under
+[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-28; §5.3a).
+
+**Intended mechanization status:** not mechanized. The Lean Gate 6
+transformers (`gate6_interval_soundness`) cover the unpriced `E-PUNCTURE`
+reset only. Executable consumer: `machine/intervals.py` (`puncture_price`
+hypothesis on the `E-PUNCTURE` transport), tested in
+`machine/test_puncture_hole_price.py`.
+
+**Statement.** Let `E-PUNCTURE` at $q$ take a parent $C$ to a child $C'$, and
+let $C_q$ be $C$ with every displayed row through $q$ deleted. For a sector
+$\sigma$, let $w_{\mathrm{avoid},\sigma}(q)$ be the least weight of a
+$\sigma$-logical of $C$ avoiding $q$, and $w_{\mathrm{hole},\sigma}(q)$ the
+least weight of a $\sigma$-logical of $C_q$ avoiding $q$ that is not a
+$\sigma$-logical of $C$, each $+\infty$ when no such operator exists. Then
+$d_\sigma(C') = \min(w_{\mathrm{avoid},\sigma}(q),
+w_{\mathrm{hole},\sigma}(q))$. Consequently, for a parent ledger with sector
+lower endpoint $L_\sigma \le d_\sigma(C)$: with both minima supplied the
+child interval is that point; with the hole price alone it is
+$[\min(L_\sigma, w_{\mathrm{hole},\sigma}),\ w_{\mathrm{hole},\sigma}]$;
+with the avoidance minimum alone it is $[0,\ w_{\mathrm{avoid},\sigma}]$.
+
+**Explicit non-claims.** The cell derives no price. It reads no layout and no
+patch geometry. It does not accept the D2 lower bound, and the four-term
+expression of [`JUDGMENT_LAYER.md`](JUDGMENT_LAYER.md) §2f is not an input to
+it. The full hole-punch price stays `unavailable`.
+
+**Owed.** A Lean counterpart, conditional on the hypothesis, in the shape of
+`gate6_interval_soundness`.
+
 ## `OBL-EXTEND-DISTANCE-LOSS` — The `E-EXTEND` distance-loss conditional cell
 
 **Taxonomy IDs:** `E-EXTEND`.
@@ -2218,11 +2422,13 @@ $\max(0, L_\tau - \ell_\tau)$ is a sound bound. The hypothesis itself is an
 input and is never `proved` by this entry.
 
 **Introduced in:** `stdCSS-3`, patch-level inventory admitted under
-[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-26, issue #677; §5.3).
+[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-26; §5.3).
 
-**Intended mechanization status:** not mechanized. The Lean Gate 6
-transformers (`gate6_interval_soundness`) cover the unpriced `E-EXTEND`
-cell only. Executable consumer: `machine/intervals.py`
+**Intended mechanization status:** mechanized conditionally on the
+hypothesis since 2026-11-28 (`extend_loss_transformer_sound`,
+`lean/CodeCalculus/ExtendDistanceLoss.lean`; *Lean counterpart* below). The
+Lean Gate 6 transformers (`gate6_interval_soundness`) cover the unpriced
+`E-EXTEND` cell only. Executable consumer: `machine/intervals.py`
 (`extend_distance_loss` hypothesis on the `E-EXTEND` transport), tested in
 `machine/test_extend_distance_loss.py`.
 
@@ -2234,8 +2440,15 @@ $d'_\tau \ge d_\tau - \ell_\tau$, then $d'_\tau \ge \max(0, L_\tau -
 $d' \ge \min(\underline{d}'_X, \underline{d}'_Z)$, where an unpriced
 sector's $\underline{d}'$ is $0$.
 
-**Owed.** A Lean counterpart, conditional on the hypothesis, in the shape of
-`gate6_interval_soundness`.
+**Lean counterpart (2026-11-28).**
+`extend_loss_transformer_sound` (`lean/CodeCalculus/ExtendDistanceLoss.lean`),
+in the shape of the per-cell theorems of `Gate6Soundness.lean`: the
+transformer `extendLossLedger` is sound under the supplied relation
+$d'_\tau \ge d_\tau - \ell_\tau$ for each priced sector. The relation is a
+hypothesis of the theorem and is not proved. Where the consumer refuses a
+loss for a sector whose parent lower endpoint is $+\infty$, the Lean
+transformer returns the reset endpoint $0$. The theorem is not folded into
+`gate6_interval_soundness`, whose `E-EXTEND` case stays the unpriced one.
 
 ## `OBL-GATE6-CSS-EXTENSIONS` — Sound admission of the CSS-level Gate 6 extensions
 
@@ -2281,20 +2494,21 @@ constructor `StateExpr.glue` (`glue_state_transformer_sound`,
 `glue_expr_sound`, `glue_expr_sound_exact`); the direct-sum law for the
 exact distance is `exactDist_directSumState` (`ExactDirectSum.lean`), on
 well-formed factors with disjoint namespaces, so `glue_expr_sound_exact`
-keeps the seam certificate's equality (the §2e cell hypothesis, by
-decision) and the factors' well-formedness, and the glued state's
+keeps only the factors' well-formedness (`glueLedger` sets every upper
+endpoint to $+\infty$; the seam certificate is an admission premise and
+sets no endpoint, §2e), and the glued state's
 well-formedness stays a premise of `EvalExpr.glue`. The measure-generic
 statements `directSum_sound` and `glue_transformer_sound` keep an
 unconditional direct-sum hypothesis that the exact distance does not
 satisfy; their exact-distance counterparts take the law at the two
 factors. For the closed term these are `glue_transformer_sound_at`,
 `glue_transformer_sound_exact`, and `glue_term_sound_exact`,
-which keep the seam certificate's equality as the cell hypothesis and
-have no other hypothesis about a distance. In `Gate6Soundness.lean`
+which have no hypothesis about a distance. Upper endpoints come only from
+witnesses validated in the child (`glue_expr_tighten_sound_exact`,
+`glue_witness_closes_z_of_admissibleA/B`, `GlueExtraction.lean`). In `Gate6Soundness.lean`
 `E-GLUE` is read as the closed term
 `⟨glueCommand seams, directSum (base A) (base B)⟩` of the existing
-language; no constructor is added, and the seam certificate's equality
-enters as the hypothesis `hcert`. Mechanization progress, not a status
+language; no constructor is added. Mechanization progress, not a status
 upgrade.
 
 **Classification:** framework admission obligation (Gate 6).
@@ -2340,10 +2554,10 @@ recorded in the decision log.
 | `P-REBASE` | §4.26 (typed transition, GL-ness) | §4.26 (span/`n`/`k`/distance identity) | §4.32 (identity transformer); `JUDGMENT_LAYER.md` §2b row |
 | `E-LOCAL-HADAMARD` ($T=Q$) | §4.27(a) | §4.27(a) (sector distance exchange, $d'=d$) | §4.32 (swap transformer); `JUDGMENT_LAYER.md` §2b |
 | `E-LOCAL-HADAMARD` (split subset, 2026-11-26) | §2 card, §4.27(b) (splitting guard, canonical update, canonical mint) | §4.27(b) ($n'=n$, $k'=k$, $d'=d$; $T$-split sector distances) | §4.32 (carry-full, floor-sector transformer; Lean mechanizes the coarser floor at `L.full.lower`); `JUDGMENT_LAYER.md` §2b |
-| `E-PEEL` | §4.28 (applicability, injectivity) | §4.28 (`n'`, `k'` exact); the two sector distances exact as $d_\tau'=w_{\mathrm{avoid},\tau}(q)$ and $d_\sigma'=\min(d_\sigma,w_{\mathrm{expose},\sigma}(q))$ (2026-11-10), conditional on the consumer-supplied minima as the §2a price cells | §4.32 (selected-sector lower carries, opposite-sector lower carries less one and upper carries, full distance the minima of the sector endpoints); `JUDGMENT_LAYER.md` §2b admitted carries and §2a price cells; mechanized `peelLedger`, `peel_transformer_sound` |
-| `E-PUNCTURE` | §4.29 (applicability, structural effects) | §4.29 (`n'`, `k'` exact); the reduction to deletions followed by a free-qubit removal recorded 2026-11-10, whose price is the hole price, not admitted | §4.32 (reset transformer; no carried endpoint derivable, both directions refuted); `JUDGMENT_LAYER.md` §2b reset |
+| `E-PEEL` | §4.28 (applicability, injectivity) | §4.28 (`n'`, `k'` exact); the two sector distances exact as $d_\tau'=w_{\mathrm{avoid},\tau}(q)$ and $d_\sigma'=\min(d_\sigma,w_{\mathrm{expose},\sigma}(q))$ (2026-11-10), conditional on the consumer-supplied minima as the §2a price cells; when $e_q\in S_\tau$ both are equalities with no supplied input (§4.61, 2026-12-03, hand derivation only) | §4.32 (selected-sector lower carries, opposite-sector lower carries less one and upper carries, full distance the minima of the sector endpoints); `JUDGMENT_LAYER.md` §2b admitted carries and §2a price cells; mechanized `peelLedger`, `peel_transformer_sound` |
+| `E-PUNCTURE` | §4.29 (applicability, structural effects) | §4.29 (`n'`, `k'` exact); the reduction to deletions followed by a free-qubit removal recorded 2026-11-10, whose price is the hole price; the conditional cell taking it as a supplied input is `OBL-PUNCTURE-HOLE-PRICE` (2026-11-28) and is not covered by this row | §4.32 (reset transformer; no carried endpoint derivable, both directions refuted); `JUDGMENT_LAYER.md` §2b reset |
 | `E-EXTEND` | §4.30 (applicability, canonical mint) | §4.30 (`n'`, `k'` exact) | §4.32 (carry/reset under the stated hypotheses); `JUDGMENT_LAYER.md` §2b row |
-| `E-GLUE` | §4.31 (applicability, state update) | conditional — seam certificate hypothesis (Theorem 4 / claim 7.4 for $d_Z(Q)=\min(d_A,d_B)$); lower endpoints sound without it (§4.31) | §4.32 (lower endpoints sound without certificate; upper endpoints from witnesses); `JUDGMENT_LAYER.md` §2b/§2e |
+| `E-GLUE` | §4.31 (applicability, state update) | conditional — $d_Z(Q)=\min(d_A,d_B)$ holds iff `AdmissibleSeam` (a minimum-weight factor $Z$ representative survives; Theorem 4 / claim 7.4 for the family-level reading, for which the seam certificate is recorded evidence, not a guarantee); the consumer checks it per instance by validating that representative in the child and takes no endpoint from the certificate; lower endpoints sound without it (§4.31) | §4.32 (lower endpoints sound without certificate; every upper endpoint, Z included, from witnesses valid in the child, with no hypothesis); `JUDGMENT_LAYER.md` §2b/§2e |
 | `E-SPLIT` | §4.48 (separating deletion `split(Q_A; R)`, derived over `C-DELETE-CHECK`; two-state projection refused) | §4.48 (`n'=n`, `k'=k+\|R\|` exact; $d_\sigma(C') = \min(d_\sigma(C'\vert_A), d_\sigma(C'\vert_B)) = \min(d_\sigma(C), w_{\mathrm{del},\sigma}, w_{\mathrm{exp},\sigma})$ exact); priced block-interval cell conditional on `split_block_intervals` | §4.48 (unpriced: upper endpoints carry, lower endpoints reset to $0$, exact unpriced `unavailable`; priced: $[\min(L_A, L_B), \min(U_A, U_B, U_\sigma)]$, sound and monotone); mechanized in `SplitCommand.lean`, `Gate6Soundness.lean`, `Gate6Exact.lean` |
 
 The `definition` column discharges the typed-transition and applicability
@@ -2631,7 +2845,7 @@ conservative extension of the regular lift).
 [`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.49, 2026-11-26).
 
 **Introduced in:** `stdCSS-3`, patch-level inventory admitted under
-[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-26, issue #675; §5.3).
+[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-26; §5.3).
 
 **Intended mechanization status:** not mechanized. No Lean production or
 theorem covers the subgroup argument. The Lean `liftTable` production and
@@ -2659,6 +2873,62 @@ right action $cH \mapsto cnH$ on $G/H$:
 closure and the normalizer premise), and the orthogonality and
 well-formedness theorems. Until it lands, the evidence is the hand derivation
 and the machine tests only.
+
+## `OBL-BRUHAT-MONOMIAL-BOOTSTRAP` — Output well-formedness and parameters of `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`
+
+**Taxonomy IDs:** `L-BRUHAT`, `L-MONOMIAL`, `L-BOOTSTRAP`.
+
+**Semantic-contract field:** admission rule item 4 (`state-sound`) and item 5
+(`logical-parameter-honest`).
+
+**Claim shape:** `preservation` (output well-formedness on every evaluation)
+and `equality` ($n$ for all three, and $k = |\Gamma|$ for `L-MONOMIAL`).
+
+**Classification:** definition and theorem (constructor well-formedness and
+structural parameters).
+
+**Evidence status:** `proved` (hand derivations
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.50–§4.52,
+2026-11-27). The `L-BRUHAT` derivation rests on three classical facts about
+Coxeter groups that it cites and does not re-prove (§4.50, *Classical facts
+cited*).
+
+**Introduced in:** `stdCSS-3`, patch-level inventory admitted under
+[`VERSIONING.md`](VERSIONING.md) §4.2 (2026-11-27; §5.3a).
+
+**Intended mechanization status:** partly mechanized. The Lean productions
+`StateExpr.bruhat`, `StateExpr.monomial`, `StateExpr.bootstrap`, their
+`EvalExpr` rules and denotation cases, `evalExpr_*_wf` and `evalExpr_*_n`
+(`ConstructorAssembly.lean`), and kernel-checked instances
+(`ConstructorInstances.lean`) cover single-valuedness, well-formedness from the
+commutation premise, and $n$. The implications from thinness, from the downset
+conditions, and from the bootstrap equation to commutation, and the closed form
+$k = |\Gamma|$, are not mechanized. Executable consumer implementation in
+`machine/constructors.py` (`bruhat_code`, `monomial_code`, `bootstrap_code`),
+tested in `machine/test_gate7_constructors.py`.
+
+**Statement.**
+
+1. *`L-BRUHAT`.* For a crystallographic Coxeter matrix $M$, reduced words
+   $w_1, \dots, w_r$ and $p \ge 1$, the natural rows of
+   `bruhat(M; w₁, …, w_r; p)` have pairwise even cross-sector overlap, so the
+   evaluation is a well-formed state, with $n = |D_p|$.
+2. *`L-MONOMIAL`.* For downsets with
+   $\varnothing \in \Gamma \subseteq \Delta \subseteq \Delta^\perp$, the evaluation
+   of `monomial(m; Δ; Γ)` is a well-formed state with no dropped row,
+   $n = 2^m - |\Gamma|$ and $k = |\Gamma|$.
+3. *`L-BOOTSTRAP`.* When every solution satisfies the bootstrap equation, the
+   natural rows of `bootstrap(H₁, …, H_p; q, w; sols)` have pairwise even
+   cross-sector overlap, so the evaluation is a well-formed state, with
+   $n = \dim C_q$.
+
+No distance claim is made. A distance enters only through sourced bounds and
+validated witnesses (`OBL-PRICED-INPUT-SEMANTICS`). The closed-form distance
+of the `L-MONOMIAL` source is such an input, never a cell.
+
+**Owed.** Lean proofs of the three commutation implications and of
+$k = |\Gamma|$. Until they land, the evidence for those steps is the hand
+derivation and the machine tests only.
 
 ## `OBL-CONDITIONAL-CONSTRUCTOR-CELLS` — Conditional distance cells and factor-to-child witness lifting for admitted constructors
 
@@ -2783,32 +3053,34 @@ not apply without an explicit twisted-double certificate.
 `E-EXTEND`, `C-SEQUENCE`.
 
 **Semantic-contract field:** Gate 7 completeness decision (`GATES.md` §10;
-`TAXONOMY.md`, *Completeness feasibility decision (Gate 7, issue #606)*).
+`TAXONOMY.md`, *Completeness feasibility decision (Gate 7)*).
 
 **Claim shape:** `reachability` (code-level generation and transition
 completeness over the elementary move fragment, up to canonical identifier
 allocation).
 
-**Evidence status:** `open` (scoped feasibility argument recorded 2026-11-25,
-issue #606; full dated hand derivation and Lean mechanization owed).
+**Evidence status at `stdCSS-3` / `v0.3.2`:** `open` (scoped feasibility
+argument recorded 2026-11-25; full dated hand derivation and Lean
+mechanization were then owed).
 
 **Classification:** metatheorem (Gate 7 completeness obligation; axis-4 shape
 obligation under [`VERSIONING.md`](VERSIONING.md) §4.1).
 
 **Introduced in:** `stdCSS-3` / `v0.3.2` (opened 2026-11-25 by maintainer
-decision, MathysRennela, issue #606; folded into `stdCSS-3` / `v0.3.2` by
-maintainer decision 2026-11-26; stays `open` and moves no `discharged-through`
-value).
+decision, MathysRennela; folded into `stdCSS-3` / `v0.3.2` by
+maintainer decision 2026-11-26; evidence status at that release was `open`,
+with no `discharged-through` value).
 
-**Ledger status:** `open`. Feasibility sketch recorded in
-[`TAXONOMY.md`](TAXONOMY.md) (*Completeness feasibility decision*, 2026-11-25).
-Opening this obligation establishes no completeness theorem and makes no claim
-about judgment inferability or distance preservation.
+**Current outcome:** `false` (`CLAIMS.md`, *Outcome vocabulary*). Clause 1
+fails for the empty code because the generating fragment contains no `C-SKIP`;
+the mechanized counterexample is `empty_needs_skip` in
+[`OPERATIONAL_SEMANTICS.md`](OPERATIONAL_SEMANTICS.md) §4.59. `false` is the
+claim outcome, not an evidence status. The `open` evidence status above is the
+historical status at `stdCSS-3` / `v0.3.2`.
 
-**Intended mechanization status:** Lean 4 metatheorem over `EvalExpr` / `Eval`
-(`StateExpr.empty`, `Command.delete`, `Command.addStab`, `Command.puncture`,
-`Command.extend`, `Command.seq`), extending `OBL-FIXED-NAMESPACE-REACHABILITY`
-across finite qubit namespaces under the H-4 capacity predicate.
+**Refutation mechanization:** Lean 4 theorem `empty_needs_skip` in
+`lean/CodeCalculus/Reachability.lean`; no proof of the false statement is
+claimed.
 
 **Statement.** Fix the elementary fragment consisting of the nullary seed
 `L-EMPTY` and the elementary commands `C-DELETE-CHECK`, `C-ADD-CHECK`,
@@ -2837,10 +3109,10 @@ $|\Delta| = 1, \vec u = \varnothing$), and `C-SEQUENCE`.
 qubit namespaces $Q, Q_1, Q_2 \subset \mathbb{N}$ and satisfy the H-4 capacity
 bounds above.
 
-**Conclusion and explicit non-claims.** Establishes code-level generation and
-transition reachability of all finite standard CSS codes (within H-4 capacity)
-using strictly elementary single-qubit and single-check moves. Explicitly does
-**not** claim:
+**Intended conclusion and explicit non-claims (the statement is refuted).**
+If true, the statement would establish code-level generation and transition
+reachability of all finite standard CSS codes (within H-4 capacity) using
+strictly elementary single-qubit and single-check moves. It does **not** claim:
 
 - judgment completeness, distance inferability, or distance-preserving paths
   (`design/SCOPE.md` §2 and `spec/GATES.md` §11 remain binding; the check-free
@@ -2867,7 +3139,129 @@ using strictly elementary single-qubit and single-check moves. Explicitly does
 **Known edge cases and counterexamples.** Capacity exhaustion past 70,000
 identifiers blocks the addition phase (H-4); `n = 0` (`L-EMPTY`) is reached
 from any check-free state by `E-PUNCTURE` (§4.29, `TAXONOMY.md` derivation
-(U1)).
+(U1)). The empty code is the counterexample to clause 1: a command in the
+generating fragment without `C-SKIP` cannot leave `empty` with the same display
+(§4.59, `empty_needs_skip`).
+
+---
+
+## `OBL-ELEMENTARY-CODE-REACHABILITY` — Code-level generation and variable-namespace reachability over the elementary fragment
+
+**Taxonomy IDs:** `L-EMPTY`, `C-SKIP`, `C-DELETE-CHECK`, `C-ADD-CHECK`,
+`E-PUNCTURE`, `E-EXTEND`, `C-SEQUENCE`.
+
+**Semantic-contract field:** Gate 7 completeness decision (`GATES.md` §10;
+`TAXONOMY.md`, *Completeness feasibility decision (Gate 7)*).
+
+**Claim shape:** `reachability` (code-level generation and transition
+completeness over the elementary move fragment, up to canonical identifier
+allocation).
+
+**Evidence status:** `proved` (hand derivation
+`spec/OPERATIONAL_SEMANTICS.md` §4.59, 2026-11-28; both clauses
+mechanized in `lean/CodeCalculus/Reachability.lean`). Until 2026-11-28 the
+status was `open`, on the feasibility argument of 2026-11-25.
+
+**Classification:** metatheorem (Gate 7 code-level reachability; new axis-4
+shape under [`VERSIONING.md`](VERSIONING.md) §4.1).
+
+**Introduced in:** `stdCSS-3` (unreleased; selected for `v0.3.3` by
+maintainer decision, 2026-11-30; release date unset).
+
+**Ledger status:** proved (hand derivation §4.59, 2026-11-28), on the
+statement below. No `discharged-through` value is assigned: that value is a
+release decision and is not made by the derivation. The obligation makes no
+claim about judgment inferability or distance preservation.
+
+**Mechanization status:** Lean 4, over `EvalExpr` / `Eval`
+(`lean/CodeCalculus/Reachability.lean`, no `sorry`, no axiom beyond `propext`
+and `Quot.sound`): `elementary_generation_complete` (clause 1),
+`elementary_transition_complete` (clause 2), `constructor_reachable`,
+`used_subset_of_eval`, `exact_reachability_fails`, and `empty_needs_skip`.
+The Lean namespace is a list, so agreement of namespaces is stated as equality
+of member sets, and agreement of displays as equality of the sector and
+support of each row in display order (`SameDisplay`).
+
+**Statement.** Fix the elementary fragment consisting of the nullary seed
+`L-EMPTY` and the elementary commands `C-SKIP`, `C-DELETE-CHECK`,
+`C-ADD-CHECK`, `E-PUNCTURE`, `E-EXTEND` (restricted to single bare-qubit
+additions $|\Delta| = 1, \vec u = \varnothing$), and `C-SEQUENCE`.
+
+1. *(Elementary generation completeness)* For every well-formed presented CSS
+   state $C = (Q, X, Z, \mathsf{pres}, \mathsf{used})$ with
+   $\dim X + \dim Z \le 70{,}000$, there exists a finite command $m$ in
+   `{C-SKIP, E-EXTEND (|Δ|=1, u⃗=∅), C-ADD-CHECK, C-SEQUENCE}` such that
+   $\mathrm{EvalTerm}(m \triangleright \mathrm{empty}, C')$ holds for a
+   well-formed state $C'$ with $Q' = Q$ and the displayed rows of $C'$ equal,
+   in sector and support and in display order, to those of $C$. Hence
+   $X' = X$ and $Z' = Z$, and $\mathsf{used}'$ is canonically minted from
+   $\varnothing$, of cardinality $\dim X + \dim Z$.
+2. *(Variable-namespace elementary transition completeness)* For any two
+   well-formed presented CSS states $C_1$ on $Q_1$ and $C_2$ on $Q_2$
+   satisfying the H-4 capacity bound
+   $|\mathsf{used}(C_1)| + \dim X_2 + \dim Z_2 \le 70{,}000$, there exists a
+   finite command $m$ in
+   `{C-SKIP, C-DELETE-CHECK, C-ADD-CHECK, E-PUNCTURE, E-EXTEND (|Δ|=1, u⃗=∅), C-SEQUENCE}`
+   such that $\mathrm{Eval}(m, C_1, C')$ holds for a well-formed state $C'$
+   with $Q' = Q_2$ and the displayed rows of $C'$ equal, in sector and support
+   and in display order, to those of $C_2$ (extending
+   `OBL-FIXED-NAMESPACE-REACHABILITY` across distinct finite namespaces).
+
+**Statement identity.** This is a new obligation, distinct from the
+`stdCSS-3` / `v0.3.2` `OBL-ELEMENTARY-COMPLETENESS` statement, which remains
+unchanged and is false at the empty code because its fragment omits `C-SKIP`
+(§4.59; `empty_needs_skip`). The corrected theorem here also uses agreement on
+display rather than exact equality of the row spaces and namespace.
+
+**Hypotheses.** Input and target states are well-formed (I1–I5) over finite
+qubit namespaces $Q, Q_1, Q_2 \subset \mathbb{N}$ and satisfy the H-4 capacity
+bounds above.
+
+**Conclusion and explicit non-claims.** Establishes code-level generation and
+transition reachability of all finite standard CSS codes (within H-4 capacity)
+using strictly elementary single-qubit and single-check moves, and with it
+that the output of every admitted constructor is generated from `L-EMPTY` by
+elementary moves up to display (§4.59, Corollary 1). Explicitly does **not**
+claim:
+
+- judgment completeness, distance inferability, or distance-preserving paths
+  (`design/SCOPE.md` §2 and `spec/GATES.md` §11 remain binding; the check-free
+  bridge collapses distance to at most 1 along intermediate states). §4.59
+  records where judgment completeness fails and where it holds;
+- presentation-exact (`≡`) reachability. It is `false`: `used` is monotone
+  along every evaluation, so a state `≡` to $C_2$ is reachable from $C_1$ only
+  if $\mathsf{used}(C_1) \subseteq \mathsf{used}(C_2)$ (§4.59, Propositions 1
+  and 2; `exact_reachability_fails`). The pairs that are `≡`-reachable by the
+  elementary fragment are characterized in §4.59, Theorem 4
+  (`exact_reach_iff`, 2026-12-02). That theorem is a separate
+  result and is not a clause of this obligation;
+- family-internal transition completeness for named structured families
+  (`L-HGP`, `L-LIFTED`, `L-BALANCED`) or bounded-weight LDPC codes: in
+  [`TAXONOMY.md`](TAXONOMY.md) (*Family-closure matrix*), derivations
+  (H1)–(H5) show that `L-HGP` and `L-LIFTED` are not closed under
+  `C-ADD-CHECK`, `E-EXTEND` (H1), `C-DELETE-CHECK` (H2), `E-PUNCTURE` (H3),
+  `E-PEEL` (H4), and `E-GLUE` (H5), while for `L-BALANCED` only `E-PUNCTURE`
+  (H3) and `E-PEEL` (H4) are decided (`not closed`) and `C-DELETE-CHECK`,
+  `C-ADD-CHECK`, `E-EXTEND`, and `E-GLUE` remain `open` (B); the matrix
+  includes no bounded-weight LDPC family. Non-closure under a move does not
+  refute the existence of a family-internal path; it shows only that the
+  elementary bridge leaves these families, so this obligation
+  makes no family-internal or bounded-weight claim. The family-internal
+  statements are written out in [`TAXONOMY.md`](TAXONOMY.md)
+  (*Family-internal transition completeness*), where that for `L-HGP` is
+  `false` (§4.59, Proposition 6, 2026-11-29), that for `L-LIFTED` is `false`
+  (§4.59, Corollary 2, 2026-12-02), and that for `L-BALANCED` is `open`;
+- circular one-shot generation via matrix-taking constructors (`L-NESTED-CSS`,
+  `L-TANNER`, `L-TILE`, `L-MAPPING-CONE`, `L-SHEAF`, `L-CLIFFORD-IMAGE`).
+
+**Dependencies.** `OBL-WELL-FORMEDNESS-PRESERVATION` (§4.7, §4.29, §4.30,
+§4.43); `OBL-FIXED-NAMESPACE-REACHABILITY` (§4.17).
+
+**Known edge cases and counterexamples.** Capacity exhaustion past 70,000
+identifiers blocks the addition phase (H-4); the bound of clause 2 is
+necessary when $C_1$ is check-free (§4.59). `n = 0` (`L-EMPTY`) is reached
+from any check-free state by `E-PUNCTURE` (§4.29, `TAXONOMY.md` derivation
+(U1)), and from `empty` only by `C-SKIP`.
 
 ---
 
@@ -2896,7 +3290,7 @@ in `machine/` and `the issue tracker` only.
 | Cheap-first strict-improvement check | landed 2026-11-11; hardened 2026-11-11 | cheap witness path + optional bounded enumeration fallback with its own reason (`all_killed_by_enumeration`); admissibility of the added check enforced; randomized tests on well-formed states |
 | Tower sweep (`k_in > 1`) | landed 2026-11-11: level-data provider derived in `DERIVED_RELATIONS.md` §2a for arbitrary `k_in`; sweep at `n_in = 4`, `k_in` in 1, 2, 3 | `tower_level_data`, `tower_deletion_prices`, `tower_cost_table_size`; `machine/experiments/tower_sweep.py`; `machine/test_tower_sweep.py` |
 | Complexity-ladder documentation/benchmark | landed 2026-11-19: complexity-ladder table (cheap/bounded/hard bands) plus `E-PEEL` and bounded-search rows in `DERIVED_RELATIONS.md` section "Complexity ladder"; direct-sum benchmark recorded in `results.txt` (refreshed 2026-11-19); abstraction benchmarks for newly admitted providers remain owed | `DERIVED_RELATIONS.md` section "Complexity ladder" and the benchmark directory (`run_benchmark.py`, `README.md`, `results.txt`) |
-| Monomial-quotient specialization of `A-QUOTIENT` | admitted as specialization record; specialization row and conditional cell landed | `TAXONOMY.md` §2.15 specialization row; transfer-theorem conditional slot (`JUDGMENT_LAYER.md` §2i, existence recorded with no usable automatic bound); CSS-preserving applicability constraints checked consumer-side (`machine/quotient_specialization.py`, `machine/consumer.json`); duality-quotient instance routing recorded |
+| Monomial-quotient specialization of `A-QUOTIENT` | admitted as specialization record; specialization row and conditional cell landed; CSS-preserving instance admitted as the production `quotient(e; α)` 2026-11-27 (§4.58) | `TAXONOMY.md` §2.15 specialization row; transfer-theorem conditional slot (`JUDGMENT_LAYER.md` §2i, existence recorded with no usable automatic bound); CSS-preserving applicability constraints checked consumer-side (`machine/quotient_specialization.py`, `machine/consumer.json`); duality-quotient instance routing recorded |
 | Dressed-quotient constructor (`X-DRESSED-QUOTIENT`) | admitted to roadmap (extended-state layer) | refused for `v0.3.0` (2026-11-18); Gate 6 admission of the extended-state layer prerequisite remains open, with reopening conditions recorded in the diary entry |
 
 No item above is discharged by this disposition; each requires its own dated

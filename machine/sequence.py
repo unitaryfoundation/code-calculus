@@ -25,6 +25,15 @@ def apply_operation(state, operation):
     op = operation.get("op")
     if op == "C-SKIP":
         return state.skip()
+    if op == "C-DIRECT-SUM":
+        right_state = (operation.get("right_state")
+                       or operation.get("other_state")
+                       or operation.get("right")
+                       or operation.get("other")
+                       or operation.get("factor"))
+        if not isinstance(right_state, CodeState):
+            raise Malformed("C-DIRECT-SUM requires a right_state CodeState")
+        return CodeState.direct_sum(state, right_state)
     if op == "C-DELETE-CHECK":
         return state.delete_check(operation.get("row_id"))
     if op == "C-ADD-CHECK":
@@ -74,6 +83,21 @@ def apply_operation(state, operation):
         if "block" not in operation or "cut_ids" not in operation:
             raise Malformed("E-SPLIT requires both 'block' and 'cut_ids'")
         return state.split(operation["block"], operation["cut_ids"])
+    if op == "P-RELABEL":
+        allowed_keys = {"op", "mapping", "hypothesis", "witnesses"}
+        extra_keys = sorted(set(operation) - allowed_keys)
+        if extra_keys:
+            raise Malformed(
+                "P-RELABEL received unexpected key(s) %s; the canonical key is 'mapping'"
+                % ", ".join(repr(key) for key in extra_keys)
+            )
+        if "mapping" not in operation:
+            raise Malformed("P-RELABEL requires 'mapping'")
+        return state.relabel(operation["mapping"])
+    if op == "E-DECOUPLE":
+        from machine import decoupling
+        child, _info = decoupling.decouple(state, *decoupling.parse(operation))
+        return child
     if op == "E-GLUE":
         right_state = (operation.get("right_state")
                       or operation.get("other_state")
@@ -105,6 +129,13 @@ def apply_operation(state, operation):
                           or hypothesis.get("checks"))
         return state.glue(right_state, seam_checks=seam_checks,
                           seam_certificate=seam_certificate)
+    if op == "C-COLUMN-CNOT":
+        U = operation.get("U")
+        if U is None:
+            U = operation.get("matrix")
+        if U is None:
+            raise Malformed("C-COLUMN-CNOT requires 'U'")
+        return state.cnotSwap(U)
     raise Malformed("operation is outside the admitted evaluator subset: %s" % op)
 
 def run_sequence(document, operations, lower_bounds=None, target=None):

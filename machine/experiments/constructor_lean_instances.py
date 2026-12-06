@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from machine.certificates import identifier_rank, lean_state_term  # noqa: E402
-from machine.constructors import _group_spec  # noqa: E402
+from machine.constructors import _group_spec, sheaf_inputs  # noqa: E402
 from machine.state import Malformed  # noqa: E402
 from machine.priced_calculus import (  # noqa: E402
     CodeState,
@@ -69,7 +69,12 @@ well-formedness is the general theorem of the production
 generates from two permutation generators of `S_3` is the consumer's, and
 `twoblock_s3_gens` evaluates the two-block production on it.
 `nonassociative_table_refused` and `balanced_s3_left_action_refused` are two
-inputs the consumer refuses, failing the Lean typing checks. Agreement on these instances is evidence about the transcription,
+inputs the consumer refuses, failing the Lean typing checks.
+`sheaf_torus2` and `sheaf_twisted2` evaluate `L-SHEAF` on the 2 x 2 torus
+(constant coefficients, and a rank-2 local system with unipotent monodromy),
+and `sheaf_torus2_eq_nested` says the first is the `L-NESTED-CSS` state of
+its two coboundaries. `twoblock_poly_z7` is `L-GROUP-ALGEBRA` built from the
+cyclic-polynomial presentation `(P; f, g)`. Agreement on these instances is evidence about the transcription,
 not a proof that the two implementations agree on every input.
 """
 
@@ -253,6 +258,56 @@ def affine_matrix_term(matrix):
     return "[%s]" % ", ".join(
         "[%s]" % ", ".join("(%d, %d)" % (a, b) for a, b in row)
         for row in matrix)
+
+
+def sheaf_cells_term(cells):
+    return "[%s]" % ", ".join("(%d, %d)" % cell for cell in cells)
+
+
+def sheaf_incidences_term(incidences):
+    return "[%s]" % ", ".join(
+        "(%d, %d, %s)" % (face, cell, bool_matrix(matrix))
+        for face, cell, matrix in incidences)
+
+
+def torus_sheaf(length, stalk=1, twist=None):
+    """A sheaf on the length x length square torus: vertices, then horizontal
+    edges h(x, y) = (x, y)-(x + 1, y), vertical edges v(x, y) = (x, y)-(x, y + 1),
+    then faces; identity restriction maps except ``twist`` across the seam
+    x = length - 1 -> 0 (a local system with that monodromy)."""
+    eye = [[int(a == b) for b in range(stalk)] for a in range(stalk)]
+    seam = twist if twist is not None else eye
+    index, cells = {}, []
+    for kind, dim in (("p", 0), ("h", 1), ("v", 1), ("f", 2)):
+        for x in range(length):
+            for y in range(length):
+                index[(kind, x, y)] = len(cells)
+                cells.append((dim, stalk))
+    incidences = []
+    for x in range(length):
+        for y in range(length):
+            wrap = seam if x == length - 1 else eye
+            nx, ny = (x + 1) % length, (y + 1) % length
+            incidences += [
+                (index[("p", x, y)], index[("h", x, y)], eye),
+                (index[("p", nx, y)], index[("h", x, y)], wrap),
+                (index[("p", x, y)], index[("v", x, y)], eye),
+                (index[("p", x, ny)], index[("v", x, y)], eye),
+                (index[("h", x, y)], index[("f", x, y)], eye),
+                (index[("h", x, ny)], index[("f", x, y)], eye),
+                (index[("v", x, y)], index[("f", x, y)], eye),
+                (index[("v", nx, y)], index[("f", x, y)], wrap),
+            ]
+    return sheaf_inputs(cells, incidences)
+
+
+# The cyclic-polynomial presentation of `L-GROUP-ALGEBRA`:
+# f = 1 + x + x^3 (written with x^8 = x) and g = (1 + x) f over Z_7.
+POLY_P = 7
+POLY_F = [0, 8, 3]
+POLY_G = [0, 2, 3, 4]
+
+TWIST = [[1, 1], [0, 1]]
 
 
 def mask_support(mask):
@@ -571,6 +626,161 @@ def generate():
         "    (EvalExpr.base _)",
         result_scaled,
         "evalExpr_ppScale_wf pp_scale_cpm4_eval"))
+
+    # L-BRUHAT (section 4.50): the down-closed union [e, st] u [e, ts] of
+    # A_2 = S_3 read at degree 2, and the full interval [e, s0 s1 s0] of the
+    # affine group A~_1 (label infinity, encoded 0) read at degree 1.
+    for name, coxeter, words, degree in (
+            ("bruhat_s3_union", [[1, 3], [3, 1]], [[0, 1], [1, 0]], 2),
+            ("bruhat_affine_a1", [[1, 0], [0, 1]], [[0, 1, 0]], 1)):
+        result_b = construct({"constructor": "L-BRUHAT", "coxeter": coxeter,
+                              "words": words, "degree": degree})
+        args = "%s %s %d" % (nat_lists(coxeter), nat_lists(words), degree)
+        blocks.append(instance(
+            name,
+            "bruhatState %s" % args,
+            "StateExpr.bruhat %s" % args,
+            "EvalExpr.bruhat (by decide) (by decide) (by decide)",
+            result_b,
+            "evalExpr_bruhat_wf %s_eval" % name))
+
+    # L-MONOMIAL (section 4.51): m = 3, Delta = down-closure of {x_0},
+    # Gamma = {empty set}; k = |Gamma| = 1.
+    result_m = construct({"constructor": "L-MONOMIAL", "m": 3,
+                          "delta": [[0]], "gamma": [[]]})
+    margs = "3 %s %s" % (nat_lists([[0]]), nat_lists([[]]))
+    blocks.append(instance(
+        "monomial_m3",
+        "monomialState %s" % margs,
+        "StateExpr.monomial %s" % margs,
+        "EvalExpr.monomial (by decide) (by decide) (by decide)",
+        result_m,
+        "evalExpr_monomial_wf monomial_m3_eval"))
+
+    # L-BOOTSTRAP (section 4.52): the (2, 1, 0) bootstrap product of two
+    # copies of H = [1 1] with the solution d_2 = delta^1 + delta^2.
+    boot_checks = [[[1, 1]], [[1, 1]]]
+    boot_sols = [([0, 1], [[0], [1]])]
+    result_q = construct({"constructor": "L-BOOTSTRAP", "checks": boot_checks,
+                          "q": 1, "w": 0,
+                          "solutions": [[list(i), [list(u) for u in us]]
+                                        for i, us in boot_sols]})
+    qargs = "[%s] 1 0 [%s]" % (
+        ", ".join(bool_matrix(h) for h in boot_checks),
+        ", ".join("(%s, %s)" % (nat_list(i), nat_lists(us)) for i, us in boot_sols))
+    blocks.append(instance(
+        "bootstrap_hgp_210",
+        "bootState %s" % qargs,
+        "StateExpr.bootstrap %s" % qargs,
+        "EvalExpr.bootstrap (by decide) (by decide) (by decide) (by decide)",
+        result_q,
+        "evalExpr_bootstrap_wf bootstrap_hgp_210_eval"))
+    # L-SHEAF (section 4.54): the constant sheaf on the 2 x 2 torus in
+    # degree 1 (the [[8, 2, 2]] toric code), and a rank-2 local system with
+    # unipotent monodromy, whose H^1 is 2 rather than 4.
+    for name, stalk, twist in (("sheaf_torus2", 1, None),
+                               ("sheaf_twisted2", 2, TWIST)):
+        cells, incidences = torus_sheaf(2, stalk, twist)
+        result = construct({"constructor": "L-SHEAF", "cells": cells,
+                            "incidences": incidences, "degree": 1})
+        args = "%s\n      %s 1" % (sheaf_cells_term(cells),
+                                    sheaf_incidences_term(incidences))
+        blocks.append(instance(
+            name, "sheafState %s" % args, "StateExpr.sheaf %s" % args,
+            "EvalExpr.sheaf (by decide) (by decide) (by decide)", result,
+            "evalExpr_sheaf_wf %s_eval" % name))
+
+    # Section 4.54: the sheaf code is the nested CSS code of H_X = (delta^0)^T
+    # and H_Z = delta^1, row for row.
+    cells, incidences = torus_sheaf(2)
+    result = construct({"constructor": "L-SHEAF", "cells": cells,
+                        "incidences": incidences, "degree": 1})
+    n = result["n"]
+    natural_x = [[0] * n for _ in range(4)]
+    natural_z = [[0] * n for _ in range(4)]
+    for face, cell, matrix in incidences:
+        if cells[face][0] == 0:
+            natural_x[face][cell - 4] ^= matrix[0][0]
+        else:
+            natural_z[cell - 12][face - 4] ^= matrix[0][0]
+    blocks.append(
+        "theorem sheaf_torus2_eq_nested :\n"
+        "    sheafState %s\n      %s 1 =\n"
+        "      nestedState %s\n        %s := by decide"
+        % (sheaf_cells_term(cells), sheaf_incidences_term(incidences),
+           bool_matrix(natural_x), bool_matrix(natural_z)))
+
+    # L-CLIFFORD-IMAGE (section 4.55): a Hadamard on the last of
+    # four qubits maps XXXZ, ZZZX to the toric pair XXXX, ZZZZ (blocks of one
+    # qubit); and a parent XXXI, ZZIX, which is not CSS, is mapped by the block
+    # Clifford CNOT . H_2 on the second block of two qubits to XXXX, ZZZZ.
+    def clifford_vector(label):
+        return ([1 if c in "XY" else 0 for c in label]
+                + [1 if c in "ZY" else 0 for c in label])
+
+    def clifford_gens_term(labels):
+        return "[%s]" % ", ".join(
+            "[%s]" % ", ".join("true" if v else "false" for v in clifford_vector(label))
+            for label in labels)
+
+    def clifford_matrices_term(matrices):
+        return "[%s]" % ", ".join(bool_matrix(matrix) for matrix in matrices)
+
+    cnot_two = [[1, 0, 0, 0], [1, 1, 0, 0], [0, 0, 1, 1], [0, 0, 0, 1]]
+    hadamard_second = [[1, 0, 0, 0], [0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 0, 0]]
+    block_two = [[sum(cnot_two[i][k] & hadamard_second[k][j] for k in range(4)) & 1
+                  for j in range(4)] for i in range(4)]
+    identity_two = [[1, 0], [0, 1]]
+    swap_two = [[0, 1], [1, 0]]
+    identity_four = [[int(i == j) for j in range(4)] for i in range(4)]
+    for name, block, labels, matrices in (
+            ("clifford_hadamard4", 1, ["XXXZ", "ZZZX"],
+             [identity_two, identity_two, identity_two, swap_two]),
+            ("clifford_block4", 2, ["XXXI", "ZZIX"], [identity_four, block_two])):
+        result = construct({"constructor": "L-CLIFFORD-IMAGE", "n": 4,
+                            "block_size": block, "stabilizers": labels,
+                            "cliffords": matrices})
+        args = "4 %d %s %s" % (block, clifford_matrices_term(matrices),
+                               clifford_gens_term(labels))
+        blocks.append(instance(
+            name, "cliffordImageState %s" % args, "StateExpr.cliffordImage %s" % args,
+            "EvalExpr.cliffordImage (by decide) (by decide) (by decide) (by decide)",
+            result, "evalExpr_cliffordImage_wf %s_eval" % name))
+
+    # L-GROUP-ALGEBRA by its cyclic-polynomial presentation: the
+    # recipe normalizes (P; f, g) to the group Z_P and the reduced exponents,
+    # and the production is the two-block code over Z_P.
+    result = construct({"constructor": "L-GROUP-ALGEBRA", "P": POLY_P,
+                        "f": POLY_F, "g": POLY_G})
+    recipe = result["recipe"]
+    args = "%s %s %s" % (nat_list([POLY_P]), nat_lists([[e] for e in recipe["f"]]),
+                         nat_lists([[e] for e in recipe["g"]]))
+    blocks.append(instance(
+        "twoblock_poly_z7", "twoblockState %s" % args, "StateExpr.twoblock %s" % args,
+        "EvalExpr.twoblock (by decide) (by decide) (by decide) (by decide)", result,
+        "evalExpr_twoblock_wf twoblock_poly_z7_eval"))
+
+    # A-QUOTIENT (CSS-preserving instance, section 4.58): two disjoint
+    # weight-2 X checks swapped by the free Z_2 action {id, (0 2)(1 3)}.
+    q_parent = CodeState((0, 1, 2, 3),
+                         (Row("a1", "X", (0, 1)), Row("a2", "X", (2, 3))),
+                         frozenset({"a1", "a2"}))
+    q_action = [{0: 0, 1: 1, 2: 2, 3: 3}, {0: 2, 1: 3, 2: 0, 3: 1}]
+    result = construct({"constructor": "A-QUOTIENT", "state": q_parent,
+                        "action": q_action})
+    blocks.append("def quotient_parent : CodeState := %s" % lean_state_term(q_parent))
+    blocks.append(
+        "theorem quotient_parent_wellFormed : EncodingWellFormed quotient_parent :=\n"
+        "  encodingWellFormed_of_bool (by decide)")
+    q_tail = "[%s]" % ", ".join(pair_map_term(g) for g in q_action)
+    blocks.append(instance(
+        "quotient_z2",
+        "quotientState quotient_parent %s" % q_tail,
+        "StateExpr.quotient (StateExpr.base quotient_parent) %s" % q_tail,
+        "EvalExpr.quotient quotient_parent_wellFormed (by decide) (by decide) (by decide)\n"
+        "    (by decide) (by decide) (EvalExpr.base _)",
+        result,
+        "evalExpr_quotient_wf quotient_z2_eval"))
 
     # Section 4.44: the three group constructors over S_3 given by its
     # multiplication table.
